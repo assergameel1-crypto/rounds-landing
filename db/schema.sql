@@ -42,4 +42,16 @@ do $$ begin
   end if;
 end $$;
 grant insert (birth_date) on api.leads to leads_anon;
+
+-- Gender as stated by the person (added 2026-12-12): decides who can join women-only Rounds.
+alter table api.leads add column if not exists gender text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'leads_gender_check') then
+    alter table api.leads add constraint leads_gender_check check (gender is null or gender in ('male','female'));
+  end if;
+  if not exists (select 1 from api.leads where gender is null) then
+    alter table api.leads alter column gender set not null;
+  end if;
+end $$;
+grant insert (gender) on api.leads to leads_anon;
 notify pgrst, 'reload schema';

@@ -253,6 +253,7 @@
     }
     languageButton.querySelector('span').lang = arabic ? 'en' : 'ar';
     populateMonths();
+    syncGender();
 
     updateMatch();
   }
@@ -397,6 +398,9 @@
   const monthBtn = form.querySelector('#birth-month-btn');
   const monthPop = form.querySelector('#month-pop');
   const year = form.querySelector('#birth-year');
+  const gender = form.querySelector('#lead-gender');
+  const genderBtn = form.querySelector('#gender-btn');
+  const genderPop = form.querySelector('#gender-pop');
   const from = form.querySelector('#lead-from');
   const to = form.querySelector('#lead-to');
   const age = form.querySelector('#lead-age');
@@ -444,6 +448,36 @@
   });
   dialog.addEventListener('cancel', event => { if (!monthPop.hidden) { event.preventDefault(); openMonths(false); monthBtn.focus(); } });
   document.addEventListener('pointerdown', event => { if (!monthPop.hidden && !event.target.closest('#month-pop, #birth-month-btn')) openMonths(false); });
+  function syncGender() {
+    const picked = genderPop.querySelector('[data-v="' + gender.value + '"]');
+    Array.from(genderPop.children).forEach(o => o.setAttribute('aria-selected', String(o === picked)));
+    genderBtn.textContent = picked ? picked.textContent : choose('اختار', 'Select');
+    genderBtn.classList.toggle('is-empty', !picked);
+  }
+  function openGender(open) {
+    genderPop.hidden = !open;
+    genderBtn.setAttribute('aria-expanded', String(open));
+    if (open) (genderPop.querySelector('[aria-selected="true"]') || genderPop.firstElementChild).focus();
+  }
+  genderBtn.addEventListener('click', () => openGender(genderPop.hidden));
+  genderPop.addEventListener('click', event => {
+    const option = event.target.closest('[data-v]');
+    if (!option) return;
+    gender.value = option.dataset.v;
+    syncGender();
+    openGender(false);
+    if (genderBtn.hasAttribute('aria-invalid')) checks.gender();
+    genderBtn.focus();
+  });
+  genderPop.addEventListener('keydown', event => {
+    const options = Array.from(genderPop.children);
+    const i = options.indexOf(document.activeElement);
+    const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    if (step && options[i + step]) { event.preventDefault(); options[i + step].focus(); }
+    if (event.key === 'Escape') { event.preventDefault(); openGender(false); genderBtn.focus(); }
+  });
+  dialog.addEventListener('cancel', event => { if (!genderPop.hidden) { event.preventDefault(); openGender(false); genderBtn.focus(); } });
+  document.addEventListener('pointerdown', event => { if (!genderPop.hidden && !event.target.closest('#gender-pop, #gender-btn')) openGender(false); });
   function birthISO() {
     const p = n => String(n).padStart(2, '0');
     return year.value + '-' + p(Number(month.value)) + '-' + p(Number(day.value));
@@ -476,6 +510,7 @@
     name: () => fieldError('name', [fullName], /\p{L}/u.test(fullName.value) && /^[\p{L}\p{M}\s.'’‐‑-]+$/u.test(fullName.value.trim()) ? '' : choose('اكتب اسمك بالحروف من غير أرقام.', 'Enter your name using letters, without numbers.')),
     phone: () => fieldError('phone', [phone], /^01[0125]\d{8}$/.test(normPhone()) ? '' : choose('اكتب رقم موبايل مصري صحيح (مثال: 01012345678).', 'Enter a valid Egyptian mobile number (e.g. 01012345678).')),
     birth: () => fieldError('birth', [day, monthBtn, year], checkBirth()),
+    gender: () => fieldError('gender', [genderBtn], gender.value ? '' : choose('اختار النوع.', 'Choose your gender.')),
     role: () => fieldError('role', roles, form.elements.role.value ? '' : choose('اختار إنت صاحب عربية ولا شريك مشوار.', 'Choose car owner or commute partner.')),
     from: () => fieldError('from', [from], from.value.trim().length >= 2 ? '' : choose('اكتب مشوارك بيبدأ منين.', 'Enter where your commute starts.')),
     to: () => fieldError('to', [to], to.value.trim().length >= 2 ? '' : choose('اكتب رايح فين.', 'Enter where your commute ends.')),
@@ -524,6 +559,7 @@
           name: fullName.value.trim(),
           phone: normPhone(),
           birth_date: birthISO(),
+          gender: gender.value,
           role: form.elements.role.value,
           from_place: from.value.trim(),
           to_place: to.value.trim(),
@@ -547,6 +583,9 @@
     month.value = '';
     populateMonths();
     openMonths(false);
+    gender.value = '';
+    syncGender();
+    openGender(false);
     form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
     dialog.querySelectorAll('.form-error').forEach(el => { el.textContent = ''; });
     setDone(false);
@@ -555,12 +594,14 @@
   all('.signup-open').forEach(btn => btn.addEventListener('click', () => {
     if (root.classList.contains('menu-open')) document.querySelector('.menu-btn').click();
     dialog.showModal();
+    if (btn.classList.contains('women-cta')) { gender.value = 'female'; syncGender(); }
     heading.focus({preventScroll: true});
   }));
   all('.signup-close, .profile-done').forEach(btn => btn.addEventListener('click', () => dialog.close()));
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener('close', clearForm);
   populateMonths();
+  syncGender();
   syncSend();
   if (initialLanguage() === 'en') applyLanguage('en');
   root.classList.replace('no-js', 'js');
