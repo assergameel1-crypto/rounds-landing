@@ -1127,3 +1127,68 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 .bottom-nav { grid-template-columns: 1fr; }
 .download .download-actions .btn-primary { background: var(--bright, #1DBBB2); color: #0F2C47; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .download .download-actions .btn-primary:hover { background: #7FE3DC; }
+
+/* ===== Month picker (rounds-7): our own list instead of the browser's ===== */
+.profile-field { position: relative; }
+.month-btn {
+  width: 100%; min-width: 0; height: 24px; padding: 0; padding-inline-end: 20px; border: 0; background: transparent;
+  color: var(--ink); font: 700 16px/1.3 var(--font); text-align: start; cursor: pointer; outline: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.month-btn.is-empty { color: #8da0ae; }
+.month-pop {
+  position: absolute; z-index: 5; inset-inline: 0; margin-top: 6px; padding: 8px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  background: #fff; border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 18px 44px #0416282e;
+}
+.month-pop[hidden] { display: none; }
+.month-pop button {
+  min-height: 44px; padding: 6px 10px; border: 1px solid transparent; border-radius: 11px; background: var(--brand-wash);
+  color: var(--ink); font: 500 15px/1.3 var(--font); cursor: pointer; transition: background .15s, border-color .15s;
+}
+.month-pop button:hover { background: var(--brand-soft); border-color: var(--brand-bright); }
+.month-pop button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.month-pop button[aria-selected="true"] { background: var(--navy); color: #fff; font-weight: 700; }
+.check a { color: var(--brand-deep); font-weight: 700; }
+
+/* ===== Women-only Rounds (rounds-7) ===== */
+.women { padding-block: 0 var(--section-y); }
+.women-card {
+  position: relative; overflow: hidden; display: grid; gap: 28px; align-items: center;
+  padding: 28px 22px; border-radius: 28px; color: #fff;
+  background: radial-gradient(120% 140% at 0% 0%, #7a2e5a 0%, #4a2356 42%, #132F48 100%);
+  box-shadow: 0 24px 60px #2a123a33;
+}
+@media (min-width: 900px) { .women-card { grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); padding: 48px; gap: 40px; } }
+.women-badge {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+  background: #ffffff1f; border: 1px solid #ffffff38; color: #ffd9e6; font-size: 14px; font-weight: 700;
+}
+.women-badge .icon { width: 17px; height: 17px; }
+.women-card h2 { margin-top: 14px; color: #fff; font-size: clamp(28px, 4.4vw, 40px); }
+.women-lead { margin-top: 10px; max-width: 520px; color: #f0dfea; font-size: 17px; }
+.women-points { display: grid; gap: 14px; margin-top: 24px; }
+.women-points li { display: flex; gap: 12px; align-items: flex-start; }
+.women-points strong { display: block; font-weight: 700; color: #fff; }
+.women-points li div span { display: block; color: #e6d3e0; font-size: 15px; line-height: 1.6; }
+.women-tick { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #ffffff1a; color: #ffc2d6; }
+.women-tick .icon { width: 20px; height: 20px; }
+.women-cta { margin-top: 26px; background: #fff; color: #4a2356; }
+.women-cta:hover { background: #ffe3ee; }
+.women-art { position: relative; width: min(280px, 70vw); aspect-ratio: 1; margin-inline: auto; }
+.women-ring { position: absolute; inset: 0; width: 100%; height: 100%; color: #ffffff59; transform: rotate(-28deg); }
+.women-seat {
+  position: absolute; display: grid; place-items: center; width: 22%; aspect-ratio: 1; border-radius: 50%;
+  background: #fff; color: #7a2e5a; box-shadow: 0 8px 22px #1a0a2440;
+}
+.women-seat .icon { width: 52%; height: 52%; stroke-width: 2; }
+.women-seat--1 { top: -3%; left: 39%; }
+.women-seat--2 { bottom: 8%; left: 1%; }
+.women-seat--3 { bottom: 8%; right: 1%; }
+.women-core {
+  position: absolute; inset: 27%; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: 50%;
+  background: #ffffff14; border: 1px solid #ffffff33; color: #ffd9e6; text-align: center;
+}
+.women-core .icon { width: 30px; height: 30px; }
+.women-core b { font-size: 14px; color: #fff; }
+@media (max-width: 899px) { .women-art { display: none; } }

@@ -155,7 +155,21 @@
     "foot.by": "Rounds is a product of Jabria Technologies",
     "foot.cr": "Commercial Register",
     "foot.tax": "Tax Card",
-    "signup.hint": "Tick both boxes to register.",
+    "signup.hint": "Tick all three boxes to register.",
+    "signup.terms": "I agree to the <a href=\"/privacy/\" target=\"_blank\" rel=\"noopener\">Privacy Policy</a> and the <a href=\"/terms/\" target=\"_blank\" rel=\"noopener\">Terms &amp; Conditions</a>.",
+    "foot.privacy": "Privacy Policy",
+    "foot.terms": "Terms & Conditions",
+    "women.badge": "Women only",
+    "women.title": "Women-only Rounds",
+    "women.lead": "If you’d rather share your daily commute with women only, choose a women-only Round.",
+    "women.p1.t": "A verified woman car owner",
+    "women.p1.d": "The Rounds team reviews her ID and licence and confirms she is a woman before she can publish a women-only Round.",
+    "women.p2.t": "Closed to men",
+    "women.p2.d": "Anyone whose account says male cannot join a women-only Round.",
+    "women.p3.t": "To be clear",
+    "women.p3.d": "Commute partners join based on the gender each one states in her account. Rounds does not review their IDs.",
+    "women.cta": "Register your interest",
+    "women.core": "Women only",
     "hero.focus": "share your commute",
     "hero.alt": "Three people sharing a commute in one car in Cairo",
     "hero.days": "Every Sun, Mon and Wed",
@@ -380,11 +394,15 @@
   const phone = form.querySelector('#profile-phone');
   const day = form.querySelector('#birth-day');
   const month = form.querySelector('#birth-month');
+  const monthBtn = form.querySelector('#birth-month-btn');
+  const monthPop = form.querySelector('#month-pop');
   const year = form.querySelector('#birth-year');
   const from = form.querySelector('#lead-from');
   const to = form.querySelector('#lead-to');
   const age = form.querySelector('#lead-age');
   const consent = form.querySelector('#lead-consent');
+  const terms = form.querySelector('#lead-terms');
+  const POLICY_VERSION = '2026-12-12';
   const roles = all('#profile [name="role"]');
   const sendBtn = form.querySelector('.profile-next');
   const choose = (ar, en) => root.lang === 'ar' ? ar : en;
@@ -395,11 +413,37 @@
     controls.forEach(c => message ? c.setAttribute('aria-invalid', 'true') : c.removeAttribute('aria-invalid'));
   }
   function populateMonths() {
-    const picked = month.value;
     const fmt = new Intl.DateTimeFormat(root.lang === 'ar' ? 'ar-EG' : 'en-GB', {month: 'long'});
-    for (let i = 1; i <= 12; i++) month.options[i] = new Option(fmt.format(new Date(2000, i - 1, 1)), String(i));
-    month.value = picked;
+    const names = Array.from({length: 12}, (_, i) => fmt.format(new Date(2000, i, 1)));
+    monthPop.innerHTML = names.map((n, i) => '<button type="button" role="option" data-m="' + (i + 1) + '" aria-selected="' + (month.value === String(i + 1)) + '">' + n + '</button>').join('');
+    monthBtn.textContent = month.value ? names[month.value - 1] : choose('اختار', 'Select');
+    monthBtn.classList.toggle('is-empty', !month.value);
   }
+  function openMonths(open) {
+    monthPop.hidden = !open;
+    monthBtn.setAttribute('aria-expanded', String(open));
+    if (open) (monthPop.querySelector('[aria-selected="true"]') || monthPop.firstElementChild).focus();
+  }
+  monthBtn.addEventListener('click', () => openMonths(monthPop.hidden));
+  monthPop.addEventListener('click', event => {
+    const option = event.target.closest('[data-m]');
+    if (!option) return;
+    month.value = option.dataset.m;
+    populateMonths();
+    openMonths(false);
+    if (monthBtn.hasAttribute('aria-invalid')) checks.birth();
+    (year.value ? monthBtn : year).focus();
+  });
+  monthPop.addEventListener('keydown', event => {
+    const options = Array.from(monthPop.children);
+    const i = options.indexOf(document.activeElement);
+    const side = root.dir === 'rtl' ? -1 : 1;
+    const step = {ArrowDown: 3, ArrowUp: -3, ArrowRight: side, ArrowLeft: -side}[event.key];
+    if (step && options[i + step]) { event.preventDefault(); options[i + step].focus(); }
+    if (event.key === 'Escape') { event.preventDefault(); openMonths(false); monthBtn.focus(); }
+  });
+  dialog.addEventListener('cancel', event => { if (!monthPop.hidden) { event.preventDefault(); openMonths(false); monthBtn.focus(); } });
+  document.addEventListener('pointerdown', event => { if (!monthPop.hidden && !event.target.closest('#month-pop, #birth-month-btn')) openMonths(false); });
   function birthISO() {
     const p = n => String(n).padStart(2, '0');
     return year.value + '-' + p(Number(month.value)) + '-' + p(Number(day.value));
@@ -431,27 +475,28 @@
   const checks = {
     name: () => fieldError('name', [fullName], /\p{L}/u.test(fullName.value) && /^[\p{L}\p{M}\s.'’‐‑-]+$/u.test(fullName.value.trim()) ? '' : choose('اكتب اسمك بالحروف من غير أرقام.', 'Enter your name using letters, without numbers.')),
     phone: () => fieldError('phone', [phone], /^01[0125]\d{8}$/.test(normPhone()) ? '' : choose('اكتب رقم موبايل مصري صحيح (مثال: 01012345678).', 'Enter a valid Egyptian mobile number (e.g. 01012345678).')),
-    birth: () => fieldError('birth', [day, month, year], checkBirth()),
+    birth: () => fieldError('birth', [day, monthBtn, year], checkBirth()),
     role: () => fieldError('role', roles, form.elements.role.value ? '' : choose('اختار إنت صاحب عربية ولا شريك مشوار.', 'Choose car owner or commute partner.')),
     from: () => fieldError('from', [from], from.value.trim().length >= 2 ? '' : choose('اكتب مشوارك بيبدأ منين.', 'Enter where your commute starts.')),
     to: () => fieldError('to', [to], to.value.trim().length >= 2 ? '' : choose('اكتب رايح فين.', 'Enter where your commute ends.')),
     age: () => fieldError('age', [age], age.checked ? '' : choose('لازم يكون سنّك 18 سنة أو أكتر.', 'You must be 18 or older.')),
-    consent: () => fieldError('consent', [consent], consent.checked ? '' : choose('محتاجين موافقتك عشان نقدر نتواصل معاك.', 'We need your consent to contact you.'))
+    consent: () => fieldError('consent', [consent], consent.checked ? '' : choose('محتاجين موافقتك عشان نقدر نتواصل معاك.', 'We need your consent to contact you.')),
+    terms: () => fieldError('terms', [terms], terms.checked ? '' : choose('لازم توافق على سياسة الخصوصية والشروط والأحكام.', 'You need to accept the Privacy Policy and the Terms & Conditions.'))
   };
   phone.addEventListener('input', () => { phone.value = toLatin(phone.value); if (phone.hasAttribute('aria-invalid')) checks.phone(); });
   [[fullName, 'name'], [from, 'from'], [to, 'to']].forEach(([el, k]) => el.addEventListener('input', () => { if (el.hasAttribute('aria-invalid')) checks[k](); }));
   [day, year].forEach(el => el.addEventListener('input', () => { el.value = toLatin(el.value).replace(/\D/g, ''); if (el.hasAttribute('aria-invalid')) checks.birth(); }));
-  month.addEventListener('change', () => { if (month.hasAttribute('aria-invalid')) checks.birth(); });
   roles.forEach(el => el.addEventListener('change', checks.role));
   let sending = false;
   function syncSend() {
-    const ready = age.checked && consent.checked;
+    const ready = age.checked && consent.checked && terms.checked;
     sendBtn.disabled = sending || !ready;
     sendBtn.classList.toggle('is-sending', sending);
     form.querySelector('#submit-hint').hidden = ready;
   }
   age.addEventListener('change', () => { checks.age(); syncSend(); });
   consent.addEventListener('change', () => { checks.consent(); syncSend(); });
+  terms.addEventListener('change', () => { checks.terms(); syncSend(); });
 
   function setDone(show) {
     form.hidden = show;
@@ -484,7 +529,7 @@
           to_place: to.value.trim(),
           is_adult: true,
           consent: true,
-          consent_text: consent.parentElement.textContent.trim().slice(0, 480),
+          consent_text: (consent.parentElement.textContent.trim() + ' | ' + terms.parentElement.textContent.trim() + ' (' + POLICY_VERSION + ')').slice(0, 480),
           language: root.lang === 'en' ? 'en' : 'ar',
           source: (new URLSearchParams(location.search).get('utm_source') || document.referrer || 'direct').slice(0, 280)
         })
@@ -499,6 +544,9 @@
   });
   function clearForm() {
     form.reset();
+    month.value = '';
+    populateMonths();
+    openMonths(false);
     form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
     dialog.querySelectorAll('.form-error').forEach(el => { el.textContent = ''; });
     setDone(false);

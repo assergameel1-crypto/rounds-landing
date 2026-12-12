@@ -1,0 +1,13 @@
+/* Legal pages (privacy, terms): simple reading layout on top of styles.css */
+.legal-top { border-bottom: 1px solid var(--line); background: var(--surface); }
+.legal-top .container { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; }
+.legal-top img { height: 46px; width: auto; display: block; }
+.legal-top a.back { font-weight: 700; text-decoration: none; }
+.legal { max-width: 780px; margin-inline: auto; padding: 40px 20px 72px; }
+.legal h1 { font-size: clamp(28px, 5vw, 38px); }
+.legal .updated { margin-top: 8px; color: var(--ink-muted); font-size: 14.5px; }
+.legal h2 { margin-top: 32px; font-size: 20px; color: var(--brand-deep); }
+.legal p, .legal li { margin-top: 10px; line-height: 1.95; color: var(--ink); }
+.legal ul { list-style: disc; padding-inline-start: 24px; }
+.legal .box { margin-top: 20px; padding: 14px 18px; border-radius: 14px; background: var(--brand-wash); border: 1px solid var(--line); }
+.legal-other { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }

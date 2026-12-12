@@ -11,9 +11,11 @@
   <meta property="og:title" content="راوندز — لاقي ناس بيعملوا نفس مشوارك" data-i18n-attr="content:meta.title">
   <meta property="og:description" content="راوندز بيجمعك بناس بيعملوا نفس مشوارك في مواعيد قريبة منك. اتفقوا على أيامكم وشاركوا مصاريف الطريق بينكم مباشرة. لأي مشوار يومي في مصر، والبداية من الشروق." data-i18n-attr="content:meta.desc">
   <meta property="og:locale" content="ar_EG" data-i18n-attr="content:meta.locale">
-  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
-  <link rel="stylesheet" href="styles.css?v=rounds-6">
-  <script src="main.js?v=rounds-6" defer></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css?v=rounds-7">
+  <script src="main.js?v=rounds-7" defer></script>
 </head>
 <body id="top">
 
@@ -342,6 +344,34 @@
   </section>
 
   <!-- ===================================================================
+       Women-only Rounds
+       =================================================================== -->
+  <section class="section women" id="women" aria-labelledby="women-title">
+    <div class="container">
+      <div class="women-card reveal">
+        <div class="women-copy">
+          <p class="women-badge"><svg class="icon" aria-hidden="true"><use href="#i-female"/></svg><span data-i18n="women.badge">للسيدات فقط</span></p>
+          <h2 id="women-title" data-i18n="women.title">راوندز للسيدات بس</h2>
+          <p class="women-lead" data-i18n="women.lead">لو تحبي مشوارك اليومي يبقى مع سيدات بس، اختاري راوند للسيدات فقط.</p>
+          <ul class="women-points">
+            <li><span class="women-tick"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><div><strong data-i18n="women.p1.t">صاحبة العربية موثّقة</strong><span data-i18n="women.p1.d">فريق راوندز بيراجع هويتها ورخصتها وبيتأكد إنها ست قبل ما تنشر راوند للسيدات.</span></div></li>
+            <li><span class="women-tick"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span><div><strong data-i18n="women.p2.t">مقفول على السيدات</strong><span data-i18n="women.p2.d">اللي مسجّل في حسابه إنه راجل مبيقدرش ينضم لراوند السيدات.</span></div></li>
+            <li><span class="women-tick"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><div><strong data-i18n="women.p3.t">بوضوح</strong><span data-i18n="women.p3.d">شريكات المشوار بينضموا حسب النوع اللي كل واحدة مسجّلاه في حسابها، وراوندز مش بيراجع بطاقاتهم.</span></div></li>
+          </ul>
+          <button class="btn women-cta signup-open" type="button" aria-haspopup="dialog" aria-controls="signup"><span data-i18n="women.cta">سجّلي اهتمامك</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+        <div class="women-art" aria-hidden="true">
+          <svg class="women-ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" stroke-width="2" pathLength="100" stroke-dasharray="84 16" stroke-linecap="round"/></svg>
+          <span class="women-seat women-seat--1"><svg class="icon"><use href="#i-female"/></svg></span>
+          <span class="women-seat women-seat--2"><svg class="icon"><use href="#i-female"/></svg></span>
+          <span class="women-seat women-seat--3"><svg class="icon"><use href="#i-female"/></svg></span>
+          <span class="women-core"><svg class="icon"><use href="#i-shield"/></svg><b data-i18n="women.core">سيدات بس</b></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================
        Membership & cost
        =================================================================== -->
   <section class="section section--surface" id="cost" aria-labelledby="cost-title">
@@ -570,6 +600,8 @@
         <li><a href="#how" data-i18n="nav.how">إزاي بيشتغل؟</a></li>
         <li><a href="#safety" data-i18n="nav.safety">الأمان</a></li>
         <li><a href="#faq" data-i18n="nav.faq">أسئلة شائعة</a></li>
+        <li><a href="/privacy/" data-i18n="foot.privacy">سياسة الخصوصية</a></li>
+        <li><a href="/terms/" data-i18n="foot.terms">الشروط والأحكام</a></li>
         <li><a class="email" dir="ltr" href="mailto:info@rounds-eg.com">info@rounds-eg.com</a></li>
       </ul>
     </div>
@@ -627,18 +659,18 @@
             <span class="birth-seg-label" data-i18n="signup.day">اليوم</span>
             <input type="text" class="num" inputmode="numeric" id="birth-day" placeholder="01" maxlength="2" autocomplete="bday-day" required aria-describedby="birth-error">
           </label>
-          <label class="birth-seg birth-month">
-            <span class="birth-seg-label" data-i18n="signup.month">الشهر</span>
-            <select id="birth-month" autocomplete="bday-month" required aria-describedby="birth-error">
-              <option value="" data-i18n="signup.monthPlaceholder">اختار</option>
-            </select>
+          <div class="birth-seg birth-month">
+            <span class="birth-seg-label" id="birth-month-label" data-i18n="signup.month">الشهر</span>
+            <button type="button" class="month-btn" id="birth-month-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="month-pop" aria-labelledby="birth-month-label birth-month-btn" aria-describedby="birth-error"></button>
             <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
-          </label>
+            <input type="hidden" id="birth-month">
+          </div>
           <label class="birth-seg">
             <span class="birth-seg-label" data-i18n="signup.year">السنة</span>
             <input type="text" class="num" inputmode="numeric" id="birth-year" placeholder="1998" maxlength="4" autocomplete="bday-year" required aria-describedby="birth-error">
           </label>
         </div>
+        <div class="month-pop" id="month-pop" role="listbox" aria-labelledby="birth-month-label" hidden></div>
         <p class="form-hint" id="birth-hint" data-i18n="signup.age">لازم يكون سنّك 18 سنة أو أكتر.</p>
         <p class="form-error" id="birth-error" aria-live="polite"></p>
       </fieldset>
@@ -676,13 +708,15 @@
       <p class="form-error" id="age-error" aria-live="polite"></p>
       <label class="check"><input type="checkbox" id="lead-consent" name="consent" required aria-describedby="consent-error"><span data-i18n="signup.consent">موافق إن راوندز يتواصل معايا على الرقم ده بخصوص الإطلاق والعرض.</span></label>
       <p class="form-error" id="consent-error" aria-live="polite"></p>
+      <label class="check"><input type="checkbox" id="lead-terms" name="terms" required aria-describedby="terms-error"><span data-i18n="signup.terms">موافق على <a href="/privacy/" target="_blank" rel="noopener">سياسة الخصوصية</a> و<a href="/terms/" target="_blank" rel="noopener">الشروط والأحكام</a>.</span></label>
+      <p class="form-error" id="terms-error" aria-live="polite"></p>
 
       <p class="form-error" id="submit-error" aria-live="polite"></p>
       <button type="submit" class="btn btn-primary profile-next" aria-describedby="submit-hint">
         <span data-i18n="signup.send">سجّلني</span>
         <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
       </button>
-      <p class="submit-hint" id="submit-hint" data-i18n="signup.hint">علّم على الموافقتين عشان تقدر تسجّل.</p>
+      <p class="submit-hint" id="submit-hint" data-i18n="signup.hint">علّم على الموافقات التلاتة عشان تقدر تسجّل.</p>
     </form>
 
     <div class="profile-review" hidden>
