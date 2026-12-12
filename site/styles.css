@@ -1272,4 +1272,13 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
   .hero-sub { order: 4; margin-top: 22px; text-align: center; }
   .promo { order: 5; margin-top: 16px; }
   .hero-actions { order: 6; }
+  .hero-note { order: 7; text-align: center; }
 }
+
+/* Hero note under the sign-up button */
+.hero-note{margin-top:.6rem;font-size:.95rem;color:var(--ink-muted)}
+/* Footer social links */
+.social{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 0;padding:0}
+.social a{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brand-wash);color:var(--brand-deep);transition:background .2s,color .2s}
+.social a:hover,.social a:focus-visible{background:var(--brand-deep);color:#fff}
+.soc{width:19px;height:19px;fill:currentColor;stroke:none}

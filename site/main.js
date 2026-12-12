@@ -12,7 +12,7 @@
     "nav.how": "How it works",
     "nav.safety": "Safety",
     "nav.faq": "FAQ",
-    "nav.cta": "Register interest",
+    "nav.cta": "Sign up",
     "nav.ios": "For iPhone",
     "nav.android": "For Android",
     "nav.bottom": "Register",
@@ -126,6 +126,14 @@
     "faq.title": "Questions about Rounds",
     "faq.contact.t": "Still have a question?",
     "faq.contact.d": "Write to us by email.",
+    "hero.note": "We’ll contact you as soon as the app launches.",
+    "foot.social": "Rounds on social media",
+    "faq.q8": "What happens after I sign up?",
+    "faq.a8": "We keep your details, and when the app launches we’ll message and call you. If you’re among the first 100 car owners or the first 100 commute partners, you get 3 months free.",
+    "faq.q9": "Are there women-only Rounds?",
+    "faq.a9": "Yes. You can choose a women-only Round. The Rounds team reviews the car owner’s ID and licence and confirms she is a woman before she can publish one, and anyone whose account says male cannot join. Commute partners join based on the gender in their account; Rounds does not review their IDs.",
+    "faq.q10": "What safety tools are in the app?",
+    "faq.a10": "The Rounds team reviews car owner details before the first Round. Ratings and reliability show on profiles. You can share a trip link with someone you trust, set a trusted contact, report or block any user, and use a shortcut to call emergency services from the Safety Centre.",
     "faq.q1": "Is Rounds a taxi app?",
     "faq.a1": "No. Rounds connects people who already make the same journey. A private car owner shares their usual commute and expenses with others on a similar schedule.",
     "faq.q2": "Who can publish a Round?",
@@ -183,8 +191,8 @@
     "demo.days": "Sunday, Monday, Wednesday",
     "demo.note": "This is a demo. Your choices won’t send a request.",
     "foot.top": "Back to top",
-    "signup.open": "Register interest",
-    "signup.step": "Register interest",
+    "signup.open": "Sign up",
+    "signup.step": "Sign up",
     "signup.title": "Save your place in the first 100",
     "signup.review": "You’re registered",
     "signup.close": "Close",
@@ -356,37 +364,6 @@
   window.addEventListener('hashchange', openLinkedTab);
   if (linkedTab()) window.addEventListener('load', openLinkedTab);
 
-  // Local example based on R03, R08 and R11. No request is sent.
-  const phoneTime = document.querySelector('.phone-time');
-  function refreshClock() {
-    const now = new Date();
-    phoneTime.textContent = (now.getHours() % 12 || 12) + ':' + String(now.getMinutes()).padStart(2, '0');
-    setTimeout(refreshClock, 60000 - (Date.now() % 60000));
-  }
-  refreshClock();
-  const days = all('.days button');
-  const available = [days[0], days[1], days[3]];
-  const result = document.querySelector('.result');
-  function updateMatch() {
-    const ar = root.lang === 'ar';
-    const selected = days.filter(day => day.getAttribute('aria-pressed') === 'true');
-    const common = available.filter(day => selected.includes(day));
-    const count = common.length;
-    const total = selected.length;
-    const labels = list => list.map(day => day.textContent).join(ar ? '، ' : ', ');
-    result.querySelector('.match-score').textContent = total
-      ? (ar ? 'الأيام المشتركة ' + count + ' من ' + total : count + ' of ' + total + (total === 1 ? ' day' : ' days') + ' in common')
-      : (ar ? 'اختار يوم واحد على الأقل' : 'Select at least one day');
-    result.querySelector('.matches').textContent = count
-      ? labels(common)
-      : (ar ? 'أيام الراوند هي ' : 'Round days are ') + labels(available);
-    result.style.setProperty('--fit', total ? count / total : 0);
-    result.querySelector('.match-percent').textContent = total ? Math.round(count / total * 100) + '%' : '—';
-  }
-  days.forEach(day => day.addEventListener('click', () => {
-    day.setAttribute('aria-pressed', String(day.getAttribute('aria-pressed') !== 'true'));
-    updateMatch();
-  }));
   // Pre-launch interest form. Posts to the endpoint in <form data-endpoint>.
   const dialog = document.querySelector('#signup');
   const form = dialog.querySelector('form');
