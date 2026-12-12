@@ -4,7 +4,7 @@
   const root = document.documentElement;
   const english = {
     "meta.title": "Rounds | Share your daily commute with people going your way",
-    "meta.desc": "Share your daily commute with people going your way from El Shorouk to New Cairo, Smart Village, the New Capital and Maadi. Agree on a regular round and split fuel costs directly.",
+    "meta.desc": "Share your daily commute with people going your way, anywhere in Egypt. Agree on fixed days and split the trip costs between you.",
     "meta.locale": "en_GB",
     "skip": "Skip to content",
     "brand.home": "Rounds — back to top",
@@ -143,7 +143,7 @@
     "faq.q5": "What do others see about me before I'm confirmed?",
     "faq.a5": "Before confirmation, others see your approximate route, schedule and public profile, including your first name, ratings and optional photo. Confirmation unlocks the meeting point, full car and car owner details and chat. Live location is shared only during the trip.",
     "faq.q6": "Where is Rounds available?",
-    "faq.a6": "Rounds is for any daily commute in Egypt, and you can register your commute from anywhere. We’re starting from El Shorouk in 3 directions: Fifth Settlement, Smart Village and the New Administrative Capital.",
+    "faq.a6": "Rounds is for any daily commute, anywhere in Egypt, and you can register your commute from anywhere.",
     "faq.q7": "How do I contact you?",
     "faq.a7": "Email us at <a class=\"email\" dir=\"ltr\" href=\"mailto:info@rounds-eg.com\">info@rounds-eg.com</a>.",
     "dl.title": "Who else takes your route?",
@@ -156,7 +156,7 @@
     "foot.copy": "© <span class=\"num\">2026</span> Rounds",
     "nav.about": "About",
     "lang.other": "العربية",
-    "hero.label": "For any daily commute in Egypt · Starting from El Shorouk",
+    "hero.label": "For any daily commute, anywhere in Egypt",
     "hero.route": "El Shorouk → Smart Village",
     "foot.by": "Rounds is a product of Jabria Technologies",
     "foot.cr": "Commercial Register",
