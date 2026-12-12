@@ -1282,3 +1282,60 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 .social a{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brand-wash);color:var(--brand-deep);transition:background .2s,color .2s}
 .social a:hover,.social a:focus-visible{background:var(--brand-deep);color:#fff}
 .soc{width:19px;height:19px;fill:currentColor;stroke:none}
+
+/* ===== Design pass (rounds-15): celebratory offer, one CTA colour, brand-aligned women card ===== */
+/* Launch offer */
+.promo {
+  position: relative; overflow: hidden; display: flex; flex-wrap: nowrap; align-items: center; gap: 14px;
+  width: fit-content; max-width: 100%; margin: 4px 0 24px; padding: 14px 20px 14px 22px;
+  border-radius: 20px; border: 1.5px solid #F2C24E;
+  background:
+    radial-gradient(circle at 3% 14%, #1DBBB2 0 3px, transparent 3.5px),
+    radial-gradient(circle at 2% 86%, #F08A5D 0 2.5px, transparent 3px),
+    radial-gradient(circle at 98% 10%, #F2C24E 0 3px, transparent 3.5px),
+    radial-gradient(circle at 97% 90%, #1DBBB2 0 2.5px, transparent 3px),
+    radial-gradient(circle at 99% 50%, #132F48 0 2px, transparent 2.5px),
+    linear-gradient(135deg, #FFF8E1 0%, #FFE9A8 55%, #FFDB7A 100%);
+  box-shadow: 0 10px 28px rgba(242, 166, 30, .28), inset 0 1px 0 #ffffffb3;
+  color: var(--navy); line-height: 1.45;
+}
+.promo::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, #ffffff8c 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .promo::after { animation: promo-shine 4.5s ease-in-out 1.2s infinite; }
+  .promo-gift { animation: promo-bob 2.6s ease-in-out infinite; }
+}
+@keyframes promo-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@keyframes promo-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-3px) rotate(6deg); } }
+.promo-gift {
+  flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px;
+  background: linear-gradient(160deg, #F7A93B, #E9792F); color: #fff; box-shadow: 0 6px 14px rgba(233, 121, 47, .38);
+}
+.promo-gift .icon { width: 28px; height: 28px; stroke-width: 1.9; }
+.promo-text { display: grid; gap: 1px; text-align: start; }
+.promo-tag { justify-self: start; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; color: #B05A12; }
+.promo strong { font-size: clamp(22px, 2.2vw, 27px); font-weight: 800; color: var(--navy); line-height: 1.25; }
+.promo-d { font-size: 14.5px; color: #5b4a22; font-weight: 500; }
+@media (max-width: 859px) { .promo { margin-inline: auto; padding: 14px 16px; gap: 12px; } .promo-gift { width: 46px; height: 46px; } .promo-d { font-size: 13.5px; } }
+
+/* One colour for every sign-up button */
+.signup-open, .bottom-nav .bn-signup { background: var(--brand); color: #fff; }
+.signup-open:hover, .bottom-nav .bn-signup:hover { background: var(--brand-deep); }
+.hero-actions .signup-open { box-shadow: 0 10px 24px rgba(8, 127, 121, .28); }
+
+/* Section rhythm: hero white, how-it-works mint, women white with card, FAQ grey */
+.women { padding-block: var(--section-y); background: var(--surface); }
+
+/* Women card in the brand system (deep navy to turquoise) */
+.women-card { background: radial-gradient(120% 140% at 0% 0%, #0C7A74 0%, #0E4C5E 45%, #132F48 100%); box-shadow: 0 24px 60px rgba(19, 47, 72, .25); }
+.women-badge { color: #C9FFF8; }
+.women-lead { color: #D9F3F0; }
+.women-points li div span { color: #CFE7E5; }
+.women-tick { color: #7FE3DC; }
+.women-cta { background: #fff; color: var(--navy); }
+.women-cta:hover { background: #C9FFF8; }
+.women-seat { color: #0C7A74; }
+.women-core { color: #C9FFF8; }

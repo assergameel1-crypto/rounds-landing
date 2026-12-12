@@ -227,7 +227,8 @@
     "launch.c2": "El Shorouk → Smart Village",
     "launch.c1": "El Shorouk → Fifth Settlement",
     "promo.d": "for the first 100 car owners and the first 100 commute partners to register",
-    "promo.t": "3 months free"
+    "promo.t": "3 months free",
+    "promo.tag": "Launch offer"
   };
 
   const all = selector => Array.from(document.querySelectorAll(selector));
