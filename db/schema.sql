@@ -28,3 +28,18 @@ revoke all on api.leads from public;
 grant usage on schema api to leads_anon;
 grant insert (name, phone, role, from_place, to_place, is_adult, consent, consent_text, language, source)
   on api.leads to leads_anon;
+
+-- Date of birth (added 2026-12-12). Must be 18 or older on the day of registering, by Cairo dates.
+alter table api.leads add column if not exists birth_date date;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'leads_birth_date_adult') then
+    alter table api.leads add constraint leads_birth_date_adult check (
+      birth_date is null or (birth_date >= date '1900-01-01'
+        and birth_date <= ((created_at at time zone 'Africa/Cairo')::date - interval '18 years')::date));
+  end if;
+  if not exists (select 1 from api.leads where birth_date is null) then
+    alter table api.leads alter column birth_date set not null;
+  end if;
+end $$;
+grant insert (birth_date) on api.leads to leads_anon;
+notify pgrst, 'reload schema';

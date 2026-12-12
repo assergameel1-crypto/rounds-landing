@@ -788,21 +788,23 @@ html[lang="en"] .phone-trip .time { font-size: 13px; }
 .download .email { color: var(--brand-on-dark); }
 
 /* ---------- Footer ---------- */
-.site-footer { padding-block: 48px 32px; background: var(--surface); border-top: 1px solid var(--line); font-size: 15px; }
-.footer-grid { display: grid; gap: 32px; }
-@media (min-width: 640px) { .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .footer-grid { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 40px; } }
-.footer-brand img { height: 56px; width: auto; margin-inline-start: -10px; }
-.footer-brand p { margin-top: 12px; color: var(--ink-muted); max-width: 320px; }
-.foot-h { font-weight: 700; margin-bottom: 8px; }
-.foot-list { display: grid; gap: 4px; justify-items: start; }
-.foot-list a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; }
-.foot-list a:hover { color: var(--brand); text-decoration: underline; }
-.foot-list .email { color: var(--brand) !important; }
-
+.site-footer { padding-block: 28px 24px; background: var(--surface); border-top: 1px solid var(--line); font-size: 15px; }
+.footer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px; }
+.footer-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.footer-brand img { height: 44px; width: auto; flex: none; margin-inline-start: -8px; }
+.footer-brand p { color: var(--ink-muted); max-width: 420px; font-size: 14.5px; line-height: 1.5; }
+.foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; }
+.foot-links a:hover { color: var(--brand); text-decoration: underline; }
+.foot-links .email { color: var(--brand); font-weight: 700; }
 .footer-bottom {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
-  margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--ink-muted);
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px;
+  margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 13.5px; line-height: 1.7;
+}
+.foot-sep { margin-inline: 8px; }
+@media (max-width: 639px) {
+  .footer-brand { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .foot-sep { display: block; height: 0; overflow: hidden; margin: 0; }
 }
 
 #safety .section-head, #launch .section-head { text-align: center; margin-inline: auto; }
@@ -1113,9 +1115,15 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.55; color: var(--navy); margin-top: 6px; cursor: pointer; }
 .check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand, #087f79); flex: none; }
 .check input[aria-invalid="true"] { outline: 2px solid #c0392b; outline-offset: 2px; }
-.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.hp { position: absolute; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
 #submit-error:not(:empty) { margin-top: 8px; }
-.profile-next[disabled] { opacity: .6; cursor: progress; }
+.profile-next[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.profile-next.is-sending { opacity: .6; cursor: progress; }
+.submit-hint { margin-top: 8px; text-align: center; font-size: 13.5px; color: var(--ink-muted); }
+#signup { overflow-x: hidden; }
+.signup-sheet { position: relative; overflow-x: clip; }
+/* Arrows point the way the text reads: left in Arabic, right in English. */
+.icon:has(> use[href="#i-arrow"]) { transform: scaleX(var(--dir)); }
 .bottom-nav { grid-template-columns: 1fr; }
 .download .download-actions .btn-primary { background: var(--bright, #1DBBB2); color: #0F2C47; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .download .download-actions .btn-primary:hover { background: #7FE3DC; }

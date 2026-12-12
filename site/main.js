@@ -4,7 +4,7 @@
   const root = document.documentElement;
   const english = {
     "meta.title": "Rounds — Find people who share your commute",
-    "meta.desc": "Find people who already travel your route at similar times. Plan a regular commute together and share expenses directly. Starting from El Shorouk.",
+    "meta.desc": "Find people who already travel your route at similar times. Plan a regular commute together and share expenses directly. For any daily commute in Egypt, starting from El Shorouk.",
     "meta.locale": "en_GB",
     "skip": "Skip to content",
     "brand.home": "Rounds — back to top",
@@ -55,7 +55,7 @@
     "how.d.note": "The first 100 car owners to register get 3 months free.",
     "match.eyebrow": "Inside the app",
     "match.title": "Which days line up?",
-    "match.lead": "Say you commute from El Shorouk to the Fifth Settlement from Sunday to Thursday. A car owner takes the same route on Sundays, Mondays and Wednesdays. You can request just the days you have in common.",
+    "match.lead": "Say you commute from Maadi to Smart Village from Sunday to Thursday. A car owner takes the same route on Sundays, Mondays and Wednesdays. You can request just the days you have in common.",
     "day.1": "Sun",
     "day.2": "Mon",
     "day.3": "Tue",
@@ -109,12 +109,12 @@
     "cost.flow.rounds": "Rounds",
     "cost.flow.tLabel": "Trip expenses",
     "cost.flow.tTag": "0% commission",
-    "launch.eyebrow": "Where we're launching",
-    "launch.title": "Where is Rounds available?",
-    "launch.lead": "We’re starting from El Shorouk, and you can register interest from anywhere.",
+    "launch.eyebrow": "Where is Rounds?",
+    "launch.title": "For any daily commute in Egypt",
+    "launch.lead": "Register your commute from anywhere in Egypt. We’re starting from El Shorouk.",
     "launch.badge": "Launching first",
     "launch.cairo.t": "El Shorouk",
-    "launch.cairo.d": "Daily work commutes from El Shorouk in 3 directions.",
+    "launch.cairo.d": "The first commutes start from El Shorouk in 3 directions.",
     "launch.cairo.ex": "e.g. Shorouk → Maadi",
     "launch.red.t": "Red Sea Governorate",
     "launch.red.d": "Recurring trips between towns along the coast.",
@@ -137,7 +137,7 @@
     "faq.q5": "What do others see about me before I'm confirmed?",
     "faq.a5": "Before confirmation, others see your approximate route, schedule and public profile, including your first name, ratings and optional photo. Confirmation unlocks the meeting point, full car and car owner details and chat. Live location is shared only during the trip.",
     "faq.q6": "Where is Rounds available?",
-    "faq.a6": "We're starting from El Shorouk: El Shorouk → Fifth Settlement, El Shorouk → Smart Village and El Shorouk → New Administrative Capital. You can register interest from anywhere.",
+    "faq.a6": "Rounds is for any daily commute in Egypt, and you can register your commute from anywhere. We’re starting from El Shorouk in 3 directions: Fifth Settlement, Smart Village and the New Administrative Capital.",
     "faq.q7": "How do I contact you?",
     "faq.a7": "Email us at <a class=\"email\" dir=\"ltr\" href=\"mailto:info@rounds-eg.com\">info@rounds-eg.com</a>.",
     "dl.title": "Who else takes your route?",
@@ -150,12 +150,17 @@
     "foot.copy": "© <span class=\"num\">2026</span> Rounds",
     "nav.about": "About",
     "lang.other": "العربية",
-    "hero.label": "Carpooling in Egypt",
+    "hero.label": "For any daily commute in Egypt · Starting from El Shorouk",
+    "hero.route": "El Shorouk → Smart Village",
+    "foot.by": "Rounds is a product of Jabria Technologies",
+    "foot.cr": "Commercial Register",
+    "foot.tax": "Tax Card",
+    "signup.hint": "Tick both boxes to register.",
     "hero.focus": "share your commute",
     "hero.alt": "Three people sharing a commute in one car in Cairo",
     "hero.days": "Every Sun, Mon and Wed",
     "demo.hint": "Change your days to see how the match changes.",
-    "demo.route": "El Shorouk → Fifth Settlement",
+    "demo.route": "Maadi → Smart Village",
     "demo.title": "Your schedule",
     "demo.time": "Arrive between 8:00 and 8:30 am",
     "demo.choose": "Your commute days",
@@ -190,13 +195,13 @@
     "signup.send": "Register me",
     "signup.consent": "I agree that Rounds may contact me on this number about the launch and the offer.",
     "signup.age18": "I’m 18 or older.",
-    "signup.toPh": "e.g. Fifth Settlement",
-    "signup.fromPh": "e.g. El Shorouk",
+    "signup.toPh": "e.g. Smart Village",
+    "signup.fromPh": "e.g. Maadi",
     "signup.to": "And where does it end?",
     "signup.from": "Where does your commute start?",
     "signup.role": "How will you use Rounds?",
     "launch.any.d": "Register your interest and tell us where you go from and to.",
-    "launch.any.t": "Commuting from somewhere else?",
+    "launch.any.t": "Commuting from anywhere else in Egypt?",
     "launch.c3": "El Shorouk → New Administrative Capital",
     "launch.c2": "El Shorouk → Smart Village",
     "launch.c1": "El Shorouk → Fifth Settlement",
@@ -233,6 +238,7 @@
       else el.innerHTML = value;
     }
     languageButton.querySelector('span').lang = arabic ? 'en' : 'ar';
+    populateMonths();
 
     updateMatch();
   }
@@ -242,7 +248,7 @@
     applyLanguage(lang);
     try { localStorage.setItem('rounds-lang', lang); } catch {}
     const url = new URL(location.href);
-    url.searchParams.set('lang', lang);
+    if (lang === 'ar') url.searchParams.delete('lang'); else url.searchParams.set('lang', lang);
     if (/^https?:$/.test(url.protocol)) history.replaceState(null, '', url);
   });
 
@@ -372,6 +378,9 @@
   const heading = dialog.querySelector('h2');
   const fullName = form.querySelector('#profile-name');
   const phone = form.querySelector('#profile-phone');
+  const day = form.querySelector('#birth-day');
+  const month = form.querySelector('#birth-month');
+  const year = form.querySelector('#birth-year');
   const from = form.querySelector('#lead-from');
   const to = form.querySelector('#lead-to');
   const age = form.querySelector('#lead-age');
@@ -385,6 +394,34 @@
     form.querySelector('#' + key + '-error').textContent = message;
     controls.forEach(c => message ? c.setAttribute('aria-invalid', 'true') : c.removeAttribute('aria-invalid'));
   }
+  function populateMonths() {
+    const picked = month.value;
+    const fmt = new Intl.DateTimeFormat(root.lang === 'ar' ? 'ar-EG' : 'en-GB', {month: 'long'});
+    for (let i = 1; i <= 12; i++) month.options[i] = new Option(fmt.format(new Date(2000, i - 1, 1)), String(i));
+    month.value = picked;
+  }
+  function birthISO() {
+    const p = n => String(n).padStart(2, '0');
+    return year.value + '-' + p(Number(month.value)) + '-' + p(Number(day.value));
+  }
+  function checkBirth() {
+    const y = Number(year.value), m = Number(month.value), d = Number(day.value);
+    if (!day.value || !month.value || year.value.length !== 4) {
+      return choose('كمّل اليوم والشهر واكتب السنة من 4 أرقام.', 'Enter the day, month and four-digit year.');
+    }
+    const date = new Date(y, m - 1, d);
+    if (y < 1900 || date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) {
+      return choose('التاريخ ده غير صحيح. راجع اليوم والشهر والسنة.', 'Check the day, month and year. This date is invalid.');
+    }
+    // Compare calendar dates in Egypt, including the day of the 18th birthday.
+    const parts = new Intl.DateTimeFormat('en-GB', {timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric', day: 'numeric'}).formatToParts(new Date());
+    const today = Object.fromEntries(parts.map(p => [p.type, Number(p.value)]));
+    const now = today.year * 10000 + today.month * 100 + today.day;
+    const birthday = y * 10000 + m * 100 + d;
+    if (birthday > now) return choose('تاريخ الميلاد مينفعش يكون في المستقبل.', 'Date of birth cannot be in the future.');
+    if (birthday + 180000 > now) return choose('لازم يكون سنّك 18 سنة أو أكتر عشان تسجّل.', 'You must be 18 or older to register.');
+    return '';
+  }
   function normPhone() {
     let d = toLatin(phone.value).replace(/[\s()-]/g, '');
     d = d.replace(/^(?:\+?20|0020)/, '');
@@ -394,6 +431,7 @@
   const checks = {
     name: () => fieldError('name', [fullName], /\p{L}/u.test(fullName.value) && /^[\p{L}\p{M}\s.'’‐‑-]+$/u.test(fullName.value.trim()) ? '' : choose('اكتب اسمك بالحروف من غير أرقام.', 'Enter your name using letters, without numbers.')),
     phone: () => fieldError('phone', [phone], /^01[0125]\d{8}$/.test(normPhone()) ? '' : choose('اكتب رقم موبايل مصري صحيح (مثال: 01012345678).', 'Enter a valid Egyptian mobile number (e.g. 01012345678).')),
+    birth: () => fieldError('birth', [day, month, year], checkBirth()),
     role: () => fieldError('role', roles, form.elements.role.value ? '' : choose('اختار إنت صاحب عربية ولا شريك مشوار.', 'Choose car owner or commute partner.')),
     from: () => fieldError('from', [from], from.value.trim().length >= 2 ? '' : choose('اكتب مشوارك بيبدأ منين.', 'Enter where your commute starts.')),
     to: () => fieldError('to', [to], to.value.trim().length >= 2 ? '' : choose('اكتب رايح فين.', 'Enter where your commute ends.')),
@@ -402,9 +440,18 @@
   };
   phone.addEventListener('input', () => { phone.value = toLatin(phone.value); if (phone.hasAttribute('aria-invalid')) checks.phone(); });
   [[fullName, 'name'], [from, 'from'], [to, 'to']].forEach(([el, k]) => el.addEventListener('input', () => { if (el.hasAttribute('aria-invalid')) checks[k](); }));
+  [day, year].forEach(el => el.addEventListener('input', () => { el.value = toLatin(el.value).replace(/\D/g, ''); if (el.hasAttribute('aria-invalid')) checks.birth(); }));
+  month.addEventListener('change', () => { if (month.hasAttribute('aria-invalid')) checks.birth(); });
   roles.forEach(el => el.addEventListener('change', checks.role));
-  age.addEventListener('change', checks.age);
-  consent.addEventListener('change', checks.consent);
+  let sending = false;
+  function syncSend() {
+    const ready = age.checked && consent.checked;
+    sendBtn.disabled = sending || !ready;
+    sendBtn.classList.toggle('is-sending', sending);
+    form.querySelector('#submit-hint').hidden = ready;
+  }
+  age.addEventListener('change', () => { checks.age(); syncSend(); });
+  consent.addEventListener('change', () => { checks.consent(); syncSend(); });
 
   function setDone(show) {
     form.hidden = show;
@@ -423,7 +470,7 @@
     errorEl.textContent = '';
     if (form.elements.website.value) { setDone(true); return; } // bot trap
     const endpoint = form.dataset.endpoint || '/api/leads';
-    sendBtn.disabled = true;
+    sending = true; syncSend();
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -431,6 +478,7 @@
         body: JSON.stringify({
           name: fullName.value.trim(),
           phone: normPhone(),
+          birth_date: birthISO(),
           role: form.elements.role.value,
           from_place: from.value.trim(),
           to_place: to.value.trim(),
@@ -446,7 +494,7 @@
     } catch (e) {
       errorEl.textContent = choose('التسجيل ما وصلش. جرّب تاني بعد شوية، أو ابعت لنا على info@rounds-eg.com.', 'We couldn’t save your registration. Please try again shortly, or email info@rounds-eg.com.');
     } finally {
-      sendBtn.disabled = false;
+      sending = false; syncSend();
     }
   });
   function clearForm() {
@@ -454,6 +502,7 @@
     form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
     dialog.querySelectorAll('.form-error').forEach(el => { el.textContent = ''; });
     setDone(false);
+    syncSend();
   }
   all('.signup-open').forEach(btn => btn.addEventListener('click', () => {
     if (root.classList.contains('menu-open')) document.querySelector('.menu-btn').click();
@@ -463,6 +512,8 @@
   all('.signup-close, .profile-done').forEach(btn => btn.addEventListener('click', () => dialog.close()));
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener('close', clearForm);
+  populateMonths();
+  syncSend();
   if (initialLanguage() === 'en') applyLanguage('en');
   root.classList.replace('no-js', 'js');
 

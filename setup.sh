@@ -27,6 +27,7 @@ echo "== database rounds_leads ready"
 
 # 2. containers
 docker compose -f compose.yml up -d
+docker compose -f compose.yml restart postgrest   # picks up schema changes
 echo "== landing containers up"
 
 # 3. main Nginx (backup first; restore if the test fails)
