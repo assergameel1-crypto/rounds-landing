@@ -1,0 +1,502 @@
+// Arabic lives in index.html. Cache it once for switching back from English.
+(function () {
+  'use strict';
+  const root = document.documentElement;
+  const english = {
+    "meta.title": "Rounds — Find people who share your commute",
+    "meta.desc": "Find people who already travel your route at similar times. Plan a regular commute together and share expenses directly. Starting from El Shorouk.",
+    "meta.locale": "en_GB",
+    "skip": "Skip to content",
+    "brand.home": "Rounds — back to top",
+    "nav.label": "Main navigation",
+    "nav.how": "How it works",
+    "nav.safety": "Safety",
+    "nav.faq": "FAQ",
+    "nav.cta": "Register interest",
+    "nav.ios": "For iPhone",
+    "nav.android": "For Android",
+    "nav.bottom": "Register",
+    "nav.menu": "Menu",
+    "hero.title": "Find people who",
+    "hero.sub": "Meet people already heading your way at similar times. Pick the days that work for everyone and share the costs directly.",
+    "hero.cta": "How it works",
+    "hero.cta2": "Try a demo",
+    "round.c1.t": "A regular Round",
+    "round.c1.d": "A Round is a trip you share on days and at times you agree on.",
+    "round.c2.t": "People going your way",
+    "round.c2.d": "The car owner already makes this trip in their own car.",
+    "round.c3.t": "Shared expenses",
+    "round.c3.d": "You split expenses directly. Rounds takes no commission on them.",
+    "how.eyebrow": "How it works",
+    "how.title": "How will you share your commute?",
+    "how.lead": "Use one account to join a Round as a commute partner or start one as a car owner.",
+    "how.tabs": "Choose your role",
+    "how.tabR": "Commute partner",
+    "how.tabD": "Car owner",
+    "how.r.h": "Commute partner",
+    "how.r.s1.t": "Plan your commute",
+    "how.r.s1.d": "Set your route, days and times for the way there, the way back or both.",
+    "how.r.s2.t": "Compare Rounds",
+    "how.r.s2.d": "Check the days in common, arrival time and your share of expenses for each Round.",
+    "how.r.s3.t": "Ask to join",
+    "how.r.s3.d": "Choose the days that work and send the car owner a request. Searching and requesting are free.",
+    "how.r.s4.t": "Confirm your place",
+    "how.r.s4.d": "Once the car owner agrees, activate your membership if needed. Rounds checks availability again before confirming.",
+    "how.r.note": "No match yet? Save your search to get an alert when a suitable Round appears.",
+    "how.d.h": "Car owner",
+    "how.d.s1.t": "Create a Round",
+    "how.d.s1.d": "Set your route, schedule, how many commute partners can join (up to 3) and each person’s contribution.",
+    "how.d.s2.t": "Verify your details",
+    "how.d.s2.d": "Before you publish for the first time, submit your ID, driving licence, vehicle licence and photos for review.",
+    "how.d.s3.t": "Review requests",
+    "how.d.s3.d": "Check each commute partner’s requested days. Accept, suggest a change or decline.",
+    "how.d.s4.t": "Coordinate together",
+    "how.d.s4.d": "Once participation is confirmed, use the Round chat to agree on where and when to meet.",
+    "how.d.note": "The first 100 car owners to register get 3 months free.",
+    "match.eyebrow": "Inside the app",
+    "match.title": "Which days line up?",
+    "match.lead": "Say you commute from El Shorouk to the Fifth Settlement from Sunday to Thursday. A car owner takes the same route on Sundays, Mondays and Wednesdays. You can request just the days you have in common.",
+    "day.1": "Sun",
+    "day.2": "Mon",
+    "day.3": "Tue",
+    "day.4": "Wed",
+    "day.5": "Thu",
+    "safe.eyebrow": "Safety",
+    "safe.title": "Who sees your trip details?",
+    "safe.lead": "What you share with each other changes as you go from searching to travelling together.",
+    "safe.priv.t": "Privacy in stages",
+    "safe.priv.d": "Your details open up step by step, as the Round moves forward.",
+    "safe.priv.before": "Before confirmation",
+    "safe.priv.b1": "Approximate route",
+    "safe.priv.b2": "Days and times",
+    "safe.priv.b3": "First name and public profile",
+    "safe.priv.after": "After confirmation",
+    "safe.priv.a1": "Exact meeting point",
+    "safe.priv.a2": "Full details of the car owner and car",
+    "safe.priv.a3": "In-app chat",
+    "safe.priv.live": "Live location is shared only during an active trip.",
+    "safe.t1.t": "Car owner verification",
+    "safe.t1.d": "Our team reviews ID, licences and photos before a car owner can publish a Round.",
+    "safe.t2.t": "Reliability and ratings",
+    "safe.t2.d": "Reliability and ratings appear on profiles, so you can choose with context.",
+    "safe.t3.t": "Share-trip link",
+    "safe.t3.d": "Send a trip link to someone you trust so they can follow along.",
+    "safe.t4.t": "Trusted contact",
+    "safe.t4.d": "Pick someone close to you who's easy to reach from the Safety Center.",
+    "safe.t5.t": "Report and block",
+    "safe.t5.d": "If something doesn't feel right, you can report or block any user.",
+    "safe.t6.t": "Emergency call shortcut",
+    "safe.t6.d": "A shortcut in the Safety Center to call emergency services.",
+    "safe.age": "You must be at least 18 to use Rounds.",
+    "cost.eyebrow": "Membership",
+    "cost.title": "How do membership and shared costs work?",
+    "cost.lead": "Membership is paid to Rounds. You share trip expenses directly with each other. Rounds doesn’t collect that money or take a commission on it.",
+    "cost.r1.t": "Searching and requesting to join",
+    "cost.r1.d": "Look around and send requests freely.",
+    "cost.r1.tag": "Free",
+    "cost.r2.t": "Commute partner membership",
+    "cost.r2.d": "After the car owner accepts, activate your membership if needed to finish confirming.",
+    "cost.r2.tag": "3 months free for the first 100",
+    "cost.r3.t": "Shared trip expenses",
+    "cost.r3.d": "The car owner lists each person’s contribution up front. You agree on how and when to pay each other.",
+    "cost.r3.tag": "Settled directly",
+    "cost.r4.t": "For car owners",
+    "cost.r4.d": "Publish a Round, review requests and coordinate with commute partners.",
+    "cost.r4.tag": "3 months free for the first 100",
+    "cost.note": "One membership covers all Rounds and doesn’t renew automatically.",
+    "cost.flow.mLabel": "Membership",
+    "cost.flow.mTag": "Paid to Rounds",
+    "cost.flow.rounds": "Rounds",
+    "cost.flow.tLabel": "Trip expenses",
+    "cost.flow.tTag": "0% commission",
+    "launch.eyebrow": "Where we're launching",
+    "launch.title": "Where is Rounds available?",
+    "launch.lead": "We’re starting from El Shorouk, and you can register interest from anywhere.",
+    "launch.badge": "Launching first",
+    "launch.cairo.t": "El Shorouk",
+    "launch.cairo.d": "Daily work commutes from El Shorouk in 3 directions.",
+    "launch.cairo.ex": "e.g. Shorouk → Maadi",
+    "launch.red.t": "Red Sea Governorate",
+    "launch.red.d": "Recurring trips between towns along the coast.",
+    "place.hurghada": "Hurghada",
+    "place.gouna": "El Gouna",
+    "place.safaga": "Safaga",
+    "place.sahl": "Sahl Hasheesh",
+    "faq.eyebrow": "FAQ",
+    "faq.title": "Questions about Rounds",
+    "faq.contact.t": "Still have a question?",
+    "faq.contact.d": "Write to us by email.",
+    "faq.q1": "Is Rounds a taxi app?",
+    "faq.a1": "No. Rounds connects people who already make the same journey. A private car owner shares their usual commute and expenses with others on a similar schedule.",
+    "faq.q2": "Who can publish a Round?",
+    "faq.a2": "A private car owner can publish once the team reviews their ID, driving licence, vehicle licence and photos. Everyone on Rounds must be at least 18.",
+    "faq.q3": "How do we share trip expenses?",
+    "faq.a3": "The car owner shows each commute partner’s contribution before they request to join. You settle directly with each other. Rounds doesn’t collect trip expenses or take a commission on them.",
+    "faq.q4": "When do I need a commute partner membership?",
+    "faq.a4": "Searching and requesting are free. Once the car owner agrees, you need an active membership for final confirmation. If yours is active, there’s no new fee. The first 100 commute partners and the first 100 car owners to register get 3 months free.",
+    "faq.q5": "What do others see about me before I'm confirmed?",
+    "faq.a5": "Before confirmation, others see your approximate route, schedule and public profile, including your first name, ratings and optional photo. Confirmation unlocks the meeting point, full car and car owner details and chat. Live location is shared only during the trip.",
+    "faq.q6": "Where is Rounds available?",
+    "faq.a6": "We're starting from El Shorouk: El Shorouk → Fifth Settlement, El Shorouk → Smart Village and El Shorouk → New Administrative Capital. You can register interest from anywhere.",
+    "faq.q7": "How do I contact you?",
+    "faq.a7": "Email us at <a class=\"email\" dir=\"ltr\" href=\"mailto:info@rounds-eg.com\">info@rounds-eg.com</a>.",
+    "dl.title": "Who else takes your route?",
+    "dl.sub": "Register your interest now. The first 100 car owners and the first 100 commute partners get 3 months free.",
+    "dl.apple": "Download Rounds on the App Store",
+    "dl.google": "Get Rounds on Google Play",
+    "foot.tag": "Recurring, organised trips with people going your way.",
+    "foot.links": "On this page",
+    "foot.contact": "Contact",
+    "foot.copy": "© <span class=\"num\">2026</span> Rounds",
+    "nav.about": "About",
+    "lang.other": "العربية",
+    "hero.label": "Carpooling in Egypt",
+    "hero.focus": "share your commute",
+    "hero.alt": "Three people sharing a commute in one car in Cairo",
+    "hero.days": "Every Sun, Mon and Wed",
+    "demo.hint": "Change your days to see how the match changes.",
+    "demo.route": "El Shorouk → Fifth Settlement",
+    "demo.title": "Your schedule",
+    "demo.time": "Arrive between 8:00 and 8:30 am",
+    "demo.choose": "Your commute days",
+    "demo.default": "3 of 5 days in common",
+    "demo.days": "Sunday, Monday, Wednesday",
+    "demo.note": "This is a demo. Your choices won’t send a request.",
+    "foot.top": "Back to top",
+    "signup.open": "Register interest",
+    "signup.step": "Register interest",
+    "signup.title": "Save your place in the first 100",
+    "signup.review": "You’re registered",
+    "signup.close": "Close",
+    "signup.name": "Name",
+    "signup.placeholder": "Enter your name",
+    "signup.phone": "Phone number",
+    "signup.phonePlaceholder": "e.g. 01012345678",
+    "signup.email": "Email",
+    "signup.dob": "Date of birth",
+    "signup.day": "Day",
+    "signup.month": "Month",
+    "signup.monthPlaceholder": "Select",
+    "signup.year": "Year",
+    "signup.age": "You must be at least 18 to use Rounds.",
+    "signup.gender": "Gender",
+    "signup.female": "Female",
+    "signup.male": "Male",
+    "signup.reason": "Gender determines who can join women-only Rounds.",
+    "signup.next": "Review details",
+    "signup.done": "Done",
+    "signup.edit": "Edit details",
+    "signup.thanks": "You’re registered. We’ll message and call you as soon as Rounds launches.",
+    "signup.send": "Register me",
+    "signup.consent": "I agree that Rounds may contact me on this number about the launch and the offer.",
+    "signup.age18": "I’m 18 or older.",
+    "signup.toPh": "e.g. Fifth Settlement",
+    "signup.fromPh": "e.g. El Shorouk",
+    "signup.to": "And where does it end?",
+    "signup.from": "Where does your commute start?",
+    "signup.role": "How will you use Rounds?",
+    "launch.any.d": "Register your interest and tell us where you go from and to.",
+    "launch.any.t": "Commuting from somewhere else?",
+    "launch.c3": "El Shorouk → New Administrative Capital",
+    "launch.c2": "El Shorouk → Smart Village",
+    "launch.c1": "El Shorouk → Fifth Settlement",
+    "promo.d": "for the first 100 car owners and the first 100 commute partners to register",
+    "promo.t": "3 months free"
+  };
+
+  const all = selector => Array.from(document.querySelectorAll(selector));
+  const languageButton = document.querySelector('.switch-language');
+  const fields = all('[data-i18n], [data-i18n-attr]').map(el => {
+    const [attr, name] = (el.dataset.i18nAttr || '').split(':');
+    return {
+      el, attr, key: name || el.dataset.i18n,
+      original: attr ? el.getAttribute(attr) : el.innerHTML
+    };
+  });
+
+  function initialLanguage() {
+    const lang = new URLSearchParams(location.search).get('lang');
+    if (lang === 'en' || lang === 'ar') return lang;
+    try {
+      if (localStorage.getItem('rounds-lang') === 'en') return 'en';
+    } catch { /* Private browsing can block storage. */ }
+    return 'ar';
+  }
+
+  function applyLanguage(lang) {
+    const arabic = lang === 'ar';
+    root.setAttribute('lang', lang);
+    root.dir = arabic ? 'rtl' : 'ltr';
+    for (const { el, attr, key, original } of fields) {
+      const value = arabic ? original : english[key];
+      if (attr) el.setAttribute(attr, value);
+      else el.innerHTML = value;
+    }
+    languageButton.querySelector('span').lang = arabic ? 'en' : 'ar';
+
+    updateMatch();
+  }
+
+  languageButton.addEventListener('click', () => {
+    const lang = root.lang === 'ar' ? 'en' : 'ar';
+    applyLanguage(lang);
+    try { localStorage.setItem('rounds-lang', lang); } catch {}
+    const url = new URL(location.href);
+    url.searchParams.set('lang', lang);
+    if (/^https?:$/.test(url.protocol)) history.replaceState(null, '', url);
+  });
+
+  const menu = document.querySelector('.menu-btn');
+  const nav = document.querySelector('.site-nav');
+  const dlWrap = document.querySelector('.header-download');
+  const dlBtn = dlWrap && dlWrap.querySelector('.header-cta');
+  const dlMenu = dlWrap && dlWrap.querySelector('.download-menu');
+  function setDownloadMenu(open) {
+    if (!dlBtn || !dlMenu) return;
+    dlBtn.setAttribute('aria-expanded', String(open));
+    dlMenu.hidden = !open;
+  }
+  if (dlBtn) {
+    dlBtn.addEventListener('click', () => {
+      const open = dlBtn.getAttribute('aria-expanded') !== 'true';
+      setMenu(false);
+      setDownloadMenu(open);
+    });
+  }
+  function setMenu(open) {
+    menu.setAttribute('aria-expanded', String(open));
+    root.classList.toggle('menu-open', open);
+    if (open) setDownloadMenu(false);
+  }
+  menu.addEventListener('click', () => {
+    const open = menu.getAttribute('aria-expanded') !== 'true';
+    setMenu(open);
+    if (open) nav.querySelector('a').focus({preventScroll: true});
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      if (root.classList.contains('menu-open')) {
+        setMenu(false);
+        menu.focus();
+      }
+      if (dlBtn && dlBtn.getAttribute('aria-expanded') === 'true') {
+        setDownloadMenu(false);
+        dlBtn.focus();
+      }
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target)) setMenu(false);
+    if (dlWrap && !dlWrap.contains(event.target)) setDownloadMenu(false);
+  });
+  document.addEventListener('focusin', event => {
+    if (!nav.contains(event.target) && !menu.contains(event.target)) setMenu(false);
+    if (dlWrap && !dlWrap.contains(event.target)) setDownloadMenu(false);
+  });
+  matchMedia('(min-width: 1024px)').addEventListener('change', () => setMenu(false));
+
+  // Keep older direct links to the two panels working.
+  const tabs = all('[role="tab"]');
+  function selectTab(active) {
+    tabs.forEach(tab => {
+      const selected = tab === active;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+    });
+  }
+  function linkedTab() {
+    return tabs.find(tab => tab.getAttribute('aria-controls') === location.hash.slice(1));
+  }
+  function openLinkedTab() {
+    if (!linkedTab()) return;
+    selectTab(linkedTab());
+    document.getElementById('how').scrollIntoView({behavior:'instant'});
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => {
+      selectTab(tab);
+      if (linkedTab() && /^https?:$/.test(location.protocol)) {
+        history.replaceState(null, '', '#' + tab.getAttribute('aria-controls'));
+      }
+    });
+    tab.addEventListener('keydown', event => {
+      const delta = root.dir === 'rtl' ? -1 : 1;
+      const positions = {ArrowLeft: index - delta, ArrowRight: index + delta, Home: 0, End: tabs.length - 1};
+      if (!Object.hasOwn(positions, event.key)) return;
+      event.preventDefault();
+      const next = tabs[(positions[event.key] + tabs.length) % tabs.length];
+      next.focus();
+      next.click();
+    });
+  });
+  selectTab(linkedTab() || tabs[0]);
+  window.addEventListener('hashchange', openLinkedTab);
+  if (linkedTab()) window.addEventListener('load', openLinkedTab);
+
+  // Local example based on R03, R08 and R11. No request is sent.
+  const phoneTime = document.querySelector('.phone-time');
+  function refreshClock() {
+    const now = new Date();
+    phoneTime.textContent = (now.getHours() % 12 || 12) + ':' + String(now.getMinutes()).padStart(2, '0');
+    setTimeout(refreshClock, 60000 - (Date.now() % 60000));
+  }
+  refreshClock();
+  const days = all('.days button');
+  const available = [days[0], days[1], days[3]];
+  const result = document.querySelector('.result');
+  function updateMatch() {
+    const ar = root.lang === 'ar';
+    const selected = days.filter(day => day.getAttribute('aria-pressed') === 'true');
+    const common = available.filter(day => selected.includes(day));
+    const count = common.length;
+    const total = selected.length;
+    const labels = list => list.map(day => day.textContent).join(ar ? '، ' : ', ');
+    result.querySelector('.match-score').textContent = total
+      ? (ar ? 'الأيام المشتركة ' + count + ' من ' + total : count + ' of ' + total + (total === 1 ? ' day' : ' days') + ' in common')
+      : (ar ? 'اختار يوم واحد على الأقل' : 'Select at least one day');
+    result.querySelector('.matches').textContent = count
+      ? labels(common)
+      : (ar ? 'أيام الراوند هي ' : 'Round days are ') + labels(available);
+    result.style.setProperty('--fit', total ? count / total : 0);
+    result.querySelector('.match-percent').textContent = total ? Math.round(count / total * 100) + '%' : '—';
+  }
+  days.forEach(day => day.addEventListener('click', () => {
+    day.setAttribute('aria-pressed', String(day.getAttribute('aria-pressed') !== 'true'));
+    updateMatch();
+  }));
+  // Pre-launch interest form. Posts to the endpoint in <form data-endpoint>.
+  const dialog = document.querySelector('#signup');
+  const form = dialog.querySelector('form');
+  const review = dialog.querySelector('.profile-review');
+  const heading = dialog.querySelector('h2');
+  const fullName = form.querySelector('#profile-name');
+  const phone = form.querySelector('#profile-phone');
+  const from = form.querySelector('#lead-from');
+  const to = form.querySelector('#lead-to');
+  const age = form.querySelector('#lead-age');
+  const consent = form.querySelector('#lead-consent');
+  const roles = all('#profile [name="role"]');
+  const sendBtn = form.querySelector('.profile-next');
+  const choose = (ar, en) => root.lang === 'ar' ? ar : en;
+  const toLatin = v => v.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) % 16);
+
+  function fieldError(key, controls, message) {
+    form.querySelector('#' + key + '-error').textContent = message;
+    controls.forEach(c => message ? c.setAttribute('aria-invalid', 'true') : c.removeAttribute('aria-invalid'));
+  }
+  function normPhone() {
+    let d = toLatin(phone.value).replace(/[\s()-]/g, '');
+    d = d.replace(/^(?:\+?20|0020)/, '');
+    if (/^1[0125]\d{8}$/.test(d)) d = '0' + d;
+    return d;
+  }
+  const checks = {
+    name: () => fieldError('name', [fullName], /\p{L}/u.test(fullName.value) && /^[\p{L}\p{M}\s.'’‐‑-]+$/u.test(fullName.value.trim()) ? '' : choose('اكتب اسمك بالحروف من غير أرقام.', 'Enter your name using letters, without numbers.')),
+    phone: () => fieldError('phone', [phone], /^01[0125]\d{8}$/.test(normPhone()) ? '' : choose('اكتب رقم موبايل مصري صحيح (مثال: 01012345678).', 'Enter a valid Egyptian mobile number (e.g. 01012345678).')),
+    role: () => fieldError('role', roles, form.elements.role.value ? '' : choose('اختار إنت صاحب عربية ولا شريك مشوار.', 'Choose car owner or commute partner.')),
+    from: () => fieldError('from', [from], from.value.trim().length >= 2 ? '' : choose('اكتب مشوارك بيبدأ منين.', 'Enter where your commute starts.')),
+    to: () => fieldError('to', [to], to.value.trim().length >= 2 ? '' : choose('اكتب رايح فين.', 'Enter where your commute ends.')),
+    age: () => fieldError('age', [age], age.checked ? '' : choose('لازم يكون سنّك 18 سنة أو أكتر.', 'You must be 18 or older.')),
+    consent: () => fieldError('consent', [consent], consent.checked ? '' : choose('محتاجين موافقتك عشان نقدر نتواصل معاك.', 'We need your consent to contact you.'))
+  };
+  phone.addEventListener('input', () => { phone.value = toLatin(phone.value); if (phone.hasAttribute('aria-invalid')) checks.phone(); });
+  [[fullName, 'name'], [from, 'from'], [to, 'to']].forEach(([el, k]) => el.addEventListener('input', () => { if (el.hasAttribute('aria-invalid')) checks[k](); }));
+  roles.forEach(el => el.addEventListener('change', checks.role));
+  age.addEventListener('change', checks.age);
+  consent.addEventListener('change', checks.consent);
+
+  function setDone(show) {
+    form.hidden = show;
+    review.hidden = !show;
+    heading.children[0].hidden = show;
+    heading.children[1].hidden = !show;
+    dialog.scrollTop = 0;
+    if (dialog.open) heading.focus({preventScroll: true});
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    Object.values(checks).forEach(fn => fn());
+    const invalid = form.querySelector('[aria-invalid="true"]');
+    if (invalid) { invalid.focus(); return; }
+    const errorEl = form.querySelector('#submit-error');
+    errorEl.textContent = '';
+    if (form.elements.website.value) { setDone(true); return; } // bot trap
+    const endpoint = form.dataset.endpoint || '/api/leads';
+    sendBtn.disabled = true;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: fullName.value.trim(),
+          phone: normPhone(),
+          role: form.elements.role.value,
+          from_place: from.value.trim(),
+          to_place: to.value.trim(),
+          is_adult: true,
+          consent: true,
+          consent_text: consent.parentElement.textContent.trim().slice(0, 480),
+          language: root.lang === 'en' ? 'en' : 'ar',
+          source: (new URLSearchParams(location.search).get('utm_source') || document.referrer || 'direct').slice(0, 280)
+        })
+      });
+      if (!res.ok && res.status !== 409) throw new Error(String(res.status));
+      setDone(true);
+    } catch (e) {
+      errorEl.textContent = choose('التسجيل ما وصلش. جرّب تاني بعد شوية، أو ابعت لنا على info@rounds-eg.com.', 'We couldn’t save your registration. Please try again shortly, or email info@rounds-eg.com.');
+    } finally {
+      sendBtn.disabled = false;
+    }
+  });
+  function clearForm() {
+    form.reset();
+    form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+    dialog.querySelectorAll('.form-error').forEach(el => { el.textContent = ''; });
+    setDone(false);
+  }
+  all('.signup-open').forEach(btn => btn.addEventListener('click', () => {
+    if (root.classList.contains('menu-open')) document.querySelector('.menu-btn').click();
+    dialog.showModal();
+    heading.focus({preventScroll: true});
+  }));
+  all('.signup-close, .profile-done').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', clearForm);
+  if (initialLanguage() === 'en') applyLanguage('en');
+  root.classList.replace('no-js', 'js');
+
+  const splash = document.getElementById('intro-splash');
+  if (splash) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      splash.remove();
+    } else {
+      setTimeout(() => splash.classList.add('is-leaving'), 1450);
+      setTimeout(() => splash.remove(), 2050);
+    }
+  }
+
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(({ target, isIntersecting }) => {
+        if (!isIntersecting) return;
+        target.classList.add('arrived');
+        observer.unobserve(target);
+      });
+    }, { rootMargin: '0px 0px -4% 0px' });
+    all('.reveal, .steps, .ledger').forEach(el => observer.observe(el));
+  }
+
+  // Highlight the corresponding animated flow track when hovering/focusing a ledger row.
+  const costFlow = document.querySelector('.cost-flow');
+  if (costFlow) {
+    const clearTrack = () => costFlow.removeAttribute('data-active');
+    all('.ledger-row[data-track]').forEach(row => {
+      const activate = () => costFlow.setAttribute('data-active', row.dataset.track);
+      row.addEventListener('pointerenter', activate);
+      row.addEventListener('pointerleave', clearTrack);
+      row.addEventListener('focusin', activate);
+      row.addEventListener('focusout', clearTrack);
+    });
+  }
+})();
