@@ -544,7 +544,7 @@
           consent: true,
           consent_text: (consent.parentElement.textContent.trim() + ' | ' + terms.parentElement.textContent.trim() + ' (' + POLICY_VERSION + ')').slice(0, 480),
           language: root.lang === 'en' ? 'en' : 'ar',
-          source: (new URLSearchParams(location.search).get('utm_source') || document.referrer || 'direct').slice(0, 280)
+          source: leadSource()
         })
       });
       if (!res.ok && res.status !== 409) throw new Error(String(res.status));
@@ -625,3 +625,23 @@
     });
   }
 })();
+
+// Where the visitor came from: ?src= (our own links per post/group), else utm_*, else fbclid (Facebook adds it to outbound links), else referrer.
+// Kept for the browser session so it survives visiting another page and coming back.
+function leadSource() {
+  var KEY = 'rounds_src';
+  var q = new URLSearchParams(location.search);
+  var clean = function (v) { return String(v || '').replace(/[^\w\-.:\/ ]/g, '').trim().slice(0, 120); };
+  var found = clean(q.get('src'));
+  if (!found && q.get('utm_source')) {
+    found = clean(q.get('utm_source') + (q.get('utm_campaign') ? ':' + q.get('utm_campaign') : ''));
+  }
+  if (!found && q.get('fbclid')) found = 'facebook';
+  if (!found && document.referrer && document.referrer.indexOf(location.host) === -1) found = clean(document.referrer);
+  try {
+    if (found) sessionStorage.setItem(KEY, found);
+    else found = sessionStorage.getItem(KEY) || '';
+  } catch (e) {}
+  return found || 'direct';
+}
+leadSource();
