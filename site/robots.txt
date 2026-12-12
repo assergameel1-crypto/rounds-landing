@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /leads/
+Disallow: /api/
+
+Sitemap: https://rounds-eg.com/sitemap.xml

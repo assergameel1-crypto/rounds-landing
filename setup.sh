@@ -20,6 +20,20 @@ if [ ! -f "$LAND/secrets.env" ]; then
   umask 077
   printf 'PGRST_DB_URI=postgres://leads_authenticator:%s@postgres:5432/rounds_leads\n' "$PW" > "$LAND/secrets.env"
 fi
+# JWT secret for the registrations page (leads_reader). Nginx holds the signed token, never the browser.
+if ! grep -q '^PGRST_JWT_SECRET=' "$LAND/secrets.env"; then
+  ( umask 077; printf 'PGRST_JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> "$LAND/secrets.env" )
+fi
+JWT_SECRET="$(sed -n 's#^PGRST_JWT_SECRET=##p' "$LAND/secrets.env")"
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+mkdir -p "$LAND/private"; chmod 755 "$LAND/private"
+H="$(printf '{"alg":"HS256","typ":"JWT"}' | b64url)"
+P="$(printf '{"role":"leads_reader","aud":"rounds-leads"}' | b64url)"
+S="$(printf '%s.%s' "$H" "$P" | openssl dgst -sha256 -hmac "$JWT_SECRET" -binary | b64url)"
+( umask 022; printf 'proxy_set_header Authorization "Bearer %s.%s.%s";\n' "$H" "$P" "$S" > "$LAND/private/reader-token.conf" )
+# The page's password file. Empty means nobody can sign in yet: set it with ./leads-password.sh
+[ -f "$LAND/private/htpasswd" ] || ( umask 022; : > "$LAND/private/htpasswd" )
+
 PW="$(sed -n 's#^PGRST_DB_URI=postgres://leads_authenticator:\([^@]*\)@.*#\1#p' "$LAND/secrets.env")"
 docker exec -i "$PG" sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -v pw="$1"' _ "$PW" < db/roles.sql
 docker exec -i "$PG" sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d rounds_leads' < db/schema.sql
@@ -27,7 +41,7 @@ echo "== database rounds_leads ready"
 
 # 2. containers
 docker compose -f compose.yml up -d
-docker compose -f compose.yml restart postgrest   # picks up schema changes
+docker compose -f compose.yml restart postgrest web   # picks up schema, secret and config changes
 echo "== landing containers up"
 
 # 3. main Nginx (backup first; restore if the test fails)

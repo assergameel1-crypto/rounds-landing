@@ -54,4 +54,15 @@ do $$ begin
   end if;
 end $$;
 grant insert (gender) on api.leads to leads_anon;
+
+-- Registrations page (/leads/, behind a password at the landing Nginx, added 2026-12-12):
+-- reads every row and can only mark a person as contacted or write a note. No insert, no delete.
+grant usage on schema api to leads_reader;
+grant select on api.leads to leads_reader;
+grant update (contacted_at, notes) on api.leads to leads_reader;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'leads_notes_len') then
+    alter table api.leads add constraint leads_notes_len check (notes is null or char_length(notes) <= 500);
+  end if;
+end $$;
 notify pgrst, 'reload schema';

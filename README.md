@@ -10,6 +10,8 @@ Separate from the Rounds app code. Runs on the same Hostinger VPS as its own Com
 | `compose.yml` | `rounds-landing-web` + `rounds-landing-postgrest`, on the `rounds_default` network |
 | `db/` | `rounds_leads` database; the web form can only insert rows (no read, update, delete) |
 | `host-nginx/` | the two site includes added to the main Rounds Nginx |
+| `site/leads/` | the registrations page (password at Nginx) |
+| `private/` (server only, not in git) | `htpasswd` and the reader token Nginx adds |
 
 ## Install / update on the server
 
@@ -32,4 +34,9 @@ Nothing else in the app stack changes.
 
 ## Registrations
 
-`./leads.sh > leads.csv` prints them as CSV.
+- Page: https://rounds-eg.com/leads/ (Arabic): numbers, charts, a table with search and filters,
+  mark "contacted", notes, and an Excel (CSV) download. Behind a password set on the server with
+  `./leads-password.sh <user-name>` (you type the password; only its hash is kept in `private/`).
+  The page reads through PostgREST as `leads_reader` (select, and update of `contacted_at` and
+  `notes` only); Nginx adds that role's token, so the browser never holds it. Not indexed.
+- On the server: `./leads.sh > leads.csv` prints them as CSV.

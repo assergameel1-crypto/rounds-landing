@@ -4,8 +4,10 @@ select 'create database rounds_leads' where not exists (select from pg_database 
 do $$ begin
   if not exists (select from pg_roles where rolname = 'leads_anon') then create role leads_anon nologin; end if;
   if not exists (select from pg_roles where rolname = 'leads_authenticator') then create role leads_authenticator login noinherit; end if;
+  if not exists (select from pg_roles where rolname = 'leads_reader') then create role leads_reader nologin; end if;
 end $$;
 alter role leads_authenticator password :'pw';
 grant leads_anon to leads_authenticator;
+grant leads_reader to leads_authenticator;
 revoke all on database rounds_leads from public;
 grant connect on database rounds_leads to leads_authenticator;

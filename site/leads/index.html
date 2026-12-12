@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>راوندز — التسجيلات</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/leads/leads.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <img src="/assets/logo-on-dark.svg" alt="راوندز" class="logo" width="112" height="32">
+    <h1>التسجيلات</h1>
+    <div class="top-actions">
+      <span id="updated" class="muted"></span>
+      <button type="button" id="refresh" class="btn btn-ghost">تحديث</button>
+      <button type="button" id="csv" class="btn">تحميل Excel</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="filters" aria-label="الفلتر">
+    <label class="f f-search"><span>دوّر</span><input id="q" type="search" placeholder="اسم، موبايل، أو مكان" autocomplete="off"></label>
+    <label class="f"><span>الدور</span><select id="f-role"><option value="">الكل</option><option value="car_owner">صاحب عربية</option><option value="partner">شريك مشوار</option></select></label>
+    <label class="f"><span>النوع</span><select id="f-gender"><option value="">الكل</option><option value="female">أنثى</option><option value="male">ذكر</option></select></label>
+    <label class="f"><span>التواصل</span><select id="f-contacted"><option value="">الكل</option><option value="no">لسه ماتكلمناش</option><option value="yes">اتكلمنا</option></select></label>
+    <label class="f"><span>من يوم</span><input id="f-from" type="date"></label>
+    <label class="f"><span>لحد يوم</span><input id="f-to" type="date"></label>
+    <button type="button" id="clear" class="btn btn-ghost f-clear">امسح الفلتر</button>
+  </section>
+  <p id="scope" class="muted scope"></p>
+
+  <section class="tiles" id="tiles" aria-label="الأرقام"></section>
+
+  <section class="charts">
+    <figure class="card chart chart-wide"><figcaption>التسجيلات كل يوم <small>آخر 30 يوم</small></figcaption><div id="c-days" class="cols"></div></figure>
+    <figure class="card chart"><figcaption>بيبدأوا منين</figcaption><div id="c-from" class="bars"></div></figure>
+    <figure class="card chart"><figcaption>رايحين فين</figcaption><div id="c-to" class="bars"></div></figure>
+    <figure class="card chart"><figcaption>أكتر المشاوير</figcaption><div id="c-route" class="bars"></div></figure>
+    <figure class="card chart"><figcaption>السن</figcaption><div id="c-age" class="bars"></div></figure>
+  </section>
+
+  <section class="card table-card">
+    <div class="table-head"><h2>كل التسجيلات</h2><span id="count" class="muted"></span></div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th>التسجيل</th><th>الاسم</th><th>الموبايل</th><th>السن</th><th>النوع</th><th>الدور</th>
+          <th>من</th><th>إلى</th><th>المصدر</th><th>اتكلمنا</th><th>ملاحظات</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="empty" hidden>مفيش تسجيلات بالفلتر ده.</p>
+  </section>
+</main>
+
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/leads/leads.js?v=1"></script>
+</body>
+</html>
