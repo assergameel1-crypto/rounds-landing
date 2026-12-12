@@ -1339,3 +1339,56 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 .women-cta:hover { background: #C9FFF8; }
 .women-seat { color: #0C7A74; }
 .women-core { color: #C9FFF8; }
+
+/* ===== FAQ + footer redesign (rounds-16) ===== */
+.faq-sec { background: var(--canvas); }
+.faq-wrap { max-width: 820px; }
+.faq-sec .section-head { text-align: center; margin-inline: auto; }
+.faq-list { display: grid; gap: 10px; margin-top: 36px; }
+.faq { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 2px rgba(15, 44, 71, .04);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background var(--dur) var(--ease); }
+.faq:hover { border-color: var(--line-strong); }
+.faq[open] { border-color: #9ADFD8; background: linear-gradient(180deg, #F3FBFA, #fff 70%); box-shadow: 0 10px 26px rgba(8, 127, 121, .10); }
+.faq summary { min-height: 64px; padding: 16px 20px; font-size: 17px; }
+.faq summary:hover { color: var(--ink); }
+.faq-ico { position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--brand-soft); transition: background var(--dur) var(--ease), transform .3s var(--ease); }
+.faq-ico::before, .faq-ico::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 14px; height: 2px; margin: -1px 0 0 -7px; border-radius: 2px; background: var(--brand-deep); transition: background var(--dur) var(--ease); }
+.faq-ico::after { transform: rotate(90deg); }
+.faq[open] .faq-ico { background: var(--brand); transform: rotate(45deg); }
+.faq[open] .faq-ico::before, .faq[open] .faq-ico::after { background: #fff; }
+.faq-a { padding: 0 20px 20px; font-size: 16px; line-height: 1.85; color: var(--ink-muted); }
+.faq-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; margin-top: 28px; padding: 18px 20px;
+  border-radius: 20px; background: var(--surface); border: 1px dashed var(--line-strong); }
+.faq-contact-text { flex: 1 1 200px; }
+.faq-contact-text p:not(.contact-title) { color: var(--ink-muted); font-size: 15px; }
+.faq-mail { background: var(--brand-soft); color: var(--brand-deep); font-weight: 700; min-height: 46px; padding-inline: 18px; }
+.faq-mail:hover { background: var(--brand); color: #fff; }
+@media (max-width: 600px) { .faq summary { font-size: 16px; padding: 14px 16px; } .faq-a { padding: 0 16px 18px; } .faq-mail { width: 100%; justify-content: center; } }
+
+.site-footer { position: relative; overflow: hidden; padding-block: 44px 28px; background: var(--navy); border-top: 0; color: #fff; font-size: 15px; }
+.site-footer .container { position: relative; }
+.foot-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; }
+.site-footer .footer-brand { display: flex; align-items: center; gap: 16px; }
+.site-footer .footer-brand img { height: 48px; width: auto; margin: 0; }
+.site-footer .footer-brand p { color: var(--on-dark-muted); max-width: 340px; font-size: 15px; line-height: 1.6; }
+.site-footer .social { margin: 0; gap: 10px; }
+.site-footer .social a { width: 42px; height: 42px; background: rgba(255, 255, 255, .08); color: #C9FFF8; border: 1px solid rgba(255, 255, 255, .12); }
+.site-footer .social a:hover, .site-footer .social a:focus-visible { background: var(--brand-bright); color: var(--navy); border-color: transparent; transform: translateY(-2px); }
+.site-footer .foot-links { display: flex; flex-wrap: wrap; gap: 2px 26px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--on-dark-line); }
+.site-footer .foot-links a { color: #fff; min-height: 44px; }
+.site-footer .foot-links a:hover { color: var(--brand-on-dark); }
+.site-footer .foot-links .email { color: var(--brand-on-dark); }
+.site-footer .footer-bottom { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--on-dark-line); color: rgba(255, 255, 255, .62); font-size: 13.5px; }
+.site-footer .foot-legal, .site-footer .foot-copy { color: rgba(255, 255, 255, .62); }
+@media (max-width: 700px) {
+  .site-footer { padding-block: 36px 28px; text-align: center; }
+  .site-footer .social { gap: 8px; }
+  .site-footer .social a { width: 38px; height: 38px; }
+  .site-footer .footer-bottom { flex-direction: column; align-items: center; }
+  .foot-top { flex-direction: column; }
+  .site-footer .footer-brand { flex-direction: column; align-items: center; gap: 10px; }
+  .site-footer .social { justify-content: center; }
+  .site-footer .foot-links { justify-content: center; }
+  .site-footer .footer-bottom { text-align: center; }
+}
+@media (max-width: 1023px) { body { padding-bottom: 0; } .site-footer { padding-bottom: calc(102px + env(safe-area-inset-bottom, 0px)); } }
