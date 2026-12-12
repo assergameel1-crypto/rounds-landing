@@ -1251,9 +1251,25 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 /* women-only band now sits between "how" and the example */
 .women { padding-block: clamp(28px, 5vw, 56px); }
 
-/* ===== Story video (rounds-9): loads only when played ===== */
-.teaser-grid { display: grid; gap: 28px; align-items: center; }
-@media (min-width: 860px) { .teaser-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 56px; } }
-.teaser-copy .btn { margin-top: 24px; }
-.teaser-player { width: min(420px, 100%); margin-inline: auto; border-radius: 26px; overflow: hidden; background: var(--navy); box-shadow: 0 24px 60px #04162833; }
-.teaser-player video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; background: var(--navy); }
+/* ===== Intro video in the hero (rounds-10): seen without scrolling; loads only when played ===== */
+.hero-video { position: relative; width: min(100%, 460px, calc((100vh - var(--header-h, 72px) - 64px) * .8)); margin-inline: auto;
+  border-radius: 28px; overflow: hidden; background: var(--navy); box-shadow: 0 26px 60px #04162838; }
+.hero-video video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; background: var(--navy); }
+.video-play { position: absolute; inset: 0; margin: auto; width: 84px; height: 84px; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: #ffffffeb; color: var(--navy); cursor: pointer;
+  box-shadow: 0 12px 34px #0416284d; transition: transform .2s var(--ease); }
+.video-play:hover { transform: scale(1.06); }
+.video-play svg { width: 38px; height: 38px; margin-inline-start: 5px; }
+[dir="rtl"] .video-play svg { margin-inline-start: 0; margin-inline-end: 5px; }
+.video-play[hidden] { display: none; }
+.hero { padding-block: clamp(24px, 3.4vw, 56px) clamp(56px, 6vw, 96px); }
+@media (max-width: 859px) {
+  /* phone: headline, then the video, then the rest */
+  .hero-grid { gap: 0; }
+  .hero-copy { display: contents; }
+  .hero-label { order: 1; } .hero h1 { order: 2; margin-block: 14px 18px; }
+  .hero-video { order: 3; width: min(100%, 360px, calc((100svh - 300px) * .8)); }
+  .hero-sub { order: 4; margin-top: 22px; text-align: center; }
+  .promo { order: 5; margin-top: 16px; }
+  .hero-actions { order: 6; }
+}

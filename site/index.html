@@ -14,8 +14,8 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=rounds-9">
-  <script src="main.js?v=rounds-9" defer></script>
+  <link rel="stylesheet" href="styles.css?v=rounds-10">
+  <script src="main.js?v=rounds-10" defer></script>
 </head>
 <body id="top">
 
@@ -146,17 +146,11 @@
           <a class="btn btn-secondary" href="#matching"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="hero.cta2">جرّب مثال</span></a>
         </div>
       </div>
-      <figure class="hero-visual">
-        <img src="assets/commute-1400.webp" srcset="assets/commute-720.webp 720w, assets/commute-1400.webp 1400w"
-          sizes="(min-width: 1240px) 620px, (min-width: 860px) 50vw, (min-width: 600px) 530px, 95vw"
-          width="1400" height="1120" fetchpriority="high" alt="ثلاثة أشخاص بيشاركوا مشوارهم بعربية واحدة في القاهرة" data-i18n-attr="alt:hero.alt">
-        <svg class="skyline" viewBox="0 0 700 560" aria-hidden="true">
-          <path d="M149 120C171 85 147 0 229 15S367 163 489 110" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none" stroke-dasharray="4 8"/>
-        </svg>
-        <figcaption class="ticket">
-          <span class="ticket-icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>
-          <span><strong data-i18n="hero.route">الشروق ← القرية الذكية</strong><small data-i18n="hero.days">كل أحد وإثنين وأربعاء</small></span>
-        </figcaption>
+      <figure class="hero-visual hero-video">
+        <video id="hero-video" controls preload="none" playsinline poster="assets/teaser-poster.jpg" width="720" height="900" aria-label="فيديو تعريفي براوندز" data-i18n-attr="aria-label:hero.video">
+          <source src="assets/rounds-teaser.mp4" type="video/mp4">
+        </video>
+        <button type="button" class="video-play" aria-label="شغّل الفيديو" data-i18n-attr="aria-label:hero.play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
       </figure>
     </div>
   </section>
@@ -175,22 +169,6 @@
         <span class="benefit-icon"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>
         <div><h2 data-i18n="round.c3.t">مصاريف مشتركة</h2><p data-i18n="round.c3.d">بتتقاسموا المصاريف بينكم مباشرة، من غير عمولة لراوندز.</p></div>
       </article>
-    </div>
-  </section>
-
-  <section class="section teaser" id="story" aria-labelledby="story-title">
-    <div class="container teaser-grid">
-      <div class="teaser-copy reveal">
-        <p class="eyebrow" data-i18n="story.eyebrow">الحكاية في دقيقة</p>
-        <h2 id="story-title" data-i18n="story.title">ليه راوندز؟</h2>
-        <p class="lead" data-i18n="story.lead">بنزين غالي، مواصلات متعبة، وجروبات مواعيدها مش مواعيدك. شوف راوندز بيحلّها إزاي.</p>
-        <button class="btn btn-primary signup-open" type="button" aria-haspopup="dialog" aria-controls="signup"><span data-i18n="signup.open">سجّل اهتمامك</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-      </div>
-      <div class="teaser-player reveal">
-        <video controls preload="none" playsinline poster="assets/teaser-poster.jpg" width="720" height="900" aria-label="فيديو راوندز" data-i18n-attr="aria-label:story.video">
-          <source src="assets/rounds-teaser.mp4" type="video/mp4">
-        </video>
-      </div>
     </div>
   </section>
 

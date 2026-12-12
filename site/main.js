@@ -159,10 +159,6 @@
     "signup.terms": "I agree to the <a href=\"/privacy/\" target=\"_blank\" rel=\"noopener\">Privacy Policy</a> and the <a href=\"/terms/\" target=\"_blank\" rel=\"noopener\">Terms &amp; Conditions</a>.",
     "foot.privacy": "Privacy Policy",
     "foot.terms": "Terms & Conditions",
-    "story.eyebrow": "The story in a minute",
-    "story.title": "Why Rounds?",
-    "story.lead": "Expensive fuel, tiring transport, and groups whose timings never match yours. See how Rounds solves it. (The video is in Arabic.)",
-    "story.video": "Rounds video",
     "women.badge": "Women only",
     "women.title": "Women-only Rounds",
     "women.lead": "If you’d rather share your daily commute with women only, choose a women-only Round.",
@@ -175,7 +171,8 @@
     "women.cta": "Register your interest",
     "women.core": "Women only",
     "hero.focus": "share your commute",
-    "hero.alt": "Three people sharing a commute in one car in Cairo",
+    "hero.video": "Rounds intro video (in Arabic)",
+    "hero.play": "Play the video",
     "hero.days": "Every Sun, Mon and Wed",
     "demo.hint": "Change your days to see how the match changes.",
     "demo.route": "Maadi → Smart Village",
@@ -608,6 +605,14 @@
   syncGender();
   syncSend();
   if (initialLanguage() === 'en') applyLanguage('en');
+  const heroVideo = document.getElementById('hero-video');
+  const playBtn = document.querySelector('.video-play');
+  if (heroVideo && playBtn) {
+    playBtn.addEventListener('click', () => { heroVideo.play(); });
+    heroVideo.addEventListener('play', () => playBtn.hidden = true);
+    heroVideo.addEventListener('pause', () => { if (!heroVideo.seeking) playBtn.hidden = false; });
+    heroVideo.addEventListener('ended', () => playBtn.hidden = false);
+  }
   root.classList.replace('no-js', 'js');
 
   const splash = document.getElementById('intro-splash');
