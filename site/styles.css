@@ -1250,3 +1250,10 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 }
 /* women-only band now sits between "how" and the example */
 .women { padding-block: clamp(28px, 5vw, 56px); }
+
+/* ===== Story video (rounds-9): loads only when played ===== */
+.teaser-grid { display: grid; gap: 28px; align-items: center; }
+@media (min-width: 860px) { .teaser-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 56px; } }
+.teaser-copy .btn { margin-top: 24px; }
+.teaser-player { width: min(420px, 100%); margin-inline: auto; border-radius: 26px; overflow: hidden; background: var(--navy); box-shadow: 0 24px 60px #04162833; }
+.teaser-player video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; background: var(--navy); }
