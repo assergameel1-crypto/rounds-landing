@@ -3,8 +3,8 @@
   'use strict';
   const root = document.documentElement;
   const english = {
-    "meta.title": "Rounds — Find people who share your commute",
-    "meta.desc": "Find people who already travel your route at similar times. Plan a regular commute together and share expenses directly. For any daily commute in Egypt, starting from El Shorouk.",
+    "meta.title": "Rounds | Carpool and share your daily commute from El Shorouk",
+    "meta.desc": "Find people on your daily route: El Shorouk to New Cairo (Fifth Settlement), Smart Village, the New Administrative Capital, Maadi and Nasr City. Agree on a regular round and split fuel costs directly.",
     "meta.locale": "en_GB",
     "skip": "Skip to content",
     "brand.home": "Rounds — back to top",
