@@ -4,7 +4,7 @@
   const root = document.documentElement;
   const english = {
     "meta.title": "Rounds | Carpool and share your daily commute from El Shorouk",
-    "meta.desc": "Find people on your daily route from El Shorouk to New Cairo, Smart Village, the New Capital and Maadi. Agree on a regular round and split fuel costs directly.",
+    "meta.desc": "Share your daily commute with people going your way from El Shorouk to New Cairo, Smart Village, the New Capital and Maadi. Agree on a regular round and split fuel costs directly.",
     "meta.locale": "en_GB",
     "skip": "Skip to content",
     "brand.home": "Rounds — back to top",
@@ -17,7 +17,7 @@
     "nav.android": "For Android",
     "nav.bottom": "Register",
     "nav.menu": "Menu",
-    "hero.title": "Find people who",
+    "hero.title": "Share your commute with people",
     "hero.sub": "Meet people already heading your way at similar times. Pick the days that work for everyone and share the costs directly.",
     "hero.cta": "How it works",
     "hero.cta2": "Try a demo",
@@ -170,7 +170,7 @@
     "women.p3.d": "Commute partners join based on the gender each one states in her account. Rounds does not review their IDs.",
     "women.cta": "Register your interest",
     "women.core": "Women only",
-    "hero.focus": "share your commute",
+    "hero.focus": "going your way",
     "hero.video": "Rounds intro video (in Arabic)",
     "hero.play": "Play the video",
     "hero.days": "Every Sun, Mon and Wed",
