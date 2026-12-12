@@ -3,7 +3,7 @@
   'use strict';
   const root = document.documentElement;
   const english = {
-    "meta.title": "Rounds | Carpool and share your daily commute from El Shorouk",
+    "meta.title": "Rounds | Share your daily commute with people going your way",
     "meta.desc": "Share your daily commute with people going your way from El Shorouk to New Cairo, Smart Village, the New Capital and Maadi. Agree on a regular round and split fuel costs directly.",
     "meta.locale": "en_GB",
     "skip": "Skip to content",
