@@ -4,7 +4,7 @@
   const root = document.documentElement;
   const english = {
     "meta.title": "Rounds | Carpool and share your daily commute from El Shorouk",
-    "meta.desc": "Find people on your daily route: El Shorouk to New Cairo (Fifth Settlement), Smart Village, the New Administrative Capital, Maadi and Nasr City. Agree on a regular round and split fuel costs directly.",
+    "meta.desc": "Find people on your daily route from El Shorouk to New Cairo, Smart Village, the New Capital and Maadi. Agree on a regular round and split fuel costs directly.",
     "meta.locale": "en_GB",
     "skip": "Skip to content",
     "brand.home": "Rounds — back to top",
