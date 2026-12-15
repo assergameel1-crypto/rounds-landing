@@ -3,7 +3,7 @@
   "short_name": "تسجيلات راوندز",
   "start_url": "/leads/",
   "scope": "/leads/",
-  "display": "minimal-ui",
+  "display": "browser",
   "background_color": "#F5F8FA",
   "theme_color": "#132F48",
   "lang": "ar",
