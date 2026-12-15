@@ -40,6 +40,7 @@
     $('refresh').disabled = true;
     try {
       const r = await fetch(`${API}?select=${COLS}&order=created_at.desc`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      if (r.status === 401) { location.href = '/leads/login'; return; }
       if (!r.ok) throw new Error(String(r.status));
       const today = cairoDay(new Date());
       all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today) }));
