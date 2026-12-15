@@ -6,7 +6,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>راوندز — التسجيلات</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/leads/leads.css?v=1">
+<link rel="stylesheet" href="/leads/leads.css?v=2">
+<link rel="manifest" href="/leads/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#132F48">
+<meta name="apple-mobile-web-app-title" content="تسجيلات راوندز">
 </head>
 <body>
 <header class="top">
@@ -22,6 +26,7 @@
 </header>
 
 <main class="wrap">
+  <details class="filters-box" id="filters-box" open><summary>الفلتر والبحث</summary>
   <section class="filters" aria-label="الفلتر">
     <label class="f f-search"><span>دوّر</span><input id="q" type="search" placeholder="اسم، موبايل، أو مكان" autocomplete="off"></label>
     <label class="f"><span>الدور</span><select id="f-role"><option value="">الكل</option><option value="car_owner">صاحب عربية</option><option value="partner">شريك مشوار</option></select></label>
@@ -31,6 +36,7 @@
     <label class="f"><span>لحد يوم</span><input id="f-to" type="date"></label>
     <button type="button" id="clear" class="btn btn-ghost f-clear">امسح الفلتر</button>
   </section>
+  </details>
   <p id="scope" class="muted scope"></p>
 
   <section class="tiles" id="tiles" aria-label="الأرقام"></section>
@@ -60,6 +66,6 @@
 
 <div id="tip" class="tip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/leads/leads.js?v=1"></script>
+<script src="/leads/leads.js?v=2"></script>
 </body>
 </html>

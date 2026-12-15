@@ -131,17 +131,17 @@
     $('rows').innerHTML = rows.map((x) => {
       const intl = '2' + x.phone; // 01xxxxxxxxx -> 201xxxxxxxxx
       return `<tr data-id="${esc(x.id)}">
-        <td class="num">${cairoStamp(x.created_at)}</td>
-        <td>${esc(x.name)}</td>
-        <td><a class="num" href="tel:+${esc(intl)}">${esc(x.phone)}</a><a class="wa" href="https://wa.me/${esc(intl)}" target="_blank" rel="noopener noreferrer">واتساب</a></td>
-        <td class="num">${x.age ?? '—'}</td>
-        <td>${GENDER[x.gender] || '—'}</td>
-        <td><span class="pill ${x.role === 'car_owner' ? 'pill-owner' : ''}">${ROLE[x.role] || esc(x.role)}</span></td>
-        <td>${esc(x.from_place)}</td>
-        <td>${esc(x.to_place)}</td>
-        <td>${esc(x.source || '—')}</td>
-        <td class="td-check"><input type="checkbox" aria-label="اتكلمنا مع ${esc(x.name)}" ${x.contacted_at ? 'checked' : ''} data-act="contacted"></td>
-        <td class="td-note"><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></td>
+        <td class="num td-time" data-l="التسجيل">${cairoStamp(x.created_at)}</td>
+        <td class="td-name" data-l="الاسم">${esc(x.name)}</td>
+        <td class="td-phone" data-l="الموبايل"><a class="num" href="tel:+${esc(intl)}">${esc(x.phone)}</a><a class="wa" href="https://wa.me/${esc(intl)}" target="_blank" rel="noopener noreferrer">واتساب</a></td>
+        <td class="num" data-l="السن">${x.age ?? '—'}</td>
+        <td data-l="النوع">${GENDER[x.gender] || '—'}</td>
+        <td class="td-role" data-l="الدور"><span class="pill ${x.role === 'car_owner' ? 'pill-owner' : ''}">${ROLE[x.role] || esc(x.role)}</span></td>
+        <td data-l="من">${esc(x.from_place)}</td>
+        <td data-l="إلى">${esc(x.to_place)}</td>
+        <td data-l="المصدر">${esc(x.source || '—')}</td>
+        <td class="td-check" data-l="اتكلمنا"><input type="checkbox" aria-label="اتكلمنا مع ${esc(x.name)}" ${x.contacted_at ? 'checked' : ''} data-act="contacted"></td>
+        <td class="td-note" data-l="ملاحظات"><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></td>
       </tr>`;
     }).join('');
   }
@@ -202,4 +202,10 @@
   $('clear').addEventListener('click', () => { ['q', 'f-role', 'f-gender', 'f-contacted', 'f-from', 'f-to'].forEach((id) => { $(id).value = ''; }); render(); });
   $('refresh').addEventListener('click', load);
   load();
+})();
+
+// Phones: keep the filters folded so the numbers and the list come first.
+(function () {
+  var box = document.getElementById('filters-box');
+  if (box && window.matchMedia && matchMedia('(max-width: 700px)').matches) box.open = false;
 })();
