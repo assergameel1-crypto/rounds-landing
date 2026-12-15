@@ -43,7 +43,7 @@ h1 em{font-style:normal;color:var(--brass)}
 .btn-line{border:1px solid var(--line);color:var(--ivory)}
 .btn-line:hover{border-color:var(--brass)}
 .eye{position:relative;display:grid;place-items:center}
-.eye img{width:min(420px,90%);filter:drop-shadow(0 30px 80px rgba(0,0,0,.6));animation:float 9s ease-in-out infinite}
+.eye img{width:min(420px,90%);height:auto;filter:drop-shadow(0 30px 80px rgba(0,0,0,.6));animation:float 9s ease-in-out infinite}
 .eye:after{content:"";position:absolute;width:62%;aspect-ratio:1;border:1px solid rgba(201,163,94,.14);border-radius:50%}
 @keyframes float{50%{transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){.eye img{animation:none}}
