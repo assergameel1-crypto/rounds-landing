@@ -1,0 +1,53 @@
+// Groups the free-text "from" / "to" answers into one name per area, so "مدينة الشروق", "الشروق",
+// "شروق" and "الشررق" all count as الشروق. Rules only (no outside service): the text is
+// normalised (alef/ya/ta-marbuta forms, Arabic digits, extra spaces) and matched against a list
+// of keywords per area, in order. Anything that matches nothing stays visible as "غير مصنف"
+// together with what the person typed, so a keyword can be added here.
+window.RoundsPlaces = (() => {
+  'use strict';
+  const fold = (s) => String(s ?? '')
+    .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[أإآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ـ/g, '')
+    .replace(/(.)\1+/g, '$1') // "االعصافرة", "الشررق"
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+
+  // [area, keywords...]. Order matters: the first area with a matching keyword wins, so more
+  // specific places come before broad ones (e.g. "حدائق العاصمه" before "العاصمه").
+  const AREAS = [
+    ['الشروق', 'شروق', /(^|\s)(ال)?شرق(\s|\d|$)/, 'shorouk', 'sherouk'],
+    ['مدينة بدر', 'بدر', 'badr'],
+    ['مدينتي', 'مدينتي', 'madinaty'],
+    ['الرحاب', 'رحاب', 'rehab'],
+    ['حدائق العاصمة', 'حدايق العاصمه', 'حدائق العاصمه'],
+    ['العاصمة الإدارية', 'العاصمه', 'capital'],
+    ['المستقبل', 'المستقبل', 'مستقبل', 'هايكستب'],
+    ['العبور', 'العبور', 'عبور'],
+    ['التجمع', 'تجمع', 'district 5', 'ميفيدا', 'قطاميه', 'بريطانيه', 'بيفيرلي', 'new cairo'],
+    ['القرية الذكية', 'القريه الذكيه', 'داندي', 'smart village'],
+    ['مدينة نصر', 'نصر', 'رابعه', 'مكرم عبيد', 'عباس العقاد', 'الحي العاشر', 'جنينه مول', 'ميدان الساعه', 'nasr'],
+    ['مصر الجديدة', 'مصر الجديده', 'الكوربه', 'شيراتون', 'المطار', 'الف مسكن', 'النزهه', 'heliopolis'],
+    ['السلام', 'السلام'],
+    ['عين شمس والقبة والعباسية', 'عين شمس', 'النعام', 'الاميريه', 'حدائق القبه', 'العباسيه', 'الظاهر'],
+    ['المعادي والبساتين', 'معادي', 'معاد', 'العادي', 'البساتين', 'maadi'],
+    ['حلوان و15 مايو', 'حلوان', '15 مايو'],
+    ['وسط البلد والزمالك', 'وسط البلد', 'التوفيقيه', 'المنيل', 'الجماليه', 'القلعه', 'الزمالك'],
+    ['الجيزة', 'جيزه', 'جامعه القاهره', 'الدقي', 'المهندسين', 'فيصل', 'الهرم', 'العمرانيه', 'المريوطيه', 'امبابه'],
+    ['أكتوبر وزايد', 'اكتوبر', 'زايد', 'october'],
+    ['شبرا والقليوبية', 'شبرا', 'قليوب', 'بنها', 'العصافره'],
+    ['محافظات تانية', 'اسماعيليه', 'اسماعليه', 'السويس', 'العاشر', 'المنصوره', 'كفر', 'قويسنا', 'الشرقيه', 'ابوحماد', 'الضبعه', 'المتيب'],
+    ['القاهرة من غير تحديد', 'القاهر', 'cairo'],
+  ].map(([name, ...keys]) => ({ name, keys: keys.map((k) => (k instanceof RegExp ? k : fold(k))) }));
+
+  const UNKNOWN = 'غير مصنف';
+  const cache = new Map();
+  function area(raw) {
+    const f = fold(raw);
+    if (!f) return UNKNOWN;
+    if (cache.has(f)) return cache.get(f);
+    const hit = AREAS.find((a) => a.keys.some((k) => (k instanceof RegExp ? k.test(f) : f.includes(k))));
+    const name = hit ? hit.name : UNKNOWN;
+    cache.set(f, name);
+    return name;
+  }
+  return { area, UNKNOWN, names: AREAS.map((a) => a.name) };
+})();

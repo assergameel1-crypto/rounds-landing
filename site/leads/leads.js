@@ -9,6 +9,7 @@
   const AGE_BANDS = [[18, 24], [25, 34], [35, 44], [45, 54], [55, 200]];
   const $ = (id) => document.getElementById(id);
   const nf = new Intl.NumberFormat('en-US');
+  const P = window.RoundsPlaces;
   let all = [];
 
   // ---- dates, all in Cairo ----
@@ -43,7 +44,8 @@
       if (r.status === 401) { location.href = '/leads/login'; return; }
       if (!r.ok) throw new Error(String(r.status));
       const today = cairoDay(new Date());
-      all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today) }));
+      all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today), fromA: P.area(x.from_place), toA: P.area(x.to_place) }));
+      fillAreas();
       $('updated').textContent = 'آخر تحديث ' + cairoStamp(new Date().toISOString()).slice(11);
       render();
     } catch (e) {
@@ -54,23 +56,34 @@
   // ---- filter ----
   function filtered() {
     const q = norm($('q').value), role = $('f-role').value, g = $('f-gender').value, c = $('f-contacted').value;
-    const from = $('f-from').value, to = $('f-to').value;
+    const from = $('f-from').value, to = $('f-to').value, area = $('f-area').value;
     return all.filter((x) =>
       (!role || x.role === role) && (!g || x.gender === g) &&
       (!c || (c === 'yes') === !!x.contacted_at) &&
       (!from || x.day >= from) && (!to || x.day <= to) &&
+      (!area || x.fromA === area || x.toA === area) &&
       (!q || norm(`${x.name} ${x.phone} ${x.from_place} ${x.to_place} ${x.notes || ''}`).includes(q)));
   }
-  const isFiltered = () => ['q', 'f-role', 'f-gender', 'f-contacted', 'f-from', 'f-to'].some((id) => $(id).value);
+  const FILTERS = ['q', 'f-role', 'f-gender', 'f-contacted', 'f-from', 'f-to', 'f-area'];
+  const isFiltered = () => FILTERS.some((id) => $(id).value);
+  function fillAreas() {
+    const sel = $('f-area'), keep = sel.value;
+    const names = [...new Set(all.flatMap((x) => [x.fromA, x.toA]))].sort((a, b) => a.localeCompare(b, 'ar'));
+    sel.innerHTML = '<option value="">كل المناطق</option>' + names.map((n) => `<option>${esc(n)}</option>`).join('');
+    sel.value = names.includes(keep) ? keep : '';
+  }
 
   // ---- render ----
   function render() {
     const rows = filtered();
     $('scope').textContent = isFiltered() ? `الأرقام والرسومات تحت للتسجيلات اللي ظاهرة بالفلتر: ${nf.format(rows.length)} من ${nf.format(all.length)}.` : '';
     tiles(rows); days(rows);
-    bars('c-from', count(rows, (x) => x.from_place), rows.length);
-    bars('c-to', count(rows, (x) => x.to_place), rows.length);
-    bars('c-route', count(rows, (x) => `${x.from_place} ← ${x.to_place}`), rows.length);
+    const owners = rows.filter((x) => x.role === 'car_owner');
+    bars('c-from', count(rows, (x) => x.fromA), rows.length);
+    bars('c-owners', count(owners, (x) => x.fromA), owners.length);
+    bars('c-to', count(rows, (x) => x.toA), rows.length);
+    bars('c-route', count(rows, (x) => `${x.fromA} ← ${x.toA}`), rows.length);
+    match(rows); unknown(rows);
     bars('c-age', ages(rows), rows.length, true);
     table(rows);
   }
@@ -88,6 +101,7 @@
       ['سيدات', women, `${pct(women, t)}% من الإجمالي`],
       ['آخر 7 أيام', week, ''],
       ['اتكلمنا معاهم', done, `فاضل ${nf.format(t - done)}`],
+      ['مشاوير فيها الطرفين', corridors(rows).filter((c) => c.o && c.p).length, 'صاحب عربية وشريك على نفس المشوار'],
     ];
     $('tiles').innerHTML = items.map(([l, n, s]) => `<div class="card tile"><span>${l}</span><b class="num">${nf.format(n)}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('');
   }
@@ -126,6 +140,30 @@
     axis.innerHTML = `<span>${list[0].d.slice(5)}</span><span>${list[14].d.slice(5)}</span><span>${list[29].d.slice(5)}</span>`;
   }
 
+  // ---- corridors: same from-area and to-area, owners vs partners ----
+  function corridors(rows) {
+    const m = new Map();
+    for (const x of rows) {
+      if (x.fromA === P.UNKNOWN || x.toA === P.UNKNOWN) continue;
+      const k = `${x.fromA} ← ${x.toA}`;
+      const e = m.get(k) || { k, o: 0, p: 0 };
+      if (x.role === 'car_owner') e.o++; else e.p++;
+      m.set(k, e);
+    }
+    return [...m.values()].sort((a, b) => (Math.min(b.o, b.p) - Math.min(a.o, a.p)) || ((b.o + b.p) - (a.o + a.p)));
+  }
+  function match(rows) {
+    const list = corridors(rows).slice(0, 15);
+    $('c-match').innerHTML = list.length ? `<table class="mini"><thead><tr><th>المشوار</th><th>أصحاب عربيات</th><th>شركاء مشوار</th></tr></thead><tbody>` +
+      list.map((c) => `<tr class="${c.o && c.p ? 'both' : ''}"><td>${esc(c.k)}</td><td class="num">${nf.format(c.o)}</td><td class="num">${nf.format(c.p)}</td></tr>`).join('') +
+      '</tbody></table>' : '<p class="nodata">مفيش بيانات لسه.</p>';
+  }
+  function unknown(rows) {
+    const raw = count(rows.flatMap((x) => [x.fromA === P.UNKNOWN ? x.from_place : null, x.toA === P.UNKNOWN ? x.to_place : null].filter(Boolean).map((v) => ({ v }))), (y) => y.v);
+    $('c-unknown').innerHTML = raw.length ? '<p class="muted">الأماكن دي ما اتعرفش تتبع أنهي منطقة. قولّي وأنا أضيفها:</p><ul class="chips">' +
+      raw.map((x) => `<li>${esc(x.label)} <b class="num">${nf.format(x.n)}</b></li>`).join('') + '</ul>' : '<p class="nodata">كل الأماكن اتصنّفت.</p>';
+  }
+
   function table(rows) {
     $('count').textContent = `${nf.format(rows.length)} تسجيل`;
     $('empty').hidden = rows.length > 0;
@@ -138,8 +176,8 @@
         <td class="num" data-l="السن">${x.age ?? '—'}</td>
         <td data-l="النوع">${GENDER[x.gender] || '—'}</td>
         <td class="td-role" data-l="الدور"><span class="pill ${x.role === 'car_owner' ? 'pill-owner' : ''}">${ROLE[x.role] || esc(x.role)}</span></td>
-        <td data-l="من">${esc(x.from_place)}</td>
-        <td data-l="إلى">${esc(x.to_place)}</td>
+        <td data-l="من">${esc(x.from_place)}${x.fromA !== x.from_place ? `<small class="area">${esc(x.fromA)}</small>` : ''}</td>
+        <td data-l="إلى">${esc(x.to_place)}${x.toA !== x.to_place ? `<small class="area">${esc(x.toA)}</small>` : ''}</td>
         <td data-l="المصدر">${esc(x.source || '—')}</td>
         <td class="td-check" data-l="اتكلمنا"><input type="checkbox" aria-label="اتكلمنا مع ${esc(x.name)}" ${x.contacted_at ? 'checked' : ''} data-act="contacted"></td>
         <td class="td-note" data-l="ملاحظات"><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></td>
@@ -176,10 +214,10 @@
   }
   $('csv').addEventListener('click', () => {
     const rows = filtered();
-    const head = ['التسجيل (القاهرة)', 'الاسم', 'الموبايل', 'تاريخ الميلاد', 'السن', 'النوع', 'الدور', 'من', 'إلى', 'اللغة', 'المصدر', 'اتكلمنا', 'ملاحظات'];
+    const head = ['التسجيل (القاهرة)', 'الاسم', 'الموبايل', 'تاريخ الميلاد', 'السن', 'النوع', 'الدور', 'من', 'إلى', 'اللغة', 'المصدر', 'اتكلمنا', 'ملاحظات', 'منطقة البداية', 'منطقة الوصول'];
     const lines = [head.map(csvCell).join(',')].concat(rows.map((x) => [
       cairoStamp(x.created_at), x.name, '', x.birth_date, x.age ?? '', GENDER[x.gender] || '', ROLE[x.role] || x.role,
-      x.from_place, x.to_place, x.language, x.source || '', x.contacted_at ? cairoStamp(x.contacted_at) : '', x.notes || '',
+      x.from_place, x.to_place, x.language, x.source || '', x.contacted_at ? cairoStamp(x.contacted_at) : '', x.notes || '', x.fromA, x.toA,
     ].map((v, i) => i === 2 ? `"=""${x.phone}"""` : csvCell(v)).join(',')));
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -199,8 +237,8 @@
   // ---- wiring ----
   let deb;
   $('q').addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(render, 150); });
-  ['f-role', 'f-gender', 'f-contacted', 'f-from', 'f-to'].forEach((id) => $(id).addEventListener('change', render));
-  $('clear').addEventListener('click', () => { ['q', 'f-role', 'f-gender', 'f-contacted', 'f-from', 'f-to'].forEach((id) => { $(id).value = ''; }); render(); });
+  FILTERS.slice(1).forEach((id) => $(id).addEventListener('change', render));
+  $('clear').addEventListener('click', () => { FILTERS.forEach((id) => { $(id).value = ''; }); render(); });
   $('refresh').addEventListener('click', load);
   load();
 })();

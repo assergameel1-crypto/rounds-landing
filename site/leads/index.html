@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>راوندز — التسجيلات</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/leads/leads.css?v=2">
+<link rel="stylesheet" href="/leads/leads.css?v=3">
 <link rel="manifest" href="/leads/manifest.webmanifest?v=2" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="theme-color" content="#132F48">
@@ -32,6 +32,7 @@
     <label class="f"><span>الدور</span><select id="f-role"><option value="">الكل</option><option value="car_owner">صاحب عربية</option><option value="partner">شريك مشوار</option></select></label>
     <label class="f"><span>النوع</span><select id="f-gender"><option value="">الكل</option><option value="female">أنثى</option><option value="male">ذكر</option></select></label>
     <label class="f"><span>التواصل</span><select id="f-contacted"><option value="">الكل</option><option value="no">لسه ماتكلمناش</option><option value="yes">اتكلمنا</option></select></label>
+    <label class="f"><span>المنطقة</span><select id="f-area"><option value="">كل المناطق</option></select></label>
     <label class="f"><span>من يوم</span><input id="f-from" type="date"></label>
     <label class="f"><span>لحد يوم</span><input id="f-to" type="date"></label>
     <button type="button" id="clear" class="btn btn-ghost f-clear">امسح الفلتر</button>
@@ -43,10 +44,13 @@
 
   <section class="charts">
     <figure class="card chart chart-wide"><figcaption>التسجيلات كل يوم <small>آخر 30 يوم</small></figcaption><div id="c-days" class="cols"></div></figure>
-    <figure class="card chart"><figcaption>بيبدأوا منين</figcaption><div id="c-from" class="bars"></div></figure>
+    <figure class="card chart"><figcaption>بيبدأوا منين <small>كل التسجيلات</small></figcaption><div id="c-from" class="bars"></div></figure>
+    <figure class="card chart"><figcaption>أصحاب العربيات بيبدأوا منين</figcaption><div id="c-owners" class="bars"></div></figure>
     <figure class="card chart"><figcaption>رايحين فين</figcaption><div id="c-to" class="bars"></div></figure>
     <figure class="card chart"><figcaption>أكتر المشاوير</figcaption><div id="c-route" class="bars"></div></figure>
     <figure class="card chart"><figcaption>السن</figcaption><div id="c-age" class="bars"></div></figure>
+    <figure class="card chart chart-wide"><figcaption>فرص الراوندز <small>كل مشوار: أصحاب العربيات وشركاء المشوار. المشاوير اللي فيها الطرفين ملوّنة</small></figcaption><div id="c-match"></div></figure>
+    <figure class="card chart chart-wide"><figcaption>أماكن مش متصنّفة</figcaption><div id="c-unknown"></div></figure>
   </section>
 
   <section class="card table-card">
@@ -66,6 +70,7 @@
 
 <div id="tip" class="tip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script src="/leads/leads.js?v=3"></script>
+<script src="/leads/places.js?v=1"></script>
+<script src="/leads/leads.js?v=4"></script>
 </body>
 </html>

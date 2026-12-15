@@ -402,7 +402,7 @@
         <label for="lead-from" data-i18n="signup.from">مشوارك بيبدأ منين؟</label>
         <div class="input-wrap">
           <svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg>
-          <input id="lead-from" name="from" type="text" placeholder="مثال: المعادي" data-i18n-attr="placeholder:signup.fromPh" required aria-describedby="from-error" maxlength="80">
+          <input id="lead-from" name="from" type="text" list="area-list" autocomplete="off" placeholder="مثال: المعادي" data-i18n-attr="placeholder:signup.fromPh" required aria-describedby="from-error" maxlength="80">
         </div>
         <p class="form-error" id="from-error" aria-live="polite"></p>
       </div>
@@ -410,7 +410,7 @@
         <label for="lead-to" data-i18n="signup.to">ورايح فين؟</label>
         <div class="input-wrap">
           <svg class="icon" aria-hidden="true"><use href="#i-route"/></svg>
-          <input id="lead-to" name="to" type="text" placeholder="مثال: القرية الذكية" data-i18n-attr="placeholder:signup.toPh" required aria-describedby="to-error" maxlength="80">
+          <input id="lead-to" name="to" type="text" list="area-list" autocomplete="off" placeholder="مثال: القرية الذكية" data-i18n-attr="placeholder:signup.toPh" required aria-describedby="to-error" maxlength="80">
         </div>
         <p class="form-error" id="to-error" aria-live="polite"></p>
       </div>
@@ -439,5 +439,6 @@
   </div>
 </dialog>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "7031f62130be4050861b3c016979eed1"}'></script>
+<datalist id="area-list"><option value="الشروق"><option value="مدينة بدر"><option value="مدينتي"><option value="الرحاب"><option value="العبور"><option value="المستقبل"><option value="العاصمة الإدارية"><option value="التجمع الخامس"><option value="التجمع الأول"><option value="القطامية"><option value="مدينة نصر"><option value="مصر الجديدة"><option value="شيراتون"><option value="السلام"><option value="عين شمس"><option value="المعادي"><option value="حلوان"><option value="القرية الذكية"><option value="وسط البلد"><option value="الزمالك"><option value="المهندسين"><option value="الدقي"><option value="الجيزة"><option value="الهرم"><option value="فيصل"><option value="6 أكتوبر"><option value="الشيخ زايد"><option value="شبرا"><option value="العاشر من رمضان"></datalist>
 </body>
 </html>
