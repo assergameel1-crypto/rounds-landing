@@ -128,6 +128,7 @@
     "faq.contact.d": "Write to us by email.",
     "hero.note": "We’ll contact you as soon as the app launches.",
     "foot.social": "Rounds on social media",
+    "float.follow": "Follow us",
     "faq.q8": "What happens after I sign up?",
     "faq.a8": "We keep your details, and when the app launches we’ll message and call you. If you’re among the first 100 car owners or the first 100 commute partners, you get 3 months free.",
     "faq.q10": "What safety tools are in the app?",
@@ -657,3 +658,20 @@ function leadSource() {
   return found || 'direct';
 }
 leadSource();
+
+// Floating social bar: tap to open on mobile; fade out when the footer (with the same links) is on screen.
+(function () {
+  var bar = document.querySelector('.social-float');
+  if (!bar) return;
+  var btn = bar.querySelector('.sf-toggle');
+  function setOpen(open) { bar.classList.toggle('open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!bar.classList.contains('open')); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+  var foot = document.querySelector('.site-footer');
+  if (foot && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { bar.classList.toggle('near-footer', en.isIntersecting); if (en.isIntersecting) setOpen(false); });
+    }, { threshold: 0.15 }).observe(foot);
+  }
+})();

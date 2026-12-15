@@ -1392,3 +1392,37 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
   .site-footer .footer-bottom { text-align: center; }
 }
 @media (max-width: 1023px) { body { padding-bottom: 0; } .site-footer { padding-bottom: calc(102px + env(safe-area-inset-bottom, 0px)); } }
+
+/* ---------- Floating social bar (rounds-17) ---------- */
+.social-float { position: fixed; z-index: 44; inset-inline-end: 16px; top: 50%; transform: translateY(-50%); transition: opacity .3s var(--ease), transform .3s var(--ease); animation: sf-enter .7s var(--ease) .6s both; }
+.sf-list { list-style: none; margin: 0; padding: 10px 7px; display: flex; flex-direction: column; gap: 9px; border-radius: 999px; position: relative; overflow: hidden;
+  background: linear-gradient(180deg, rgba(19, 47, 72, .94), rgba(8, 64, 72, .94)); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 12px 30px rgba(15, 44, 71, .28), 0 0 0 1px rgba(127, 227, 220, .28); animation: sf-glow 3.6s ease-in-out infinite; }
+.sf-list::after { content: ""; position: absolute; inset: -40% -60%; pointer-events: none; background: linear-gradient(170deg, transparent 42%, rgba(255, 255, 255, .28) 50%, transparent 58%); animation: sf-shine 4.5s ease-in-out infinite; }
+.sf-list li { position: relative; z-index: 1; }
+.sf-list a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #C9FFF8; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12);
+  transition: background-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease); animation: sf-bob 3.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .22s); }
+.sf-list a:hover, .sf-list a:focus-visible { background: var(--brand-bright); color: var(--navy); border-color: transparent; transform: scale(1.14); animation-play-state: paused; }
+.sf-list .soc { width: 18px; height: 18px; }
+.sf-toggle { display: none; }
+.social-float.near-footer { opacity: 0; pointer-events: none; }
+html:has(#signup[open]) .social-float, html.menu-open .social-float { opacity: 0; pointer-events: none; }
+@keyframes sf-enter { from { opacity: 0; translate: -24px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes sf-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes sf-glow { 0%, 100% { box-shadow: 0 12px 30px rgba(15, 44, 71, .28), 0 0 0 1px rgba(127, 227, 220, .28); } 50% { box-shadow: 0 12px 30px rgba(15, 44, 71, .28), 0 0 0 1px rgba(127, 227, 220, .55), 0 0 22px rgba(29, 187, 178, .45); } }
+@keyframes sf-shine { 0%, 55% { transform: translateY(-60%); } 100% { transform: translateY(60%); } }
+@keyframes sf-pulse { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.7); opacity: 0; } }
+@media (max-width: 1279px) {
+  .social-float { top: auto; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 14px; transform: none; display: flex; flex-direction: column-reverse; align-items: center; gap: 10px; }
+  .sf-toggle { display: grid; place-items: center; position: relative; width: 52px; height: 52px; border: 0; border-radius: 50%; cursor: pointer; color: #fff;
+    background: linear-gradient(135deg, var(--brand-bright), var(--brand-deep)); box-shadow: 0 10px 24px rgba(8, 127, 121, .45); animation: sf-bob 3.2s ease-in-out infinite; }
+  .sf-toggle::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--brand-bright); animation: sf-pulse 2s ease-out infinite; }
+  .sf-toggle svg { width: 22px; height: 22px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; position: relative; }
+  .sf-list { opacity: 0; visibility: hidden; transform: translateY(12px) scale(.92); transform-origin: bottom center; transition: opacity .25s var(--ease), transform .25s var(--ease), visibility .25s; }
+  .social-float.open .sf-list { opacity: 1; visibility: visible; transform: none; }
+  .social-float.open .sf-toggle::before { animation: none; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .social-float, .sf-list, .sf-list::after, .sf-list a, .sf-toggle, .sf-toggle::before { animation: none !important; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) { .social-float { bottom: 24px; } }
