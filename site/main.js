@@ -383,7 +383,7 @@
   const age = form.querySelector('#lead-age');
   const consent = form.querySelector('#lead-consent');
   const terms = form.querySelector('#lead-terms');
-  const POLICY_VERSION = '2026-12-12';
+  const POLICY_VERSION = '2026-12-15';
   const roles = all('#profile [name="role"]');
   const sendBtn = form.querySelector('.profile-next');
   const choose = (ar, en) => root.lang === 'ar' ? ar : en;
@@ -548,6 +548,13 @@
         })
       });
       if (!res.ok && res.status !== 409) throw new Error(String(res.status));
+      // Meta Pixel: count new sign-ups only (no name, phone or answers are sent).
+      if (res.ok && typeof window.fbq === 'function') {
+        try {
+          if (form.elements.role.value === 'car_owner') window.fbq('track', 'Lead');
+          else window.fbq('trackCustom', 'PartnerSignup');
+        } catch (_) {}
+      }
       setDone(true);
     } catch (e) {
       errorEl.textContent = choose('التسجيل ما وصلش. جرّب تاني بعد شوية، أو ابعت لنا على info@rounds-eg.com.', 'We couldn’t save your registration. Please try again shortly, or email info@rounds-eg.com.');
