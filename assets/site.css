@@ -106,3 +106,8 @@ footer .legal span+span:before{content:"·";margin-inline:10px}
   .product .txt{padding:32px}
   section{padding:72px 0}
 }
+
+/* Arabic page: no letter-spacing on Arabic labels (it breaks letter joining) */
+html[dir=rtl] .eyebrow{letter-spacing:0;font-family:"Alexandria",sans-serif;font-size:15px;text-transform:none}
+.brand-ar b{font-size:21px}
+.brand-ar em{font-style:normal;font-weight:400;font-size:17px;color:var(--muted)}
