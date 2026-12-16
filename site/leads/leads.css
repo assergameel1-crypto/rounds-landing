@@ -136,15 +136,19 @@ td a:hover { text-decoration: underline; }
 }
 @media (max-width: 700px) {
   .wrap { display: flex; flex-direction: column; }
-  .wrap > .table-card { order: 5; margin-top: 4px; }
-  .wrap > .charts { order: 6; margin-top: 12px; }
+  .wrap > * { min-width: 0; }
+  .wrap > .charts { order: 5; margin-top: 4px; }
+  .wrap > .table-card { order: 6; margin-top: 12px; }
+  .mini { font-size: 13px; }
+  .mini td.num, .mini th:not(:first-child) { width: 64px; }
 }
 
 /* corridor matching table and unclassified places */
-.mini { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mini { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.mini td:first-child { overflow-wrap: anywhere; }
 .mini th { text-align: start; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .mini td { padding: 7px 8px; border-bottom: 1px solid var(--line); }
-.mini td.num { width: 110px; }
+.mini td.num, .mini th:not(:first-child) { width: 110px; }
 .mini tr.both td { background: var(--brand-soft); }
 .mini tr.both td:first-child { font-weight: 700; color: var(--brand); }
 .chips { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
