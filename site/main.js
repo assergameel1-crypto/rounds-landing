@@ -222,6 +222,11 @@
     "signup.to": "And where does it end?",
     "signup.from": "Where does your commute start?",
     "signup.role": "How will you use Rounds?",
+    "signup.depart": "Roughly when do you leave?",
+    "signup.return": "And when do you head back?",
+    "share.title": "Someone else going your way?",
+    "share.sub": "Send them the link. If they sign up, we’ll try to put you in the same Round.",
+    "share.btn": "Send to a neighbour on WhatsApp",
     "launch.any.d": "Register your interest and tell us where you go from and to.",
     "launch.any.t": "Commuting from anywhere else in Egypt?",
     "launch.c3": "El Shorouk → New Administrative Capital",
@@ -262,6 +267,7 @@
     }
     languageButton.querySelector('span').lang = arabic ? 'en' : 'ar';
     populateMonths();
+    populateTimes();
     syncGender();
 
     updateMatch();
@@ -381,6 +387,10 @@
   const genderPop = form.querySelector('#gender-pop');
   const from = form.querySelector('#lead-from');
   const to = form.querySelector('#lead-to');
+  const depart = form.querySelector('#lead-depart');
+  const back = form.querySelector('#lead-return');
+  const shareBtn = dialog.querySelector('.share-wa');
+  let refCode = '';
   const age = form.querySelector('#lead-age');
   const consent = form.querySelector('#lead-consent');
   const terms = form.querySelector('#lead-terms');
@@ -389,6 +399,42 @@
   const sendBtn = form.querySelector('.profile-next');
   const choose = (ar, en) => root.lang === 'ar' ? ar : en;
   const toLatin = v => v.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) % 16);
+
+  // Optional commute times: whole hours, 5 AM to 11 PM, stored as "07:00".
+  function hourLabel(h) {
+    if (root.lang !== 'ar') return (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+    const part = h < 12 ? 'الصبح' : h < 15 ? 'الضهر' : h < 18 ? 'العصر' : 'بالليل';
+    return (h % 12 || 12) + ' ' + part;
+  }
+  function populateTimes() {
+    [depart, back].forEach(sel => {
+      const keep = sel.value;
+      let html = '<option value="">' + choose('اختار (اختياري)', 'Select (optional)') + '</option>';
+      for (let h = 5; h <= 23; h++) {
+        const v = String(h).padStart(2, '0') + ':00';
+        html += '<option value="' + v + '">' + hourLabel(h) + '</option>';
+      }
+      sel.innerHTML = html;
+      sel.value = keep;
+    });
+  }
+  function newRefCode() {
+    const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+    const bytes = new Uint8Array(6);
+    (window.crypto || window.msCrypto).getRandomValues(bytes);
+    return Array.from(bytes, b => abc[b % abc.length]).join('');
+  }
+  // "Send to a neighbour": opens WhatsApp with a ready message and this person's link.
+  function setShareLink(code) {
+    const link = 'https://rounds-eg.com/?src=' + (code ? 'ref_' + code : 'share') + '&signup=1';
+    const text = choose(
+      'أنا سجّلت في راوندز. بيجمع الناس اللي رايحين نفس الطريق في مواعيد قريبة، ويقسّموا مصاريف المشوار بينهم. لو بتروح نفس سكتي، سجّل من هنا: ',
+      'I signed up for Rounds. It brings together people heading the same way at similar times, and they share the commute costs. If you go my way, sign up here: ');
+    shareBtn.href = 'https://wa.me/?text=' + encodeURIComponent(text + link);
+  }
+  shareBtn.addEventListener('click', () => {
+    if (typeof window.fbq === 'function') { try { window.fbq('trackCustom', 'ShareWhatsApp'); } catch (_) {} }
+  });
 
   function fieldError(key, controls, message) {
     form.querySelector('#' + key + '-error').textContent = message;
@@ -526,9 +572,10 @@
     if (invalid) { invalid.focus(); return; }
     const errorEl = form.querySelector('#submit-error');
     errorEl.textContent = '';
-    if (form.elements.website.value) { setDone(true); return; } // bot trap
+    if (form.elements.website.value) { setShareLink(''); setDone(true); return; } // bot trap
     const endpoint = form.dataset.endpoint || '/api/leads';
     sending = true; syncSend();
+    refCode = newRefCode();
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -541,6 +588,9 @@
           role: form.elements.role.value,
           from_place: from.value.trim(),
           to_place: to.value.trim(),
+          depart_time: depart.value || null,
+          return_time: back.value || null,
+          ref_code: refCode,
           is_adult: true,
           consent: true,
           consent_text: (consent.parentElement.textContent.trim() + ' | ' + terms.parentElement.textContent.trim() + ' (' + POLICY_VERSION + ')').slice(0, 480),
@@ -549,6 +599,8 @@
         })
       });
       if (!res.ok && res.status !== 409) throw new Error(String(res.status));
+      // 409: this phone already registered; its code is the one saved then, so share a plain link.
+      setShareLink(res.ok ? refCode : '');
       // Meta Pixel: count new sign-ups only (no name, phone or answers are sent).
       if (res.ok && typeof window.fbq === 'function') {
         try {
@@ -567,6 +619,7 @@
     form.reset();
     month.value = '';
     populateMonths();
+    populateTimes();
     openMonths(false);
     gender.value = '';
     syncGender();
@@ -591,6 +644,7 @@
     heading.focus({preventScroll: true});
   }
   populateMonths();
+  populateTimes();
   syncGender();
   syncSend();
   if (initialLanguage() === 'en') applyLanguage('en');

@@ -1426,3 +1426,18 @@ html:has(#signup[open]) .social-float, html.menu-open .social-float { opacity: 0
   .social-float, .sf-list, .sf-list::after, .sf-list a, .sf-toggle, .sf-toggle::before { animation: none !important; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) { .social-float { bottom: 24px; } }
+
+/* Optional commute times and the "send to a neighbour" WhatsApp box (2026-12-16). */
+#profile .input-wrap select.time-select {
+  display: block; width: 100%; height: 48px; padding: 0 46px; border: 1px solid #cbd9df; border-radius: 14px;
+  background: #fff; color: var(--ink); font: 500 16px/1.4 var(--font); transition: border-color .2s, box-shadow .2s;
+}
+#profile .input-wrap select.time-select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px #1dbbb224; }
+.share-box { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; text-align: center; }
+.share-title { font-weight: 700; font-size: 17px; margin: 0; }
+.share-sub { color: var(--ink-muted); font-size: 14.5px; margin: 6px 0 0; }
+.btn.share-wa { width: 100%; justify-content: center; background: var(--brand); color: #fff; }
+.btn.share-wa:hover { background: var(--brand-deep); }
+.profile-review .profile-done { width: 100%; justify-content: center; }
+@media (max-width: 640px) { #profile .input-wrap select.time-select { height: 44px; } }
+@media (max-height: 740px) and (min-width: 641px) { #profile .input-wrap select.time-select { height: 42px; } }

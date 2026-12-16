@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const API = '/leads/api/leads';
-  const COLS = 'id,created_at,name,phone,birth_date,gender,role,from_place,to_place,language,source,contacted_at,notes';
+  const COLS = 'id,created_at,name,phone,birth_date,gender,role,from_place,to_place,depart_time,return_time,ref_code,language,source,contacted_at,notes';
   const ROLE = { car_owner: 'صاحب عربية', partner: 'شريك مشوار' };
   const GENDER = { male: 'ذكر', female: 'أنثى' };
   const AGE_BANDS = [[18, 24], [25, 34], [35, 44], [45, 54], [55, 200]];
@@ -25,6 +25,13 @@
     const [y, m, d] = onDay.split('-').map(Number);
     return y - by - ((m < bm || (m === bm && d < bd)) ? 1 : 0);
   };
+  // "07:00" -> "7 الصبح"
+  const hourAr = (t) => {
+    if (!t) return '';
+    const h = Number(t.slice(0, 2));
+    return (h % 12 || 12) + ' ' + (h < 12 ? 'الصبح' : h < 15 ? 'الضهر' : h < 18 ? 'العصر' : 'بالليل');
+  };
+  const timesAr = (x) => (x.depart_time || x.return_time) ? `${hourAr(x.depart_time) || '—'} ← ${hourAr(x.return_time) || '—'}` : '—';
   const addDays = (day, n) => { const t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
   // ---- small helpers ----
@@ -45,6 +52,9 @@
       if (!r.ok) throw new Error(String(r.status));
       const today = cairoDay(new Date());
       all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today), fromA: P.area(x.from_place), toA: P.area(x.to_place) }));
+      // Who brought whom: ?src=ref_<code> points to the person whose WhatsApp link was used.
+      const byCode = new Map(all.filter((x) => x.ref_code).map((x) => [x.ref_code, x.name]));
+      all.forEach((x) => { const m = /^ref_([a-z0-9]{6})$/.exec(x.source || ''); x.refBy = m ? (byCode.get(m[1]) || 'حد سجّل قبل كده') : ''; });
       fillAreas();
       $('updated').textContent = 'آخر تحديث ' + cairoStamp(new Date().toISOString()).slice(11);
       render();
@@ -178,7 +188,8 @@
         <td class="td-role" data-l="الدور"><span class="pill ${x.role === 'car_owner' ? 'pill-owner' : ''}">${ROLE[x.role] || esc(x.role)}</span></td>
         <td data-l="من">${esc(x.from_place)}${x.fromA !== x.from_place ? `<small class="area">${esc(x.fromA)}</small>` : ''}</td>
         <td data-l="إلى">${esc(x.to_place)}${x.toA !== x.to_place ? `<small class="area">${esc(x.toA)}</small>` : ''}</td>
-        <td data-l="المصدر">${esc(x.source || '—')}</td>
+        <td class="num" data-l="المواعيد">${timesAr(x)}</td>
+        <td data-l="المصدر">${x.refBy ? `واتساب من ${esc(x.refBy)}` : esc(x.source || '—')}</td>
         <td class="td-check" data-l="اتكلمنا"><input type="checkbox" aria-label="اتكلمنا مع ${esc(x.name)}" ${x.contacted_at ? 'checked' : ''} data-act="contacted"></td>
         <td class="td-note" data-l="ملاحظات"><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></td>
       </tr>`;
@@ -214,10 +225,10 @@
   }
   $('csv').addEventListener('click', () => {
     const rows = filtered();
-    const head = ['التسجيل (القاهرة)', 'الاسم', 'الموبايل', 'تاريخ الميلاد', 'السن', 'النوع', 'الدور', 'من', 'إلى', 'اللغة', 'المصدر', 'اتكلمنا', 'ملاحظات', 'منطقة البداية', 'منطقة الوصول'];
+    const head = ['التسجيل (القاهرة)', 'الاسم', 'الموبايل', 'تاريخ الميلاد', 'السن', 'النوع', 'الدور', 'من', 'إلى', 'اللغة', 'المصدر', 'اتكلمنا', 'ملاحظات', 'منطقة البداية', 'منطقة الوصول', 'بيخرج', 'بيرجع', 'جه عن طريق'];
     const lines = [head.map(csvCell).join(',')].concat(rows.map((x) => [
       cairoStamp(x.created_at), x.name, '', x.birth_date, x.age ?? '', GENDER[x.gender] || '', ROLE[x.role] || x.role,
-      x.from_place, x.to_place, x.language, x.source || '', x.contacted_at ? cairoStamp(x.contacted_at) : '', x.notes || '', x.fromA, x.toA,
+      x.from_place, x.to_place, x.language, x.source || '', x.contacted_at ? cairoStamp(x.contacted_at) : '', x.notes || '', x.fromA, x.toA, hourAr(x.depart_time), hourAr(x.return_time), x.refBy,
     ].map((v, i) => i === 2 ? `"=""${x.phone}"""` : csvCell(v)).join(',')));
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

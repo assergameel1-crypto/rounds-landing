@@ -66,3 +66,24 @@ do $$ begin
   end if;
 end $$;
 notify pgrst, 'reload schema';
+
+-- Commute times and a referral code (added 2026-12-16). Times are optional whole hours ("07:00");
+-- they help match people by hand. ref_code is a random 6-character code shown in the person's
+-- "send to a neighbour" WhatsApp link (?src=ref_<code>), so we can see who brought whom.
+alter table api.leads add column if not exists depart_time text;
+alter table api.leads add column if not exists return_time text;
+alter table api.leads add column if not exists ref_code text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'leads_depart_time_fmt') then
+    alter table api.leads add constraint leads_depart_time_fmt check (depart_time is null or depart_time ~ '^([01][0-9]|2[0-3]):00$');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'leads_return_time_fmt') then
+    alter table api.leads add constraint leads_return_time_fmt check (return_time is null or return_time ~ '^([01][0-9]|2[0-3]):00$');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'leads_ref_code_fmt') then
+    alter table api.leads add constraint leads_ref_code_fmt check (ref_code is null or ref_code ~ '^[a-z0-9]{6}$');
+  end if;
+end $$;
+create unique index if not exists leads_ref_code_key on api.leads (ref_code) where ref_code is not null;
+grant insert (depart_time, return_time, ref_code) on api.leads to leads_anon;
+notify pgrst, 'reload schema';
