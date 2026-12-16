@@ -225,7 +225,7 @@
     "signup.depart": "Roughly when do you leave?",
     "signup.return": "And when do you head back?",
     "share.title": "Someone else going your way?",
-    "share.sub": "Send them the link. If they sign up, we’ll try to put you in the same Round.",
+    "share.sub": "Send them the link so they can sign up too.",
     "share.btn": "Send to a neighbour on WhatsApp",
     "launch.any.d": "Register your interest and tell us where you go from and to.",
     "launch.any.t": "Commuting from anywhere else in Egypt?",
