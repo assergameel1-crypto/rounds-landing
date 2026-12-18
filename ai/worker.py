@@ -34,7 +34,7 @@ DAILY_HOUR_UTC = int(os.environ.get("AI_DAILY_HOUR_UTC", "5"))
 MODEL_PLACES = "claude-haiku-5-5"
 MODEL_REPORT = "claude-sonnet-5-5"
 PRICES = {MODEL_PLACES: (0.10, 0.50), MODEL_REPORT: (2.0, 10.0)}  # USD per million tokens (in, out)
-BATCH = 120
+BATCH = 50
 
 # Same area names as site/leads/places.js, so the page and the report speak the same language.
 AREAS = [
@@ -55,6 +55,61 @@ ZONES = {
     "محافظات تانية": "أي محافظة برة القاهرة الكبرى",
     UNCLEAR: "مش مفهوم أو مش مكان",
 }
+
+# Rule-based grouping, ported from site/leads/places.js (rules first, Claude only for what they miss).
+def fold(s):
+    s = str(s or "").translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
+    s = re.sub(r"[أإآا]", "ا", s).replace("ى", "ي").replace("ة", "ه").replace("ـ", "")
+    s = re.sub(r"(.)\1+", r"\1", s)
+    return re.sub(r"\s+", " ", s.lower()).strip()
+
+
+_RULES = [
+    ("الشروق", ["شروق", re.compile(r"(^|\s)(ال)?شرق(\s|\d|$)"), "shorouk", "sherouk"]),
+    ("مدينة بدر", ["بدر", "badr"]),
+    ("مدينتي", ["مدينتي", "madinaty"]),
+    ("الرحاب", ["رحاب", "rehab"]),
+    ("حدائق العاصمة", ["حدايق العاصمه", "حدائق العاصمه"]),
+    ("العاصمة الإدارية", ["العاصمه", "capital"]),
+    ("المستقبل", ["المستقبل", "مستقبل", "هايكستب"]),
+    ("العبور", ["العبور", "عبور"]),
+    ("التجمع", ["تجمع", "district 5", "ميفيدا", "قطاميه", "بريطانيه", "بيفيرلي", "new cairo"]),
+    ("القرية الذكية", ["القريه الذكيه", "داندي", "smart village"]),
+    ("مدينة نصر", ["نصر", "رابعه", "مكرم عبيد", "عباس العقاد", "الحي العاشر", "جنينه مول", "ميدان الساعه", "nasr"]),
+    ("مصر الجديدة", ["مصر الجديده", "الكوربه", "شيراتون", "المطار", "الف مسكن", "النزهه", "heliopolis"]),
+    ("السلام", ["السلام"]),
+    ("عين شمس والقبة والعباسية", ["عين شمس", "النعام", "الاميريه", "حدائق القبه", "العباسيه", "الظاهر"]),
+    ("المعادي والبساتين", ["معادي", "معاد", "العادي", "البساتين", "maadi"]),
+    ("حلوان و15 مايو", ["حلوان", "15 مايو"]),
+    ("وسط البلد والزمالك", ["وسط البلد", "التوفيقيه", "المنيل", "الجماليه", "القلعه", "الزمالك"]),
+    ("الجيزة", ["جيزه", "جامعه القاهره", "الدقي", "المهندسين", "فيصل", "الهرم", "العمرانيه", "المريوطيه", "امبابه"]),
+    ("أكتوبر وزايد", ["اكتوبر", "زايد", "october"]),
+    ("شبرا والقليوبية", ["شبرا", "قليوب", "بنها", "العصافره"]),
+    ("محافظات تانية", ["اسماعيليه", "اسماعليه", "السويس", "العاشر", "المنصوره", "كفر", "قويسنا", "الشرقيه", "ابوحماد", "الضبعه", "المتيب"]),
+    ("القاهرة من غير تحديد", ["القاهر", "cairo"]),
+]
+_RULES = [(a, [k if isinstance(k, re.Pattern) else fold(k) for k in ks]) for a, ks in _RULES]
+AREA_ZONE = {
+    "الشروق": "شرق القاهرة الجديدة", "مدينة بدر": "شرق القاهرة الجديدة", "مدينتي": "شرق القاهرة الجديدة",
+    "الرحاب": "شرق القاهرة الجديدة", "حدائق العاصمة": "شرق القاهرة الجديدة", "العاصمة الإدارية": "شرق القاهرة الجديدة",
+    "المستقبل": "شرق القاهرة الجديدة", "العبور": "شرق القاهرة الجديدة", "التجمع": "القاهرة الجديدة والتجمع",
+    "القرية الذكية": "غرب القاهرة والجيزة", "مدينة نصر": "شرق القاهرة", "مصر الجديدة": "شرق القاهرة",
+    "السلام": "شرق القاهرة", "عين شمس والقبة والعباسية": "شرق القاهرة", "المعادي والبساتين": "جنوب القاهرة",
+    "حلوان و15 مايو": "جنوب القاهرة", "وسط البلد والزمالك": "وسط القاهرة", "الجيزة": "غرب القاهرة والجيزة",
+    "أكتوبر وزايد": "غرب القاهرة والجيزة", "شبرا والقليوبية": "شمال القاهرة والقليوبية",
+    "محافظات تانية": "محافظات تانية", "القاهرة من غير تحديد": UNCLEAR,
+}
+
+
+def rule_area(place):
+    f = fold(place)
+    if not f:
+        return None
+    for a, keys in _RULES:
+        if any((k.search(f) if isinstance(k, re.Pattern) else k in f) for k in keys):
+            return a
+    return None
+
 
 lock = threading.Lock()
 state = {"running": False, "last_error": None, "last_report_at": None, "last_run_day": None}
@@ -198,12 +253,38 @@ def clean_items(items, asked):
 
 PLACES_SYSTEM = (
     "You classify free-text places typed by people in Cairo, Egypt (Arabic, English or mixed, often misspelled) "
-    "for a commuting service. For each place return: area = exactly one of the canonical area names given, or a "
-    f"short Arabic name of a real Egyptian area if it clearly is not in the list, or \"{UNCLEAR}\" if you cannot tell; "
-    "zone = exactly one of the zone names given; confidence = 0 to 1. Do not guess: when unsure use "
-    f"\"{UNCLEAR}\" with low confidence. Reply with a JSON array only, one object per place, keeping each "
-    "place string exactly as given: [{\"place\":..., \"area\":..., \"zone\":..., \"confidence\":...}]."
+    "for a commuting service. For each numbered place give: area = exactly one of the canonical area names given, "
+    "or a short Arabic name of a real Egyptian area if it clearly is not in the list, or \"" + UNCLEAR + "\" if you "
+    "cannot tell; zone = exactly one of the zone names given; confidence = 0 to 1. Do not guess: when unsure use "
+    "\"" + UNCLEAR + "\" with low confidence. Reply with ONLY a compact JSON array of arrays, one per place, in the "
+    "form [index, area, zone, confidence], e.g. [[0,\"الشروق\",\"شرق القاهرة الجديدة\",0.95]]. No prose."
 )
+_ROW = re.compile(r'\[\s*(\d+)\s*,\s*"([^"\\]*)"\s*,\s*"([^"\\]*)"\s*,\s*([0-9.]+)\s*\]')
+
+
+def parse_rows(text, chunk):
+    """[[i, area, zone, conf], ...] -> {place: row}. Falls back to row-by-row salvage if the array is cut."""
+    rows = []
+    try:
+        data = parse_json_block(text)
+        if isinstance(data, list):
+            rows = [r for r in data if isinstance(r, list) and len(r) >= 4]
+    except ValueError:
+        pass
+    if not rows:
+        rows = [[int(m.group(1)), m.group(2), m.group(3), m.group(4)] for m in _ROW.finditer(text)]
+    out = {}
+    for r in rows:
+        try:
+            i, area, zone, conf = int(r[0]), str(r[1]).strip()[:60], str(r[2]).strip(), float(r[3])
+        except (TypeError, ValueError):
+            continue
+        if not (0 <= i < len(chunk)) or not area:
+            continue
+        place = chunk[i]
+        out[place] = {"place": place, "area": area, "zone": zone if zone in ZONES else UNCLEAR,
+                      "confidence": max(0.0, min(1.0, conf))}
+    return out
 
 
 def classify(key, places):
@@ -212,13 +293,17 @@ def classify(key, places):
     for i in range(0, len(places), BATCH):
         chunk = places[i:i + BATCH]
         user = ("Canonical areas:\n" + "\n".join(f"- {a}" for a in AREAS) + "\n\nZones:\n" + zones +
-                "\n\nPlaces (JSON):\n" + json.dumps(chunk, ensure_ascii=False))
-        text, c = claude(key, MODEL_PLACES, PLACES_SYSTEM, user, max_tokens=8000)
-        cost += c
+                "\n\nPlaces:\n" + "\n".join(f"{n}: {p}" for n, p in enumerate(chunk)))
         try:
-            found.update(clean_items(parse_json_block(text), chunk))
-        except ValueError as e:
+            text, c = claude(key, MODEL_PLACES, PLACES_SYSTEM, user, max_tokens=4000)
+        except RuntimeError as e:
             log(f"places batch {i // BATCH + 1}: {e}")
+            continue
+        cost += c
+        got = parse_rows(text, chunk)
+        if len(got) < len(chunk):
+            log(f"places batch {i // BATCH + 1}: {len(got)}/{len(chunk)} parsed")
+        found.update(got)
     return found, cost
 
 
@@ -231,8 +316,19 @@ def hour_of(t):
 def compute_stats(leads, place_map, today=None):
     """All numbers come from here; the report model only writes about them."""
     today = today or datetime.now(timezone(timedelta(hours=2))).date()
-    area = lambda p: place_map.get(norm_place(p), {}).get("area", UNCLEAR)
-    zone = lambda p: place_map.get(norm_place(p), {}).get("zone", UNCLEAR)
+    def area(p):
+        r = rule_area(p)
+        if r:
+            return r
+        m = place_map.get(norm_place(p)) or {}
+        return m.get("area", UNCLEAR) if float(m.get("confidence") or 0) >= 0.5 else UNCLEAR
+
+    def zone(p):
+        r = rule_area(p)
+        if r:
+            return AREA_ZONE.get(r, UNCLEAR)
+        m = place_map.get(norm_place(p)) or {}
+        return m.get("zone", UNCLEAR) if float(m.get("confidence") or 0) >= 0.5 else UNCLEAR
     role_ar = {"car_owner": "owners", "partner": "partners"}
 
     totals = Counter(role_ar.get(x.get("role"), "other") for x in leads)
@@ -315,7 +411,7 @@ def run_analysis(trigger="manual"):
     leads = pg("GET", "leads?select=role,gender,from_place,to_place,depart_time,return_time,created_at") or []
     known = {r["place"]: r for r in (pg("GET", "place_ai?select=place,area,zone,confidence") or [])}
     wanted = sorted({norm_place(p) for x in leads for p in (x.get("from_place"), x.get("to_place")) if norm_place(p)})
-    new = [p for p in wanted if p not in known]
+    new = [p for p in wanted if p not in known and not rule_area(p)]
     cost = 0.0
     if new:
         found, cost = classify(key, new)
