@@ -43,6 +43,7 @@ AREAS = [
     "التجمع", "القرية الذكية", "مدينة نصر", "مصر الجديدة", "السلام", "عين شمس والقبة والعباسية",
     "المعادي والبساتين", "حلوان و15 مايو", "وسط البلد والزمالك", "الجيزة", "أكتوبر وزايد",
     "شبرا والقليوبية", "محافظات تانية", "القاهرة من غير تحديد",
+    "المقطم", "المرج والمطرية والخصوص",
 ]
 UNCLEAR = "غير واضح"
 ZONES = {
@@ -259,11 +260,13 @@ def clean_items(items, asked):
 
 
 PLACES_SYSTEM = (
-    "You classify free-text places typed by people in Cairo, Egypt (Arabic, English or mixed, often misspelled) "
-    "for a commuting service. For each numbered place give: area = exactly one of the canonical area names given, "
-    "or a short Arabic name of a real Egyptian area if it clearly is not in the list, or \"" + UNCLEAR + "\" if you "
-    "cannot tell; zone = exactly one of the zone names given; confidence = 0 to 1. Do not guess: when unsure use "
-    "\"" + UNCLEAR + "\" with low confidence. Answer through the save_places tool, one row per numbered place."
+    "You group free-text places typed by people in Cairo, Egypt (Arabic, English or mixed, often misspelled) into "
+    "a FIXED list of areas for a commuting service, so charts can count people per area. For each numbered place: "
+    "area = exactly one name from the canonical list (pick the area the place belongs to: a compound, mall, square, "
+    "street or landmark goes to the area it is in, e.g. a New Cairo compound -> التجمع, رمسيس -> وسط البلد والزمالك, "
+    "الماظة -> مصر الجديدة, any city outside Greater Cairo -> محافظات تانية); never invent a new area name; use \""
+    + UNCLEAR + "\" only if the text is not a place or you truly cannot tell. zone = exactly one zone name given. "
+    "confidence = 0 to 1. Answer through the save_places tool, one row per numbered place."
 )
 _ROW = re.compile(r'\[\s*(\d+)\s*,\s*"([^"\\]*)"\s*,\s*"([^"\\]*)"\s*,\s*([0-9.]+)\s*\]')
 
@@ -287,6 +290,8 @@ def parse_rows(text, chunk):
             continue
         if not (0 <= i < len(chunk)) or not area:
             continue
+        if area not in AREAS:
+            area, conf = UNCLEAR, 0.0
         place = chunk[i]
         out[place] = {"place": place, "area": area, "zone": zone if zone in ZONES else UNCLEAR,
                       "confidence": max(0.0, min(1.0, conf))}
@@ -296,7 +301,7 @@ def parse_rows(text, chunk):
 PLACES_TOOL = ("save_places", {
     "type": "object",
     "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {
-        "i": {"type": "integer"}, "area": {"type": "string"}, "zone": {"type": "string"},
+        "i": {"type": "integer"}, "area": {"type": "string", "enum": AREAS + [UNCLEAR]}, "zone": {"type": "string", "enum": list(ZONES)},
         "confidence": {"type": "number"}}, "required": ["i", "area", "zone", "confidence"]}}},
     "required": ["rows"],
 })
@@ -429,7 +434,7 @@ def run_analysis(trigger="manual"):
     leads = pg("GET", "leads?select=role,gender,from_place,to_place,depart_time,return_time,created_at") or []
     known = {r["place"]: r for r in (pg("GET", "place_ai?select=place,area,zone,confidence") or [])}
     wanted = sorted({norm_place(p) for x in leads for p in (x.get("from_place"), x.get("to_place")) if norm_place(p)})
-    new = [p for p in wanted if not rule_area(p) and (p not in known or known[p].get("area") == UNCLEAR)]
+    new = [p for p in wanted if not rule_area(p) and (p not in known or known[p].get("area") not in AREAS)]
     cost = 0.0
     if new:
         found, cost = classify(key, new)
@@ -439,8 +444,8 @@ def run_analysis(trigger="manual"):
         known.update(found)
         log(f"places: {len(new)} new, {len(found)} classified")
     stats = compute_stats(leads, known)
-    state["classified"] = sum(1 for v in known.values() if v.get("area") != UNCLEAR and float(v.get("confidence") or 0) >= 0.5)
-    state["unclear"] = sum(1 for p in wanted if not rule_area(p) and (known.get(p) or {}).get("area", UNCLEAR) == UNCLEAR)
+    state["classified"] = sum(1 for v in known.values() if v.get("area") in AREAS and float(v.get("confidence") or 0) >= 0.5)
+    state["unclear"] = sum(1 for p in wanted if not rule_area(p) and (known.get(p) or {}).get("area", UNCLEAR) not in AREAS)
     if not WRITE_REPORT:
         log(f"places done ({trigger}), cost ${cost:.4f}")
         state["last_report_at"] = datetime.now(timezone.utc).isoformat()
