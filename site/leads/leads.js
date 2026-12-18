@@ -58,6 +58,7 @@
   }
 
   // ---- load ----
+  window.RoundsLeadsReload = () => load();
   async function load() {
     $('refresh').disabled = true;
     try {

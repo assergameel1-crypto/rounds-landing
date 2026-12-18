@@ -42,15 +42,13 @@
 
   <section class="tiles" id="tiles" aria-label="الأرقام"></section>
 
-  <section class="card ai-card" id="ai" aria-label="تحليل Claude">
+  <section class="card ai-card" id="ai" aria-label="تصنيف الأماكن بـ Claude">
     <div class="ai-head">
-      <h2>تحليل Claude</h2>
+      <h2>تصنيف الأماكن بـ Claude</h2>
       <span id="ai-status" class="muted"></span>
-      <button type="button" id="ai-run" class="btn">حلّل دلوقتي</button>
+      <button type="button" id="ai-run" class="btn">صنّف دلوقتي</button>
     </div>
-    <p class="muted ai-note">بيتبعت لـ Claude الأماكن والمواعيد والدور والنوع بس، من غير أسماء ولا أرقام موبايل. التحليل بيشتغل لوحده مرة كل يوم الصبح.</p>
-    <div id="ai-report" class="ai-report"><p class="nodata">لسه مفيش تقرير.</p></div>
-    <p id="ai-meta" class="muted"></p>
+    <p class="muted ai-note">Claude بيصنّف الأماكن اللي القواعد مافهمتهاش، والرسومات وفرص الراوندز والفلتر بتتعدّل لوحدها. بيشتغل لوحده كل يوم الصبح، ومش بيتبعتله أسماء ولا أرقام موبايل.</p>
     <details class="ai-key"><summary>مفتاح Claude API</summary>
       <p class="muted">المفتاح بيتحفظ على السيرفر بس، ومش بيظهر هنا تاني (آخر 4 حروف بس).</p>
       <div class="ai-key-row">
@@ -90,7 +88,7 @@
 <div id="tip" class="tip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="/leads/places.js?v=1"></script>
-<script src="/leads/leads.js?v=6"></script>
-<script src="/leads/ai.js?v=1"></script>
+<script src="/leads/leads.js?v=7"></script>
+<script src="/leads/ai.js?v=2"></script>
 </body>
 </html>

@@ -35,6 +35,7 @@ MODEL_PLACES = "claude-haiku-5-5"
 MODEL_REPORT = "claude-sonnet-5-5"
 PRICES = {MODEL_PLACES: (0.10, 0.50), MODEL_REPORT: (2.0, 10.0)}  # USD per million tokens (in, out)
 BATCH = 50
+WRITE_REPORT = os.environ.get("AI_REPORT", "0") in ("1", "true", "yes")
 
 # Same area names as site/leads/places.js, so the page and the report speak the same language.
 AREAS = [
@@ -186,18 +187,24 @@ def pg(method, path, body=None, prefer=None):
     return out
 
 
-def claude(key, model, system, user, max_tokens):
+def claude(key, model, system, user, max_tokens, tool=None):
+    """Returns (text, cost, tool_input). With tool=(name, schema) Claude must answer through that tool."""
     h = {"x-api-key": key, "anthropic-version": "2023-06-01"}
     body = {"model": model, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": user}]}
+    if tool:
+        body["tools"] = [{"name": tool[0], "description": "Save the classification.", "input_schema": tool[1]}]
+        body["tool_choice"] = {"type": "tool", "name": tool[0]}
     code, out = http_json("POST", f"{ANTHROPIC}/v1/messages", h, body, timeout=180)
     if code >= 300:
         err = (out or {}).get("error", {}) if isinstance(out, dict) else {}
         raise RuntimeError(f"Claude {model}: {code} {err.get('type', '')} {err.get('message', '')[:200]}".strip())
-    text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
+    blocks = out.get("content", []) or []
+    text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+    tin = next((b.get("input") for b in blocks if b.get("type") == "tool_use"), None)
     u = out.get("usage", {}) or {}
     pin, pout = PRICES.get(model, (0, 0))
     cost = (u.get("input_tokens", 0) * pin + u.get("output_tokens", 0) * pout) / 1_000_000
-    return text, cost
+    return (text, cost, tin) if tool else (text, cost)
 
 
 # ---------------- places ----------------
@@ -256,8 +263,7 @@ PLACES_SYSTEM = (
     "for a commuting service. For each numbered place give: area = exactly one of the canonical area names given, "
     "or a short Arabic name of a real Egyptian area if it clearly is not in the list, or \"" + UNCLEAR + "\" if you "
     "cannot tell; zone = exactly one of the zone names given; confidence = 0 to 1. Do not guess: when unsure use "
-    "\"" + UNCLEAR + "\" with low confidence. Reply with ONLY a compact JSON array of arrays, one per place, in the "
-    "form [index, area, zone, confidence], e.g. [[0,\"الشروق\",\"شرق القاهرة الجديدة\",0.95]]. No prose."
+    "\"" + UNCLEAR + "\" with low confidence. Answer through the save_places tool, one row per numbered place."
 )
 _ROW = re.compile(r'\[\s*(\d+)\s*,\s*"([^"\\]*)"\s*,\s*"([^"\\]*)"\s*,\s*([0-9.]+)\s*\]')
 
@@ -287,22 +293,34 @@ def parse_rows(text, chunk):
     return out
 
 
+PLACES_TOOL = ("save_places", {
+    "type": "object",
+    "properties": {"rows": {"type": "array", "items": {"type": "object", "properties": {
+        "i": {"type": "integer"}, "area": {"type": "string"}, "zone": {"type": "string"},
+        "confidence": {"type": "number"}}, "required": ["i", "area", "zone", "confidence"]}}},
+    "required": ["rows"],
+})
+
+
 def classify(key, places):
     found, cost = {}, 0.0
     zones = "\n".join(f"- {z}: {d}" for z, d in ZONES.items())
     for i in range(0, len(places), BATCH):
         chunk = places[i:i + BATCH]
         user = ("Canonical areas:\n" + "\n".join(f"- {a}" for a in AREAS) + "\n\nZones:\n" + zones +
-                "\n\nPlaces:\n" + "\n".join(f"{n}: {p}" for n, p in enumerate(chunk)))
+                "\n\nClassify every one of these numbered places (use the number as i):\n" +
+                "\n".join(f"{n}: {p}" for n, p in enumerate(chunk)))
         try:
-            text, c = claude(key, MODEL_PLACES, PLACES_SYSTEM, user, max_tokens=4000)
+            text, c, tin = claude(key, MODEL_PLACES, PLACES_SYSTEM, user, max_tokens=6000, tool=PLACES_TOOL)
         except RuntimeError as e:
             log(f"places batch {i // BATCH + 1}: {e}")
             continue
         cost += c
-        got = parse_rows(text, chunk)
+        rows = (tin or {}).get("rows") if isinstance(tin, dict) else None
+        got = parse_rows(json.dumps([[r.get("i"), r.get("area"), r.get("zone"), r.get("confidence")] for r in rows if isinstance(r, dict)])
+                         if rows else text, chunk)
         if len(got) < len(chunk):
-            log(f"places batch {i // BATCH + 1}: {len(got)}/{len(chunk)} parsed")
+            log(f"places batch {i // BATCH + 1}: {len(got)}/{len(chunk)} parsed; reply starts: {(text or json.dumps(tin, ensure_ascii=False))[:160]!r}")
         found.update(got)
     return found, cost
 
@@ -411,7 +429,7 @@ def run_analysis(trigger="manual"):
     leads = pg("GET", "leads?select=role,gender,from_place,to_place,depart_time,return_time,created_at") or []
     known = {r["place"]: r for r in (pg("GET", "place_ai?select=place,area,zone,confidence") or [])}
     wanted = sorted({norm_place(p) for x in leads for p in (x.get("from_place"), x.get("to_place")) if norm_place(p)})
-    new = [p for p in wanted if p not in known and not rule_area(p)]
+    new = [p for p in wanted if not rule_area(p) and (p not in known or known[p].get("area") == UNCLEAR)]
     cost = 0.0
     if new:
         found, cost = classify(key, new)
@@ -421,6 +439,12 @@ def run_analysis(trigger="manual"):
         known.update(found)
         log(f"places: {len(new)} new, {len(found)} classified")
     stats = compute_stats(leads, known)
+    state["classified"] = sum(1 for v in known.values() if v.get("area") != UNCLEAR and float(v.get("confidence") or 0) >= 0.5)
+    state["unclear"] = sum(1 for p in wanted if not rule_area(p) and (known.get(p) or {}).get("area", UNCLEAR) == UNCLEAR)
+    if not WRITE_REPORT:
+        log(f"places done ({trigger}), cost ${cost:.4f}")
+        state["last_report_at"] = datetime.now(timezone.utc).isoformat()
+        return
     text, c2 = claude(key, MODEL_REPORT, REPORT_SYSTEM, "البيانات (JSON):\n" + json.dumps(stats, ensure_ascii=False), max_tokens=3000)
     cost += c2
     body = text.strip()[:20000] or "مفيش تقرير."
@@ -485,7 +509,8 @@ class H(BaseHTTPRequestHandler):
         k = read_key()
         return {"has_key": bool(k), "key_hint": ("…" + k[-4:]) if k else None, "enabled": ENABLED,
                 "running": state["running"], "last_report_at": state.get("last_report_at"),
-                "last_error": state.get("last_error"), "models": [MODEL_PLACES, MODEL_REPORT]}
+                "last_error": state.get("last_error"), "models": [MODEL_PLACES] + ([MODEL_REPORT] if WRITE_REPORT else []),
+                "classified": state.get("classified"), "unclear": state.get("unclear")}
 
     def guarded(self):
         if self.headers.get("X-Rounds") != "1":
