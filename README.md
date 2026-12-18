@@ -40,3 +40,20 @@ Nothing else in the app stack changes.
   The page reads through PostgREST as `leads_reader` (select, and update of `contacted_at` and
   `notes` only); Nginx adds that role's token, so the browser never holds it. Not indexed.
 - On the server: `./leads.sh > leads.csv` prints them as CSV.
+
+## Claude analysis (`ai/worker.py`, container `rounds-landing-ai`)
+
+- What it does: once a day (about 05:00 UTC) or on «حلّل دلوقتي» on the registrations page, it
+  puts every typed place into an area and a zone with Claude Haiku 5.5 (saved in `api.place_ai`;
+  the page uses it only where the rules in `places.js` find nothing), computes the numbers itself
+  (areas, zones, corridors, owners vs partners, matching departure hours, last 7 days) and asks
+  Claude Sonnet 5.5 for a short Arabic report about those numbers (`api.ai_reports`).
+- Privacy: the worker's database role `leads_ai` can read only role, gender, from/to place,
+  departure/return hour and the registration time. Names, phones, birth dates and notes are never
+  read, so they are never sent to Claude.
+- Key: the owner pastes the Anthropic API key himself on the page («مفتاح Claude API»). It is kept
+  in `ai-data/anthropic.key` (mode 600, not in git), never logged and never shown again (last 4
+  characters only). «امسح المفتاح» removes it.
+- Cost: a few cents per run (each report records its cost in USD); well under 5 USD a month.
+- Kill switch: set `AI_ENABLED=0` in `/opt/rounds-landing/ai.env`, then
+  `docker compose -f compose.yml up -d ai`. The page keeps working without the worker.

@@ -1,3 +1,7 @@
 secrets.env
 *.bak*
 private/
+ai-data/
+ai.env
+ai.env.new
+__pycache__/

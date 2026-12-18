@@ -11,3 +11,8 @@ grant leads_anon to leads_authenticator;
 grant leads_reader to leads_authenticator;
 revoke all on database rounds_leads from public;
 grant connect on database rounds_leads to leads_authenticator;
+-- Claude analysis worker (added 2026-12-18): reads places/times/roles only (never names or phones).
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'leads_ai') then create role leads_ai nologin; end if;
+end $$;
+grant leads_ai to leads_authenticator;

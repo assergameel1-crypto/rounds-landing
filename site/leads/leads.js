@@ -43,6 +43,20 @@
     clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, isErr ? 6000 : 2500);
   }
 
+  // ---- areas: the rules in places.js first; Claude's answer (api.place_ai) only for what they miss ----
+  let aiPlaces = new Map();
+  const aiKey = (s) => String(s ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, ' ').trim().slice(0, 120);
+  async function loadAiPlaces() {
+    try {
+      const r = await fetch('/leads/api/place_ai?select=place,area,confidence', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      if (r.ok) aiPlaces = new Map((await r.json()).filter((x) => x.area && x.area !== 'غير واضح' && x.confidence >= 0.5).map((x) => [x.place, x.area]));
+    } catch (e) { /* the page works without it */ }
+  }
+  function areaOf(raw) {
+    const a = P.area(raw);
+    return a !== P.UNKNOWN ? a : (aiPlaces.get(aiKey(raw)) || P.UNKNOWN);
+  }
+
   // ---- load ----
   async function load() {
     $('refresh').disabled = true;
@@ -51,7 +65,8 @@
       if (r.status === 401) { location.href = '/leads/login'; return; }
       if (!r.ok) throw new Error(String(r.status));
       const today = cairoDay(new Date());
-      all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today), fromA: P.area(x.from_place), toA: P.area(x.to_place) }));
+      await loadAiPlaces();
+      all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today), fromA: areaOf(x.from_place), toA: areaOf(x.to_place) }));
       // Who brought whom: ?src=ref_<code> points to the person whose WhatsApp link was used.
       const byCode = new Map(all.filter((x) => x.ref_code).map((x) => [x.ref_code, x.name]));
       all.forEach((x) => { const m = /^ref_([a-z0-9]{6})$/.exec(x.source || ''); x.refBy = m ? (byCode.get(m[1]) || 'حد سجّل قبل كده') : ''; });

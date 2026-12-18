@@ -28,6 +28,20 @@ services:
     depends_on: [postgrest]
     mem_limit: 64m
 
+  # Claude analysis of the registrations (see ai/worker.py). Reads only places, times, role and
+  # gender; the owner pastes the Anthropic key on the registrations page (kept in ai-data/).
+  ai:
+    image: python:3.12-alpine
+    container_name: rounds-landing-ai
+    restart: unless-stopped
+    command: ["python", "-u", "/app/worker.py"]
+    env_file: /opt/rounds-landing/ai.env
+    volumes:
+      - ./ai:/app:ro
+      - ./ai-data:/data
+    depends_on: [postgrest]
+    mem_limit: 96m
+
 networks:
   default:
     name: rounds_default

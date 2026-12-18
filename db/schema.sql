@@ -87,3 +87,31 @@ end $$;
 create unique index if not exists leads_ref_code_key on api.leads (ref_code) where ref_code is not null;
 grant insert (depart_time, return_time, ref_code) on api.leads to leads_anon;
 notify pgrst, 'reload schema';
+
+-- Claude analysis (added 2026-12-18). The worker (role leads_ai) reads only where people go, when,
+-- their role and gender: never name, phone, birth date or notes. It writes an area for each place
+-- someone typed (place_ai) and a daily report (ai_reports). The registrations page reads both.
+create table if not exists api.place_ai (
+  place       text primary key check (char_length(place) between 1 and 120),
+  area        text not null check (char_length(area) between 1 and 60),
+  zone        text not null check (char_length(zone) between 1 and 60),
+  confidence  real not null default 0 check (confidence between 0 and 1),
+  model       text not null,
+  updated_at  timestamptz not null default now()
+);
+create table if not exists api.ai_reports (
+  id          bigserial primary key,
+  created_at  timestamptz not null default now(),
+  model       text not null,
+  body        text not null check (char_length(body) <= 20000),
+  stats       jsonb not null,
+  cost_usd    numeric(10,4) not null default 0,
+  trigger     text not null default 'manual' check (trigger in ('manual','daily'))
+);
+grant usage on schema api to leads_ai;
+grant select (role, gender, from_place, to_place, depart_time, return_time, created_at) on api.leads to leads_ai;
+grant select, insert, update on api.place_ai to leads_ai;
+grant select, insert on api.ai_reports to leads_ai;
+grant usage on sequence api.ai_reports_id_seq to leads_ai;
+grant select on api.place_ai, api.ai_reports to leads_reader;
+notify pgrst, 'reload schema';

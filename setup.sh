@@ -31,6 +31,15 @@ H="$(printf '{"alg":"HS256","typ":"JWT"}' | b64url)"
 P="$(printf '{"role":"leads_reader","aud":"rounds-leads"}' | b64url)"
 S="$(printf '%s.%s' "$H" "$P" | openssl dgst -sha256 -hmac "$JWT_SECRET" -binary | b64url)"
 ( umask 022; printf 'proxy_set_header Authorization "Bearer %s.%s.%s";\n' "$H" "$P" "$S" > "$LAND/private/reader-token.conf" )
+# Claude analysis worker: its own PostgREST token (role leads_ai: places, times, role, gender only)
+# and a private folder for the Anthropic key the owner pastes on the page.
+mkdir -p "$LAND/ai-data"; chmod 700 "$LAND/ai-data"
+PA="$(printf '{"role":"leads_ai","aud":"rounds-leads"}' | b64url)"
+SA="$(printf '%s.%s' "$H" "$PA" | openssl dgst -sha256 -hmac "$JWT_SECRET" -binary | b64url)"
+( umask 077; printf 'AI_PGRST_TOKEN=%s.%s.%s\nAI_ENABLED=%s\n' "$H" "$PA" "$SA" \
+    "$( [ -f "$LAND/ai.env" ] && sed -n 's#^AI_ENABLED=##p' "$LAND/ai.env" | head -1 || true)" > "$LAND/ai.env.new" )
+grep -q '^AI_ENABLED=.' "$LAND/ai.env.new" || sed -i 's#^AI_ENABLED=$#AI_ENABLED=1#' "$LAND/ai.env.new"
+mv "$LAND/ai.env.new" "$LAND/ai.env"
 # The page's password file. Empty means nobody can sign in yet: set it with ./leads-password.sh
 [ -f "$LAND/private/htpasswd" ] || ( umask 022; : > "$LAND/private/htpasswd" )
 
@@ -41,7 +50,7 @@ echo "== database rounds_leads ready"
 
 # 2. containers
 docker compose -f compose.yml up -d
-docker compose -f compose.yml restart postgrest web   # picks up schema, secret and config changes
+docker compose -f compose.yml restart postgrest web ai   # picks up schema, secret and config changes
 echo "== landing containers up"
 
 # 3. main Nginx (backup first; restore if the test fails)

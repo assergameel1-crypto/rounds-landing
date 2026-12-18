@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>راوندز — التسجيلات</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/leads/leads.css?v=4">
+<link rel="stylesheet" href="/leads/leads.css?v=5">
 <link rel="manifest" href="/leads/manifest.webmanifest?v=2" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="theme-color" content="#132F48">
@@ -42,6 +42,25 @@
 
   <section class="tiles" id="tiles" aria-label="الأرقام"></section>
 
+  <section class="card ai-card" id="ai" aria-label="تحليل Claude">
+    <div class="ai-head">
+      <h2>تحليل Claude</h2>
+      <span id="ai-status" class="muted"></span>
+      <button type="button" id="ai-run" class="btn">حلّل دلوقتي</button>
+    </div>
+    <p class="muted ai-note">بيتبعت لـ Claude الأماكن والمواعيد والدور والنوع بس، من غير أسماء ولا أرقام موبايل. التحليل بيشتغل لوحده مرة كل يوم الصبح.</p>
+    <div id="ai-report" class="ai-report"><p class="nodata">لسه مفيش تقرير.</p></div>
+    <p id="ai-meta" class="muted"></p>
+    <details class="ai-key"><summary>مفتاح Claude API</summary>
+      <p class="muted">المفتاح بيتحفظ على السيرفر بس، ومش بيظهر هنا تاني (آخر 4 حروف بس).</p>
+      <div class="ai-key-row">
+        <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" dir="ltr" aria-label="مفتاح Claude API">
+        <button type="button" id="ai-key-save" class="btn">احفظ المفتاح</button>
+        <button type="button" id="ai-key-del" class="btn btn-ghost">امسح المفتاح</button>
+      </div>
+    </details>
+  </section>
+
   <section class="charts">
     <figure class="card chart chart-wide"><figcaption>التسجيلات كل يوم <small>آخر 30 يوم</small></figcaption><div id="c-days" class="cols"></div></figure>
     <figure class="card chart"><figcaption>بيبدأوا منين <small>كل التسجيلات</small></figcaption><div id="c-from" class="bars"></div></figure>
@@ -71,6 +90,7 @@
 <div id="tip" class="tip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="/leads/places.js?v=1"></script>
-<script src="/leads/leads.js?v=5"></script>
+<script src="/leads/leads.js?v=6"></script>
+<script src="/leads/ai.js?v=1"></script>
 </body>
 </html>

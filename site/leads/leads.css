@@ -155,3 +155,18 @@ td a:hover { text-decoration: underline; }
 .chips li { border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 10px; font-size: 13px; background: #fff; }
 .chips li b { color: var(--muted); font-weight: 500; margin-inline-start: 4px; }
 small.area { display: block; color: var(--brand); font-size: 11px; }
+
+/* Claude analysis card */
+.ai-card { padding: 14px 16px 16px; margin: 12px 0; }
+.ai-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ai-head h2 { font-size: 17px; margin: 0; }
+.ai-head .btn { margin-inline-start: auto; }
+.ai-note { margin: 6px 0 10px; }
+.ai-report h3 { font-size: 15px; margin: 14px 0 6px; color: var(--brand); }
+.ai-report p { margin: 4px 0; line-height: 1.7; }
+.ai-report ul { margin: 4px 0; padding-inline-start: 20px; line-height: 1.7; }
+.ai-bad { color: #B3261E; }
+.ai-key { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ai-key summary { cursor: pointer; font-weight: 700; }
+.ai-key-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.ai-key-row input { flex: 1 1 260px; height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; }
