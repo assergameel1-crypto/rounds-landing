@@ -6,6 +6,8 @@ message and sends back whatever text it returns.
 
 Optional "lead": {"phone": "<the contact's number>"} lets Hadi recognise a registered person we wrote to
 first (the leads campaign); see engine.campaign_replies. An unknown or empty number changes nothing.
+Optional "name": the contact's first name as the provider knows it; used only as a hint for masculine or
+feminine wording (brain.name_gender), never stored and never sent to the model.
 
 Standard library only. The secret comes from the environment (HADI_TOKEN, set in hadi.env on the server,
 never in git). Without a secret the server refuses every request.
@@ -118,7 +120,7 @@ def handle(body, llm_factory=None):
         if len(_last_text) > 5000:
             _last_text.clear()
         _last_text[key] = (digest, now)
-        out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory, lead=body.get("lead"))
+        out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory, lead=body.get("lead"), name=str(body.get("name") or "")[:60])
     handoff = False
     for ev in out["events"]:
         if ev.get("type") == "handoff":

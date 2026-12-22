@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run ON THE SERVER from /opt/rounds-landing. Writes hadi-data/campaign_leads.json for Hadi's leads
 # campaign: one entry per registered person, keyed by the SHA-256 of their number, holding only their
-# invite code and two flags. No names, no numbers. Prints the count only. Safe to run again.
+# invite code, two flags and m/f for the wording. No names, no numbers. Prints the count only. Safe to run again.
 #   early   = among the first 100 car owners or the first 100 partners, by registration time
 #   matched = someone with the other role registered the same from/to (exact text)
 # A registration whose note starts with «تجريبي» (a test by the team) is left out of everything:
@@ -17,7 +17,7 @@ with r as (
   from api.leads l where ref_code is not null and coalesce(l.notes, '') not like 'تجريبي%'
 )
 select coalesce(json_object_agg(encode(sha256(convert_to(phone, 'UTF8')), 'hex'),
-       json_build_object('ref', ref_code, 'early', rk <= 100, 'matched', matched)), '{}'::json) from r;
+       json_build_object('ref', ref_code, 'early', rk <= 100, 'matched', matched, 'g', case gender when 'female' then 'f' when 'male' then 'm' end)), '{}'::json) from r;
 SQL
 python3 - "$OUT.new" <<'PY'
 import json, sys

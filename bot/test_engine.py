@@ -131,4 +131,15 @@ for i, ph in enumerate(["+201000000009", "", "{{phone}}", "12345", None]):
     r = engine.reply("wa", f"un{i}", "بخرج 8", llm_factory=fake(None)[0], lead={"phone": ph})
     ok(f"campaign: number {ph!r} not in the list -> normal Hadi", engine.CAMP_NOTED not in r["replies"], r["replies"])
 ok("campaign: fixed lines never use the banned words", not any(brain.BAD.search(brain.fold(x)) for x in (engine.CAMP_NOTED, engine.CAMP_MATCHED, engine.CAMP_ALONE, engine.CAMP_EARLY, engine.CAMP_INVITE, engine.CAMP_INVITE_EARLY)))
+# who Hadi is talking to (owner, 2026-12-22): from the registration, or a clear first name
+r = engine.reply("wa", "campF", "بخرج 7 الصبح وبرجع 5", llm_factory=f, lead={"ref": "fem234", "early": "1", "matched": "0", "g": "f"})
+t = "\n".join(r["replies"])
+ok("campaign: a registered woman is answered in the feminine", "ابعتيله" in t and "هتبقي من أول" in t and "ref_fem234" in t, t)
+r = engine.reply("wa", "campM", "بخرج 7 الصبح وبرجع 5", llm_factory=f, lead={"ref": "mal234", "early": "1", "matched": "0", "g": "m"})
+ok("campaign: a registered man keeps the usual wording", "ابعتله" in "\n".join(r["replies"]), r["replies"])
+r = engine.reply("wa", "nameF", "السلام عليكم", llm_factory=None, name="Mariam Ali")
+ok("first name hint reaches the wording", "بيكي" in r["replies"][0], r["replies"])
+r = engine.reply("wa", "nameU", "السلام عليكم", llm_factory=None, name="Orange 5500")
+ok("unclear name changes nothing", r["replies"][0] == brain.INTRO, r["replies"])
+
 print("FAILS", fails); sys.exit(bool(fails))

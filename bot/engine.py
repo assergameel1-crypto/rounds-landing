@@ -69,6 +69,8 @@ def system_prompt():
         "لو العميل قال دوره أو مكان أو ميعاد، سجّله في الحقول بكلامه هو. "
         "لو «السؤال الجاي» مش فاضي، اختم ردك بيه بأسلوبك، وهو السؤال الوحيد في ردك: علامة استفهام واحدة بس. لو فاضي، متسألش عن المشوار. "
         "الترحيب واسمك (أنا هادي) اتبعتوا قبل ردك: متسلّمش ومتعرّفش نفسك تاني، ومتقولش إنك مساعد آلي إلا لو اتسألت. "
+        "خانة «بتكلّم» في الحالة بتقولك بتكلّم راجل ولا ست: لو ست، كل كلامك ليها بصيغة المؤنث (تحبي، سجّلي، معاكي، مشوارك). "
+        "لو راجل بالمذكر. لو مش معروف، اكتب بصياغة تنفع للاتنين قدر الإمكان، ومتسألش العميل هو راجل ولا ست. "
         "انت متعرفش اسم العميل: متناديهوش باسم. أسماء الأماكن (بدر، الشروق...) مش أسماء ناس. "
         "متكررش اللي العميل قاله في جملة «سجّلت إن...»؛ كمّل على طول. "
         "لينك التسجيل بيتضاف لوحده بعد ردك، متكتبوش ومتقولش «هبعتلك اللينك». "
@@ -93,6 +95,7 @@ def make_llm(key, history, model=MODEL, usage=None):
         context = {
             "اللي نعرفه عن مشواره": {"الدور": s.get("role"), "من": s.get("from"), "إلى": s.get("to"), "الميعاد": s.get("time")},
             "السؤال الجاي": ask,
+            "بتكلّم": {"f": "واحدة ست", "m": "راجل"}.get(st.get("gender"), "مش معروف"),
             "الترحيب اتبعت قبل ردك": True,
             "لينك التسجيل اتبعت قبل كده": bool(st["form_sent"]),
         }
@@ -191,7 +194,8 @@ def clean_lead(lead):
     if not CAMP_REF.fullmatch(ref):
         return None
     yes = lambda v: str(v or "").strip().lower() in ("1", "yes", "true")
-    return {"ref": ref, "early": yes(lead.get("early")), "matched": yes(lead.get("matched"))}
+    g = str(lead.get("g") or "").strip().lower()[:1]
+    return {"ref": ref, "early": yes(lead.get("early")), "matched": yes(lead.get("matched")), "g": g if g in ("m", "f") else None}
 
 
 def campaign_replies(lead):
@@ -202,7 +206,7 @@ def campaign_replies(lead):
     return out
 
 
-def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None):
+def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
     now = now or time.time()
@@ -238,10 +242,14 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
     lead = clean_lead(lead)
+    if lead and lead.get("g") and not st.get("gender_said"):
+        st["gender"] = lead["g"]  # from their own registration: stronger than a name, weaker than their own words now
     if lead and not st["handoff"] and not st["stopped"]:
         st["form_sent"] = True  # already registered: Hadi never walks them through sign-up again
         if not st.get("camp") and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
-            replies = campaign_replies(lead)
+            if brain.said_gender(f):
+                st["gender"], st["gender_said"] = brain.said_gender(f), True
+            replies = brain.address(campaign_replies(lead), st)
             st["camp"], st["greeted"], st["asked"], st["misses"] = "answered", True, None, 0
             memory.log_campaign(lead["ref"], text, now=now)
             history.append(("c", text[:500]))
@@ -256,7 +264,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         conv["cap_told"] = day
     else:
         private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
-        replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None))
+        replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
     if called["n"]:
         conv["model_turns"] += called["n"]
         memory.count_call(now, called["n"])

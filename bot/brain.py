@@ -85,7 +85,7 @@ FAQ = [
 WANT_FORM = rx("اسجل", "نسجل", "تسجيل", "اللينك", "لينك", "فورم", "اشترك ازاي", "register", "sign ?up", "link")
 NO_CAR = rx("معنديش عربيه", "ماعنديش", "معيش", "مش معايا", "من غير عربيه", "مفيش عربيه", "ma3andeesh", "ma3nd")
 OWNER = rx("3andy 3arab", "ma3aya 3arab", "have a car", r"~(?:عندي|معايا) \d+ عربي", "معايا عربيه", "عندي عربيه", "صاحب عربيه", "صاحبه عربيه", "بعربيتي", "عربيتي", "~^(عربيه|معايا|عندي)$")
-PARTNER = rx("بدور", "ادور", "badawar", "need a ride", "عايز اركب", "عايز مشوار", "محتاج مشوار", "عايزه مشوار", "شريك")
+PARTNER = rx("بدور", "ادور", "badawar", "need a ride", "عايز اركب", "عايز مشوار", "محتاج مشوار", "محتاجه مشوار", "عايزه مشوار", "عاوز مشوار", "عاوزه مشوار", "شريك")
 TIME = re.compile(r"(?:الساعه\s*)?\b(\d{1,2})(?::(\d{2}))?\s*(ونص|وربع)?\s*(الصبح|صباحا|ص|الضهر|العصر|المغرب|بالليل|مساء|م)?")
 THANKS = rx(r"~^(?:شكرا.*|متشكر.*|تسلم.*|تمام|ماشي|اوك|ok|thanks.*|thank you)$")
 NOT_PLACE = rx(r"~^(?:لا|لأ|اه|ايوه|نعم|تمام|ماشي|مش .*|معرفش|مواعيدي.*|عادي|اي مكان)$", "بكام", "كام", "ليه", "ازاي", "ايه", "امتي", "بوت", "هل ", "ممكن")
@@ -124,6 +124,67 @@ def guard(text):
     if re.search(r"01[0125]\d{8}", t):
         return "phone number"
     return None
+
+
+# ---- Who Hadi is talking to: a man or a woman (owner, 2026-12-22) ----
+# Known only from what the person says about themselves, their answer in the chat registration, or their
+# own registration (campaign). Never guessed from a name. Unknown stays unknown: the wording is left as is.
+FEM_SELF = rx(r"~(?:^|\s)(?:عايزه|عاوزه|محتاجه|رايحه|راجعه|نازله|ساكنه|جايه|حابه|مسجله|متسجله|موظفه|طالبه|مهندسه|دكتوره|مدرسه|صاحبه عربيه|خايفه|مهتمه|موافقه|متاكده|شغاله|مستنيه|بنت|انسه|مدام)(?:\s|$)")
+MASC_SELF = rx(r"~(?:^|\s)(?:عايز|عاوز|محتاج|رايح|راجع|نازل|ساكن|جاي|حابب|مسجل|متسجل|موظف|طالب|مهندس|خايف|مهتم|متاكد|شغال|مستني)(?:\s|$)")
+ABOUT_OTHERS = rx(r"~(?:^|\s)(?:مراتي|زوجتي|جوزي|زوجي|اختي|اخويا|بنتي|ابني|امي|ابويا|ماما|بابا|صاحبي|صاحبتي|خطيبتي|خطيبي|هي|هو|ليها|ليه هو)(?:\s|$)")
+
+
+def said_gender(f):
+    """"f" / "m" when the person speaks about themselves in a clearly feminine or masculine form, else None."""
+    if ABOUT_OTHERS.search(f):
+        return None  # "مراتي رايحة..." says nothing about the person writing
+    fem, masc = bool(FEM_SELF.search(f)), bool(MASC_SELF.search(f))
+    return "f" if fem and not masc else "m" if masc and not fem else None
+
+
+FEMININE = [(re.compile(a), b) for a, b in [
+    (r"أهلاً بيك(?!ي)", "أهلاً بيكي"), (r"معاك عربية وعايز تشارك", "معاكي عربية وعايزة تشاركي"), (r"بتدوّر(?!ي)", "بتدوّري"), (r"ورايح فين", "ورايحة فين"),
+    (r"بتتحرك(?!ي)", "بتتحركي"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
+    (r"اكتبلي", "اكتبيلي"), (r"اكتبه", "اكتبيه"), (r"اكتب(?= )", "اكتبي"), (r"اتفضل، اسأل", "اتفضلي، اسألي"),
+    (r"تابعنا وشارك(?= )", "تابعينا وشاركي"), (r"استنانا وتابعنا", "استنينا وتابعينا"), (r"تابعنا هناك", "تابعينا هناك"),
+    (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"تقدر(?= )", "تقدري"),
+    (r"معاك(?![ي\w])", "معاكي"), (r"(?<![\w])إنت(?= )", "إنتي"), (r"ليك(?= )", "ليكي"), (r"هتبقى من أول", "هتبقي من أول"),
+    (r"ابعتله", "ابعتيله"), (r"عشان تعرف أول واحد(?!ة)", "عشان تعرفي أول واحدة"), (r"خمّن(?= )", "خمّني"), (r"هتلاقيهم", "هتلاقيهم"), (r"قبل ما تنضم(?!ي)", "قبل ما تنضمي"), (r"لو ضفتها", "لو ضفتيها"),
+]]
+
+# A first name is only a hint, used when the person has not shown it themselves. Clear, common names only;
+# a name that both men and women carry (نور، رضا، آلاء...) is left out on purpose.
+FEM_NAMES = set("""مريم مريام ساره اسراء منه منة ندي ندى هبه دينا رنا ريم سلمي سلمى ياسمين نورهان فاطمه زينب مها ميرا ميار هدي هدى اميره شيماء دعاء
+ايمان نهي نهى رحاب غاده هاله مني منى سماح رضوي رضوى روان جني جنى ملك حبيبه شهد بسمه نسمه مروه ولاء اسماء خلود سهي نادين لمياء رانيا داليا نهال يارا
+سلوي عبير امل هاجر ريهام نرمين كريمه ليلي لينا فرح جميله سمر نجلاء وفاء حنان هند عزه نعمه بسنت ايه
+mariam maryam sara sarah esraa israa aya menna nada heba dina rana reem salma yasmin yasmine nourhan fatma fatima zeinab maha mira mayar hoda amira
+shaimaa doaa eman iman noha rehab ghada hala mona radwa rawan jana malak habiba shahd basma marwa walaa asmaa nadine rania dalia yara hagar reham
+nermeen nermin karima laila lina farah samar hanan hend neama passant""".split())
+MASC_NAMES = set("""محمد احمد محمود مصطفي مصطفى علي عمر عمرو خالد حسن حسين ابراهيم يوسف كريم طارق هشام حسام اسلام عبدالله عبدالرحمن مينا بيشوي ابانوب
+رامي هاني وليد ايهاب امجد سامح شريف تامر ياسر اشرف عادل ماجد مجدي سيد بدر حازم زياد مازن مروان سيف ادهم باسم معتز عصام اسر جورج مايكل كيرلس
+فادي نادر وايل ايمن صلاح جمال سعيد فتحي عبد
+mohamed mohammed muhammad ahmed mahmoud mostafa mustafa ali aly omar amr khaled hassan hussein ibrahim youssef yousef karim kareem tarek hesham
+hossam eslam islam abdullah abdallah abdelrahman mina bishoy abanoub ramy rami hany walid ehab amgad sameh sherif tamer yasser ashraf adel maged
+magdy badr hazem ziad mazen marwan seif adham bassem moataz essam asser george michael kirollos fady nader wael ayman salah gamal said saeed""".split())
+
+
+def name_gender(name):
+    """"f" / "m" from a clear first name, else None. Only a hint: what the person says about themselves wins."""
+    first = (fold(name).split() or [""])[0]
+    return "f" if first in FEM_NAMES else "m" if first in MASC_NAMES else None
+
+
+def feminine(text):
+    """A fixed line reworded for a woman. Links are left untouched."""
+    parts = re.split(r"(https?://\S+)", str(text))
+    for i in range(0, len(parts), 2):
+        for pat, rep in FEMININE:
+            parts[i] = pat.sub(rep, parts[i])
+    return "".join(parts)
+
+
+def address(out, st):
+    return [feminine(x) for x in out] if st.get("gender") == "f" else out
 
 
 # ---- Registration inside the chat (owner, 2026-12-22: the person chooses the chat or the form) ----
@@ -232,6 +293,9 @@ def reg_step(text, f, st, channel, register):
     def advance(key, value):
         r[key], r["tries"] = value, 0
         r["stage"] = REG_ORDER[REG_ORDER.index(stage) + 1]
+        if r["stage"] == "gender" and st.get("gender_said"):  # they already showed it in their own words: not asked again
+            r["gender"] = "female" if st["gender"] == "f" else "male"
+            r["stage"] = REG_ORDER[REG_ORDER.index("gender") + 1]
         return [REG_ASK[r["stage"]]]
 
     if stage == "choice":
@@ -262,6 +326,8 @@ def reg_step(text, f, st, channel, register):
         return advance("birth", b)
     if stage == "gender":
         g = "male" if MALE.search(f) else "female" if FEMALE.search(f) else None
+        if g:
+            st["gender"], st["gender_said"] = g[0], True
         return advance("gender", g) if g else retry("اكتب «ذكر» أو «أنثى».")
     if stage == "phone":
         p = read_phone(f)
@@ -360,7 +426,18 @@ def fill(text, st, is_question=False, loose=True):
     return got
 
 
-def handle(text, st, channel="wa", llm=None, register=None):
+def handle(text, st, channel="wa", llm=None, register=None, name=None):
+    """One customer message -> (replies, state). The wording follows who Hadi is talking to, once known."""
+    if not st.get("gender") and name_gender(name):
+        st["gender"] = name_gender(name)  # a hint only; their own words replace it
+    g = said_gender(fold(text))
+    if g:
+        st["gender"], st["gender_said"] = g, True
+    out, st = _handle(text, st, channel, llm, register)
+    return address(out, st), st
+
+
+def _handle(text, st, channel="wa", llm=None, register=None):
     text = str(text or "").strip()[:1000]
     f, out = fold(text), []
     if st["stopped"] or st["handoff"]:

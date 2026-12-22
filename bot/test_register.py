@@ -62,4 +62,33 @@ ok("second unclear answer at the choice: carries on in the chat", "اسمك" in 
 saved, st, log = run(trip + ["ايه الأسهل؟"])
 ok("a question at the choice is not taken as an answer", st["reg"]["stage"] == "choice", log[-1])
 
+# Who Hadi is talking to (owner, 2026-12-22)
+def runn(msgs, name=None):
+    st, log = brain.new_state(), []
+    for m in msgs:
+        out, st = brain.handle(m, st, "wa", None, lambda p: "ok", name=name)
+        log.append(out)
+    return st, log
+st, log = runn(["السلام عليكم"])
+ok("unknown: wording unchanged", log[-1][0] == brain.INTRO and brain.ASK["role"] in log[-1], log[-1])
+st, log = runn(["انا عايزة اسجل"])
+ok("says «عايزة»: feminine from that reply on", st["gender"] == "f" and "بيكي" in log[-1][0] and "سجّلي" in "\n".join(log[-1]), log[-1])
+st, log = runn(["معنديش عربية", "من المعادي للشروق", "9 الصبح"], name="Mira 🌻")
+ok("name hint «Mira»: feminine questions", st["gender"] == "f" and "تحبي تكمّلي" in log[-1][-1] and "بتتحركي" in log[1][-1], log)
+st, log = runn(["انا عايز اسجل"], name="Mira")
+ok("their own words beat the name", st["gender"] == "m" and "بيكي" not in "\n".join(log[-1]), log[-1])
+st, log = runn(["السلام عليكم"], name="Project Managment")
+ok("unclear name: stays unknown", not st.get("gender") and log[-1][0] == brain.INTRO, log[-1])
+st, log = runn(["مراتي رايحة الشغل كل يوم"])
+ok("talking about someone else is not their own gender", not st.get("gender"), st.get("gender"))
+st, log = runn(["محتاجه مشوار", "من المعادي للشروق", "9 الصبح", "كمل معايا", "منى سعيد", "15/3/1995"])
+ok("gender already shown: «ذكر ولا أنثى؟» is not asked, phone is next", log[-1] == [brain.REG_ASK["phone"]] and st["reg"]["gender"] == "female", log[-1])
+st, log = runn(["معنديش عربية", "من المعادي للشروق", "9 الصبح", "كمل معايا", "منى سعيد", "15/3/1995"], name="Mona")
+ok("name hint only: gender is still asked in the registration", "أنثى" in log[-1][-1], log[-1])
+for x in [brain.INTRO, *brain.ASK.values(), brain.CHOICE_Q, *brain.REG_ASK.values(), brain.FOLLOW, brain.SAY_LAUNCH]:
+    y = brain.feminine(x)
+    ok("feminine wording is stable when applied twice", brain.feminine(y) == y and "ييي" not in y and "يي " not in y, y)
+ok("links are never changed by the feminine wording", "https://rounds-eg.com/?signup=1&src=hadi_wa" in brain.feminine(brain.link_line("wa")))
+ok("feminine lines never use the banned words", not any(brain.BAD.search(brain.fold(brain.feminine(x))) for x in [brain.INTRO, *brain.ASK.values(), brain.CHOICE_Q, brain.FOLLOW]))
+
 print("FAILS", fails)
