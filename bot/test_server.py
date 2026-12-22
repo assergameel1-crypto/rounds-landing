@@ -35,7 +35,7 @@ ok("handoff flagged", r["handoff"] is True, r)
 rows = [json.loads(x) for x in open(d + "/handoffs.jsonl", encoding="utf-8")]
 ok("handoff logged with 3-line summary, no sender id", len(rows) == 1 and len(rows[0]["summary"]) == 3 and "sender" not in rows[0], rows)
 c, r = call({"channel": "wa", "sender": "lead1", "text": "بخرج 7 وبرجع 5", "lead": {"ref": "abc234", "early": "1", "matched": ""}})
-ok("campaign answer over HTTP: noted, congratulated, link sent, no buttons", c == 200 and "سجّلت ميعادك" in r["text"] and "مبروك" in r["text"] and "ref_abc234" in r["text"] and r["menu"] == "0" and r["handoff"] is False, r)
+ok("campaign answer over HTTP: noted, link sent, no repeated congratulation, no buttons", c == 200 and "سجّلت ميعادك" in r["text"] and "مبروك" not in r["text"] and "ref_abc234" in r["text"] and r["menu"] == "0" and r["handoff"] is False, r)
 c, r = call({"channel": "wa", "sender": "lead2", "text": "بخرج 7 وبرجع 5", "lead": {"ref": "", "early": "", "matched": ""}})
 ok("empty lead fields (a contact we did not import): normal Hadi", c == 200 and "سجّلت ميعادك" not in r["text"], r)
 c, r = call({**m, "sender": "own1", "text": "{{last_input_text}}"})

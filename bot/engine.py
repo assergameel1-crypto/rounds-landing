@@ -197,8 +197,7 @@ def clean_lead(lead):
 def campaign_replies(lead):
     link = CAMP_LINK.format(ref=lead["ref"])
     out = [CAMP_NOTED, CAMP_MATCHED if lead["matched"] else CAMP_ALONE]
-    if lead["early"]:
-        out.append(CAMP_EARLY)
+    # the congratulation for the first 100 is in the first campaign message itself (owner, 2026-12-22): not repeated here
     out.append((CAMP_INVITE_EARLY if lead["early"] else CAMP_INVITE).format(link=link))
     return out
 

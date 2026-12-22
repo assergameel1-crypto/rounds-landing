@@ -100,7 +100,7 @@ L = {"ref": "abc234", "early": "1", "matched": "1"}
 f, seen = fake({"reply": "تمام.", "handoff": False})
 r = engine.reply("wa", "camp1", "بخرج 7 الصبح وبرجع 5", llm_factory=f, lead=L)
 t = "\n".join(r["replies"])
-ok("campaign: time answer gets the fixed replies, no model call", len(seen) == 0 and engine.CAMP_NOTED in r["replies"] and engine.CAMP_MATCHED in r["replies"] and engine.CAMP_EARLY in r["replies"], r["replies"])
+ok("campaign: time answer gets the fixed replies, no model call", len(seen) == 0 and engine.CAMP_NOTED in r["replies"] and engine.CAMP_MATCHED in r["replies"] and engine.CAMP_EARLY not in r["replies"] and "هياخد شهر" in "\n".join(r["replies"]), r["replies"])
 ok("campaign: their own invite link, with the friend-only wording for the first 100", "https://rounds-eg.com/?src=ref_abc234&signup=1" in t and "هياخد شهر" in t and "كل واحد فيكم" not in t, t)
 ok("campaign: no intro, no sign-up questions", brain.INTRO not in r["replies"] and r["state"]["form_sent"] and not r["menu"])
 rows = [json.loads(x) for x in open(memory.DATA / "campaign.jsonl", encoding="utf-8")]
@@ -126,7 +126,7 @@ import hashlib
 (memory.DATA / "campaign_leads.json").write_text(json.dumps({hashlib.sha256(b"01000000001").hexdigest(): {"ref": "pho234", "early": True, "matched": False}}), encoding="utf-8")
 for i, ph in enumerate(["+201000000001", "201000000001", "01000000001", "00201000000001", "+20 100 000 0001"]):
     r = engine.reply("wa", f"ph{i}", "بخرج 8", llm_factory=fake(None)[0], lead={"phone": ph})
-    ok(f"campaign: number {ph!r} is recognised", "ref_pho234" in "\n".join(r["replies"]) and engine.CAMP_EARLY in r["replies"] and engine.CAMP_ALONE in r["replies"], r["replies"])
+    ok(f"campaign: number {ph!r} is recognised", "ref_pho234" in "\n".join(r["replies"]) and engine.CAMP_ALONE in r["replies"], r["replies"])
 for i, ph in enumerate(["+201000000009", "", "{{phone}}", "12345", None]):
     r = engine.reply("wa", f"un{i}", "بخرج 8", llm_factory=fake(None)[0], lead={"phone": ph})
     ok(f"campaign: number {ph!r} not in the list -> normal Hadi", engine.CAMP_NOTED not in r["replies"], r["replies"])
