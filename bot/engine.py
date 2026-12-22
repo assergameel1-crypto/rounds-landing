@@ -175,7 +175,7 @@ def handoff_summary(channel, st, history, text):
 # 3 free months, and everyone gets their own invite link.
 CAMP_REF = re.compile(r"[a-z0-9]{6}")
 CAMP_TIME = re.compile(r"(?<![\d:])\d{1,2}(?::\d{2})?(?![\d:])|(?:^|\s)(?:واحده|اتنين|تلاته|اربعه|خمسه|سته|سبعه|تمانيه|تسعه|عشره|حداشر|اتناشر)(?:\s|$)|الصبح|الفجر|الضهر|العصر|المغرب|بالليل")
-CAMP_NOTED = "تمام، سجّلت ميعادك 👌"
+CAMP_NOTED = "تمام، سجّلت ميعادك."
 CAMP_MATCHED = "فيه ناس مسجلين على نفس سكتك. أول ما التطبيق ينزل هتلاقيهم جواه وتقدروا تتفقوا."
 CAMP_ALONE = "لسه مفيش حد مسجل على نفس سكتك بالظبط. أول ما حد يسجل عليها هتبقى من أول الناس اللي نوفقهم."
 CAMP_EARLY = "ومبروك 🎉 إنت من أول 100 سجّلوا، وليك 3 شهور اشتراك ببلاش لما التطبيق ينزل."
@@ -199,11 +199,9 @@ def clean_lead(lead):
 
 
 def campaign_replies(lead):
-    link = CAMP_LINK.format(ref=lead["ref"])
-    out = [CAMP_NOTED, CAMP_MATCHED if lead["matched"] else CAMP_ALONE]
-    # the congratulation for the first 100 is in the first campaign message itself (owner, 2026-12-22): not repeated here
-    out.append((CAMP_INVITE_EARLY if lead["early"] else CAMP_INVITE).format(link=link))
-    return out
+    # Owner, 2026-12-22: the first campaign message already carries the congratulation and the person's own
+    # invite link, so the answer is short: noted, and whether someone is on their route. No link, no emoji.
+    return [CAMP_NOTED, CAMP_MATCHED if lead["matched"] else CAMP_ALONE]
 
 
 def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None):
