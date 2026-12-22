@@ -30,6 +30,8 @@ import memory  # noqa: E402
 
 TOKEN = os.environ.get("HADI_TOKEN", "")
 ALLOW = {s.strip() for s in os.environ.get("HADI_ALLOW_SENDERS", "").split(",") if s.strip()}
+PAIR = os.environ.get("HADI_PAIR_CODE", "").strip().lower()  # a tester sends this once to be let in
+PAIRED = "تمام ✅ هادي اتفتح ليك هنا. ابعت «السلام عليكم» وجرّب."
 OPEN = {s.strip() for s in os.environ.get("HADI_OPEN_CHANNELS", "").split(",") if s.strip()}
 CHANNELS = {"wa", "fb", "ig", "tt"}
 PORT = int(os.environ.get("HADI_PORT", "8080"))
@@ -37,6 +39,18 @@ MAX_BODY = 8000
 _locks, _locks_guard = {}, Lock()
 _last_text = {}  # chat -> hash of the last text answered (memory only)
 PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
+
+
+def allow_file():
+    memory.DATA.mkdir(parents=True, exist_ok=True)
+    return Path(memory.DATA) / "testers.txt"
+
+
+def load_testers():
+    try:
+        ALLOW.update(x.strip() for x in allow_file().read_text(encoding="utf-8").split() if x.strip())
+    except OSError:
+        pass
 
 
 def chat_lock(key):
@@ -54,8 +68,15 @@ def handle(body, llm_factory=None):
         return 400, {"error": "bad request"}
     text = text.strip()
     silent = {"text": "", "replies": [], "handoff": False}
-    if not text or (ALLOW and channel not in OPEN and sender not in ALLOW):
+    if not text:
         return 200, silent
+    if ALLOW and channel not in OPEN and sender not in ALLOW:
+        if not (PAIR and len(PAIR) >= 8 and text.lower() == PAIR):
+            return 200, silent
+        ALLOW.add(sender)
+        with allow_file().open("a", encoding="utf-8") as f:
+            f.write(sender + "\n")
+        return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False}
     if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
         return 200, silent
     with chat_lock(channel + ":" + sender):
@@ -127,5 +148,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not TOKEN:
         print("HADI_TOKEN is not set: every request will be refused", flush=True)
+    if ALLOW:
+        load_testers()
     print(f"hadi listening on {PORT}; test mode: {'on' if ALLOW else 'off'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

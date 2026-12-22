@@ -44,6 +44,12 @@ call(short); ok("a repeated short answer still gets a reply", call(short)[1]["te
 server.ALLOW = {"me"}
 ok("test mode: others get nothing", call({**m, "sender": "c2"})[1]["text"] == "")
 ok("test mode: allowed contact answered", "هادي" in call({**m, "sender": "me"})[1]["text"])
+server.PAIR = "hadi-test-1"
+ok("wrong pairing text: still silent", call({**m, "channel": "ig", "sender": "t1", "text": "hadi-test-2"})[1]["text"] == "")
+ok("pairing code lets a tester in", call({**m, "channel": "ig", "sender": "t1", "text": "Hadi-Test-1"})[1]["text"] == server.PAIRED)
+ok("paired tester is answered after that", "هادي" in call({**m, "channel": "ig", "sender": "t1"})[1]["text"])
+ok("tester saved to file", "t1" in open(d + "/testers.txt").read())
+server.PAIR = ""
 server.OPEN = {"fb"}
 ok("open channel answers everyone", call({**m, "channel": "fb", "sender": "x9"})[1]["text"] != "")
 ok("the other channels stay in test mode", call({**m, "channel": "wa", "sender": "x9"})[1]["text"] == "")
