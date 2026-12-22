@@ -70,7 +70,11 @@
       all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today), fromA: areaOf(x.from_place), toA: areaOf(x.to_place) }));
       // Who brought whom: ?src=ref_<code> points to the person whose WhatsApp link was used.
       const byCode = new Map(all.filter((x) => x.ref_code).map((x) => [x.ref_code, x.name]));
-      all.forEach((x) => { const m = /^ref_([a-z0-9]{6})$/.exec(x.source || ''); x.refBy = m ? (byCode.get(m[1]) || 'حد سجّل قبل كده') : ''; });
+      all.forEach((x) => { const m = /^ref_([a-z0-9]{6})$/.exec(x.source || ''); x.refBy = m ? (byCode.get(m[1]) || 'حد سجّل قبل كده') : ''; x.refCodeUsed = m ? m[1] : ''; });
+      // How many people each person brought (one free month is earned from the first one).
+      const brought = new Map();
+      all.forEach((x) => { if (x.refCodeUsed) brought.set(x.refCodeUsed, (brought.get(x.refCodeUsed) || 0) + 1); });
+      all.forEach((x) => { x.brought = (x.ref_code && brought.get(x.ref_code)) || 0; });
       fillAreas();
       $('updated').textContent = 'آخر تحديث ' + cairoStamp(new Date().toISOString()).slice(11);
       render();
@@ -127,6 +131,7 @@
       ['سيدات', women, `${pct(women, t)}% من الإجمالي`],
       ['آخر 7 أيام', week, ''],
       ['اتكلمنا معاهم', done, `فاضل ${nf.format(t - done)}`],
+      ['جُم من دعوة', rows.filter((x) => x.refBy).length, `${nf.format(rows.filter((x) => x.brought).length)} شخص جابوا حد`],
       ['مشاوير فيها الطرفين', corridors(rows).filter((c) => c.o && c.p).length, 'صاحب عربية وشريك على نفس المشوار'],
     ];
     $('tiles').innerHTML = items.map(([l, n, s]) => `<div class="card tile"><span>${l}</span><b class="num">${nf.format(n)}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('');
@@ -197,7 +202,7 @@
       const intl = '2' + x.phone; // 01xxxxxxxxx -> 201xxxxxxxxx
       return `<tr data-id="${esc(x.id)}">
         <td class="num td-time" data-l="التسجيل">${cairoStamp(x.created_at)}</td>
-        <td class="td-name" data-l="الاسم">${esc(x.name)}</td>
+        <td class="td-name" data-l="الاسم">${esc(x.name)}${x.brought ? ` <span class="pill pill-owner num">جاب ${nf.format(x.brought)}</span>` : ''}</td>
         <td class="td-phone" data-l="الموبايل"><a class="num" href="tel:+${esc(intl)}">${esc(x.phone)}</a><a class="wa" href="https://wa.me/${esc(intl)}" target="_blank" rel="noopener noreferrer">واتساب</a></td>
         <td class="num" data-l="السن">${x.age ?? '—'}</td>
         <td data-l="النوع">${GENDER[x.gender] || '—'}</td>
@@ -241,10 +246,10 @@
   }
   $('csv').addEventListener('click', () => {
     const rows = filtered();
-    const head = ['التسجيل (القاهرة)', 'الاسم', 'الموبايل', 'تاريخ الميلاد', 'السن', 'النوع', 'الدور', 'من', 'إلى', 'اللغة', 'المصدر', 'اتكلمنا', 'ملاحظات', 'منطقة البداية', 'منطقة الوصول', 'بيخرج', 'بيرجع', 'جه عن طريق'];
+    const head = ['التسجيل (القاهرة)', 'الاسم', 'الموبايل', 'تاريخ الميلاد', 'السن', 'النوع', 'الدور', 'من', 'إلى', 'اللغة', 'المصدر', 'اتكلمنا', 'ملاحظات', 'منطقة البداية', 'منطقة الوصول', 'بيخرج', 'بيرجع', 'جه عن طريق', 'جاب كام', 'كود الدعوة'];
     const lines = [head.map(csvCell).join(',')].concat(rows.map((x) => [
       cairoStamp(x.created_at), x.name, '', x.birth_date, x.age ?? '', GENDER[x.gender] || '', ROLE[x.role] || x.role,
-      x.from_place, x.to_place, x.language, x.source || '', x.contacted_at ? cairoStamp(x.contacted_at) : '', x.notes || '', x.fromA, x.toA, hourAr(x.depart_time), hourAr(x.return_time), x.refBy,
+      x.from_place, x.to_place, x.language, x.source || '', x.contacted_at ? cairoStamp(x.contacted_at) : '', x.notes || '', x.fromA, x.toA, hourAr(x.depart_time), hourAr(x.return_time), x.refBy, x.brought, x.ref_code || '',
     ].map((v, i) => i === 2 ? `"=""${x.phone}"""` : csvCell(v)).join(',')));
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

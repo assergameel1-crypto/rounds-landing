@@ -960,6 +960,8 @@ html:has(#signup[open]) { overflow: hidden; }
 .profile-review dl div { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--line); padding-block: 13px; }
 .profile-review dt { color: var(--ink-muted); flex: none; }
 .profile-review dd { font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.profile-result[hidden] { display: none; }
+.invite-gift { margin-top: 10px; }
 .profile-result { color: var(--brand-deep); background: var(--brand-wash); padding: 14px; font-size: 15px; border-radius: 14px; }
 #signup .profile-edit { margin-top: 10px; }
 @media (max-width: 500px) {

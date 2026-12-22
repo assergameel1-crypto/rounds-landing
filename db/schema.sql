@@ -88,6 +88,20 @@ create unique index if not exists leads_ref_code_key on api.leads (ref_code) whe
 grant insert (depart_time, return_time, ref_code) on api.leads to leads_anon;
 notify pgrst, 'reload schema';
 
+-- A code for everyone who registered before codes existed (added 2026-12-22), so each person has
+-- an invite link. Same alphabet as the form (no l, o, 0, 1). Only fills empty ones.
+do $$
+declare r record; c text; abc constant text := 'abcdefghijkmnpqrstuvwxyz23456789';
+begin
+  for r in select id from api.leads where ref_code is null loop
+    loop
+      select string_agg(substr(abc, 1 + get_byte(uuid_send(gen_random_uuid()), 15) % 32, 1), '') into c from generate_series(1, 6);
+      exit when not exists (select 1 from api.leads where ref_code = c);
+    end loop;
+    update api.leads set ref_code = c where id = r.id;
+  end loop;
+end $$;
+
 -- Claude analysis (added 2026-12-18). The worker (role leads_ai) reads only where people go, when,
 -- their role and gender: never name, phone, birth date or notes. It writes an area for each place
 -- someone typed (place_ai) and a daily report (ai_reports). The registrations page reads both.

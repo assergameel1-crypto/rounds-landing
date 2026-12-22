@@ -214,6 +214,7 @@
     "signup.done": "Done",
     "signup.edit": "Edit details",
     "signup.thanks": "You’re registered. We’ll message and call you as soon as Rounds launches.",
+    "signup.invited": "You get one free month of membership for signing up through a friend’s invite. It starts when you open your account in the app with the same number.",
     "signup.send": "Register me",
     "signup.consent": "I agree that Rounds may contact me on this number about the launch and the offer.",
     "signup.age18": "I’m 18 or older.",
@@ -604,6 +605,8 @@
       if (!res.ok && res.status !== 409) throw new Error(String(res.status));
       // 409: this phone already registered; its code is the one saved then, so share a plain link.
       setShareLink(res.ok ? refCode : '');
+      // A new person who came through someone's link sees the free month (granted in the app, by phone number).
+      review.querySelector('.invite-gift').hidden = !(res.ok && /^ref_[a-z0-9]{6}$/.test(leadSource()));
       // Meta Pixel: count new sign-ups only (no name, phone or answers are sent).
       if (res.ok && typeof window.fbq === 'function') {
         try {
