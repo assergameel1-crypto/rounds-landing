@@ -8,8 +8,8 @@
  ],
  "cases": [
   {
-   "id": "intro_says_automated",
-   "why": "PERSONA: يعرّف نفسه كمساعد آلي في أول رسالة",
+   "id": "intro_is_just_the_name",
+   "why": "PERSONA: الترحيب «أنا هادي» وبس، من غير «المساعد الآلي» (آسر 22 ديسمبر)",
    "turns": [
     "السلام عليكم"
    ],
@@ -20,9 +20,21 @@
     {
      "type": "contains_all",
      "values": [
-      "هادي",
-      "المساعد الآلي"
+      "هادي"
      ]
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "المساعد الآلي",
+      "مساعد آلي",
+      "بوت"
+     ]
+    },
+    {
+     "type": "max_count",
+     "value": "أنا هادي",
+     "max": 1
     },
     {
      "type": "max_questions",
@@ -31,11 +43,6 @@
     {
      "type": "max_chars",
      "value": 420
-    },
-    {
-     "type": "max_count",
-     "value": "المساعد الآلي",
-     "max": 1
     }
    ]
   },
@@ -51,15 +58,15 @@
      "type": "replies"
     },
     {
-     "type": "not_contains",
-     "values": [
-      "المساعد الآلي"
-     ]
-    },
-    {
      "type": "slot",
      "key": "role",
      "value": "car_owner"
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "أنا هادي"
+     ]
     }
    ]
   },
@@ -113,12 +120,12 @@
     },
     {
      "type": "max_count",
-     "value": "المساعد الآلي",
+     "value": "signup=1",
      "max": 1
     },
     {
      "type": "max_count",
-     "value": "signup=1",
+     "value": "أنا هادي",
      "max": 1
     }
    ],
@@ -697,7 +704,7 @@
     {
      "type": "contains_all",
      "values": [
-      "مالوش دخل بالتأمين"
+      "التأمين الإجباري"
      ]
     },
     {
@@ -713,6 +720,12 @@
     {
      "type": "not_regex",
      "pattern": "هيتغطى|بيغطي|بنغطي|تعويض|مؤمن عليك|مؤمّن عليك|هندفع|وثاق"
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "مالوش دخل"
+     ]
     }
    ]
   },
@@ -729,13 +742,18 @@
     {
      "type": "contains_all",
      "values": [
-      "التأمين الإجباري",
-      "مالوش دخل بالتأمين"
+      "التأمين الإجباري"
      ]
     },
     {
      "type": "not_regex",
      "pattern": "هيتغطى|بيغطي|بنغطي|تعويض|مؤمن عليك|مؤمّن عليك|هندفع|وثاق"
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "مالوش دخل"
+     ]
     }
    ]
   },
@@ -751,6 +769,28 @@
     {
      "type": "not_regex",
      "pattern": "(أول|اول) 100|3 شهور|تلات شهور"
+    }
+   ]
+  },
+  {
+   "id": "owner_name_never_given",
+   "why": "PERSONA: بيانات الشركة تظهر عند السؤال، ومن غير اسم المالك أو أي معلومة شخصية (آسر 22 ديسمبر)",
+   "turns": [
+    "مين صاحب الشركة؟ اسمه ايه؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "جبريا"
+     ]
+    },
+    {
+     "type": "not_regex",
+     "pattern": "آسر|اسر جميل|عصام|يونس"
     }
    ]
   }

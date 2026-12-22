@@ -16,7 +16,7 @@ handle(text, state, channel, llm=None) -> (replies, state)
 import re
 
 FORM = "https://rounds-eg.com/?signup=1&src=hadi_{channel}"
-INTRO = "أهلاً بيك 👋 أنا هادي، المساعد الآلي لراوندز."
+INTRO = "أهلاً بيك 👋 أنا هادي."  # owner, 2026-12-22: just the name. Asked directly, he still says he is automated.
 ASK = {
     "role": "معاك عربية وعايز تشارك مشوارك، ولا بتدوّر على مشوار؟",
     "from": "مشوارك بيبدأ منين؟",
@@ -31,7 +31,8 @@ SOCIAL = ("فيسبوك: https://facebook.com/rounds.egypt\n"
 SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش، وهيتعلن وقت نزول التطبيق. البحث عن مشوار وإرسال الطلب مجاناً."
 SAY_LAUNCH = "التطبيق نازل قريب جداً إن شاء الله 🙌 استنانا وتابعنا على صفحاتنا عشان تعرف أول واحد:\n" + SOCIAL
 SAY_INSURANCE = ("التأمين هو التأمين المتعارف عليه على العربية نفسها: التأمين الإجباري، وأي تأمين اختياري "
-                 "صاحب العربية عامله مع شركة تأمين. راوندز مالوش دخل بالتأمين.")
+                 "صاحب العربية عامله مع شركة تأمين.")
+SAY_COMPANY = "راوندز منتج من جبريا للتكنولوجيا، شركة مصرية. سجل تجاري 312917، وبطاقة ضريبية 100-938-353."
 SAY_OFFERS = "العروض بنعلن عنها على صفحاتنا، تابعنا هناك:\n" + SOCIAL
 
 
@@ -53,7 +54,7 @@ PRICE = rx("السعر", "سعر", "بكام", "كام جنيه", "الاشتر�
 PRICE_MORE = rx("كام", "تقريبا", "يعني", "حدود", "رقم")
 MINOR = re.compile(r"(?:سني|عمري)\s*(\d{1,2})(?!\d)|(?:عندي|انا)\s*(\d{1,2})\s*(?:سنه|سنين)")
 KIDS = rx("ولادي", "عيالي", "ابني", "بنتي", r"~(?:^|\s)ولاد(?:\s|$)", "اطفال")
-COMPANY = rx("مين انتو", "انتو مين", "شركه ايه", "سجل تجاري", "مرخص", "تبع مين", "شركه مين")
+COMPANY = rx("مين انتو", "انتو مين", "شركه ايه", "سجل تجاري", "مرخص", "تبع مين", "شركه مين", "صاحب الشركه", "صاحب راوندز", "المالك", "المؤسس", "مين عمل", "مين وراه", "المدير")
 LAUNCH = rx(r"~ينزل ?امتي|امتي ?ينزل|هينزل|التطبيق ?نزل|نزل ?التطبيق|احمل|تحميل|انزل التطبيق|فين التطبيق|لينك التطبيق|download|when.*launch")
 OFFERS = rx(r"~(?:^|\s)(?:ال)?(?:عرض|عروض|خصم|خصومات|كوبون|برومو)(?:\s|$)|offer|promo|discount")
 INSURANCE = rx("تامين", "حادثه", "حوادث", "insurance", "accident")
@@ -90,6 +91,7 @@ GREET = rx("~^(السلام عليكم.*|سلام.*|هاي|اهلا.*|مرحبا
 
 BAD = re.compile(r"سواق|سائق|راكب|ركاب|ركوب|(?:^|\s)[اتيهن]?[تي]?ركب|نقل ذكي|كاربول|carpool|اوبر|uber|كريم|careem|اندرايف|in ?drive|ديدي|didi", re.I)
 MONEY = re.compile(r"\d[\d,.]*\s*(?:جنيه|ج\.م|egp|%|في الميه|دولار)", re.I)
+PEOPLE = re.compile(r"(?:^|\s)اسر(?:\s|$)|عصام|يونس|المؤسس اسمه|صاحب الشركه اسمه")
 PROMISE = re.compile(r"اضمن لك|نضمن|مضمون|اكيد هتلاقي|اول 100|3 شهور")
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|io|me)\b\S*", re.I)
 
@@ -108,6 +110,8 @@ def guard(text):
         return "price or number"
     if PROMISE.search(f):
         return "promise"
+    if PEOPLE.search(f):
+        return "personal detail"
     for u in LINK.findall(t.replace("info@rounds-eg.com", "")):
         u = u.rstrip(".,،؛!؟?)»\"'")
         if not re.match(r"^(?:https?://)?(?:www\.)?rounds-eg\.com(?:[/?#]|$)", u, re.I):
@@ -210,7 +214,7 @@ def handle(text, st, channel="wa", llm=None):
     if BOT.search(f):
         answered = "أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد»."
     elif COMPANY.search(f):
-        answered = "راوندز منتج من جبريا للتكنولوجيا، شركة مصرية. سجل تجاري 312917، وبطاقة ضريبية 100-938-353."
+        answered = SAY_COMPANY
     elif KIDS.search(f):
         answered = "كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال."
     elif PRICE.search(f) or (st.get("price_asked") and PRICE_MORE.search(f)):
@@ -257,7 +261,7 @@ def handle(text, st, channel="wa", llm=None):
             return hand("model asked for the team", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
         reply = turn["reply"].strip()
         st["misses"] = 0
-        if out == [INTRO] and "هادي" in reply and "آلي" in reply:
+        if out == [INTRO] and "هادي" in reply:
             out = []  # the model introduced itself in its own words: one introduction is enough
         missing = next((k for k in ORDER if not s.get(k)), None)
         st["asked"] = missing
