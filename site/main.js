@@ -166,6 +166,7 @@
     "signup.terms": "I agree to the <a href=\"/privacy/\" target=\"_blank\" rel=\"noopener\">Privacy Policy</a> and the <a href=\"/terms/\" target=\"_blank\" rel=\"noopener\">Terms &amp; Conditions</a>.",
     "foot.privacy": "Privacy Policy",
     "foot.terms": "Terms & Conditions",
+    "foot.refund": "Membership & refunds",
     "women.badge": "Women only",
     "women.title": "Women-only Rounds",
     "women.lead": "If you’d rather share your daily commute with women only, choose a women-only Round.",
