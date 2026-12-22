@@ -75,7 +75,7 @@ def handle(body, llm_factory=None):
     if channel not in CHANNELS or not sender or len(sender) > 80 or not isinstance(text, str):
         return 400, {"error": "bad request"}
     text = text.strip()
-    silent = {"text": "", "replies": [], "handoff": False}
+    silent = {"text": "", "replies": [], "handoff": False, "menu": ""}
     if not text:
         return 200, silent
     if ALLOW and channel not in OPEN and sender not in ALLOW:
@@ -84,7 +84,7 @@ def handle(body, llm_factory=None):
         ALLOW.add(sender)
         with allow_file().open("a", encoding="utf-8") as f:
             f.write(sender + "\n")
-        return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False}
+        return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False, "menu": ""}
     if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
         return 200, silent
     if not re.search(r"[\w?؟]", text):  # emoji only
@@ -96,7 +96,7 @@ def handle(body, llm_factory=None):
         if len(_last_media) > 5000:
             _last_media.clear()
         _last_media[key] = now
-        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False}
+        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False, "menu": ""}
     with chat_lock(channel + ":" + sender):
         # A message the team sends from the WhatsApp app also fires the automation, carrying the customer's
         # previous text again. Long texts are not repeated word for word by accident; short answers can be.
@@ -115,7 +115,9 @@ def handle(body, llm_factory=None):
         if ev.get("type") == "handoff":
             handoff = True
             log_handoff(ev)
-    return 200, {"text": "\n\n".join(out["replies"]), "replies": out["replies"], "handoff": handoff}
+    # "menu" is "1" or "" (a string, so a Manychat condition can test it as text).
+    return 200, {"text": "\n\n".join(out["replies"]), "replies": out["replies"], "handoff": handoff,
+                 "menu": "1" if out.get("menu") else ""}
 
 
 def log_handoff(ev):

@@ -218,4 +218,8 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None):
     history.extend(("h", r) for r in replies)
     conv["history"] = history[-2 * HISTORY_TURNS:]
     memory.save(channel, sender, conv, now=now)
-    return {"replies": replies, "events": events, "state": st}
+    # The opening buttons go with the very first greeting only, and only while we still do not know
+    # what the person wants. Channels that cannot show buttons simply ignore the flag.
+    menu = brain.INTRO in replies and not st["slots"].get("role") and not st["handoff"] and not st["stopped"] \
+        and not st["form_sent"] and not st.get("reg")
+    return {"replies": replies, "events": events, "state": st, "menu": menu}

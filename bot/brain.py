@@ -89,6 +89,9 @@ PARTNER = rx("بدور", "ادور", "badawar", "need a ride", "عايز ارك�
 TIME = re.compile(r"(?:الساعه\s*)?\b(\d{1,2})(?::(\d{2}))?\s*(ونص|وربع)?\s*(الصبح|صباحا|ص|الضهر|العصر|المغرب|بالليل|مساء|م)?")
 THANKS = rx(r"~^(?:شكرا.*|متشكر.*|تسلم.*|تمام|ماشي|اوك|ok|thanks.*|thank you)$")
 NOT_PLACE = rx(r"~^(?:لا|لأ|اه|ايوه|نعم|تمام|ماشي|مش .*|معرفش|مواعيدي.*|عادي|اي مكان)$", "بكام", "كام", "ليه", "ازاي", "ايه", "امتي", "بوت", "هل ", "ممكن")
+# The third opening button, or the same said by hand: they have a question and have not asked it yet.
+HAS_QUESTION = rx(r"~^(?:(?:انا )?(?:عندي|ليا|لي|عايز اسال|عاوز اسال|حابب اسال|ممكن اسال|ممكن) )?(?:سوال|استفسار|اسال)(?: تاني| بس)?$")
+MENU = ("معايا عربية", "بدوّر على مشوار", "عندي سؤال")  # the opening buttons; each is 20 characters or fewer (WhatsApp's limit)
 GREET = rx("~^(السلام عليكم.*|سلام.*|هاي|اهلا.*|مرحبا|صباح.*|مساء.*|hi|hello|ازيك.*)$")
 
 BAD = re.compile(r"سواق|سائق|راكب|ركاب|ركوب|(?:^|\s)[اتيهن]?[تي]?ركب|نقل ذكي|كاربول|carpool|اوبر|uber|كريم|careem|اندرايف|in ?drive|ديدي|didi", re.I)
@@ -370,6 +373,9 @@ def handle(text, st, channel="wa", llm=None, register=None):
         return hand("complaint", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
     if HUMAN.search(f):
         return hand("asked for a person", "حاضر، بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+    if HAS_QUESTION.search(f):
+        st["misses"] = 0
+        return out + ["اتفضل، اسأل وأنا معاك."], st
     if DONE_REG.search(f) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
         tail = [] if st["form_sent"] else [FOLLOW]  # the page links go out once
         st["reg"], st["form_sent"], st["asked"] = None, True, None
