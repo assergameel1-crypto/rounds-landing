@@ -78,13 +78,19 @@ def handle(body, llm_factory=None):
     silent = {"text": "", "replies": [], "handoff": False, "menu": ""}
     if not text:
         return 200, silent
-    if ALLOW and channel not in OPEN and sender not in ALLOW:
-        if not (PAIR and len(PAIR) >= 8 and text.lower() == PAIR):
-            return 200, silent
-        ALLOW.add(sender)
-        with allow_file().open("a", encoding="utf-8") as f:
-            f.write(sender + "\n")
+    if PAIR and len(PAIR) >= 8 and text.lower() == PAIR:
+        # The pairing code lets a tester in, and sent again it starts that tester's chat from zero
+        # (so the first-greeting buttons can be tried more than once). Only that one chat is cleared.
+        if ALLOW and sender not in ALLOW:
+            ALLOW.add(sender)
+            with allow_file().open("a", encoding="utf-8") as f:
+                f.write(sender + "\n")
+        with chat_lock(channel + ":" + sender):
+            memory._conv_file(channel, sender).unlink(missing_ok=True)
+            _last_text.pop(channel + ":" + sender, None)
         return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False, "menu": ""}
+    if ALLOW and channel not in OPEN and sender not in ALLOW:
+        return 200, silent
     if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
         return 200, silent
     if not re.search(r"[\w?؟]", text):  # emoji only

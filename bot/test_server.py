@@ -59,6 +59,10 @@ q = call({**m, "sender": "menu2", "text": "عندي سؤال"})[1]
 ok("the question button: invites the question, no handoff, no buttons", q["text"] == "اتفضل، اسأل وأنا معاك." and not q["handoff"] and q["menu"] == "", q)
 said = call({**m, "sender": "menu3", "text": "انا معايا عربية ورايح من مدينة نصر للتجمع"})[1]
 ok("someone who already said what they want gets no buttons", said["menu"] == "", said)
+server.PAIR = "hadi-test-1"
+ok("the pairing code starts a tester's chat from zero", call({**m, "sender": "menu1", "text": "hadi-test-1"})[1]["text"] == server.PAIRED)
+again = call({**m, "sender": "menu1", "text": "السلام عليكم"})[1]
+ok("after that the first greeting and its buttons come again", again["menu"] == "1" and "هادي" in again["text"], again)
 ok("every button fits WhatsApp's 20 characters", all(len(x) <= 20 for x in server.engine.brain.MENU))
 server.ALLOW = {"me"}
 ok("test mode: others get nothing", call({**m, "sender": "c2"})[1]["text"] == "")
