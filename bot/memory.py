@@ -1,0 +1,136 @@
+"""Customer Hadi: memory.
+
+Two kinds, both plain files under HADI_DATA_DIR (never in git):
+
+  conversations/<hash>.json   what this person already told Hadi (trip details, last messages), so he
+                              does not ask twice. The file name is a hash of channel + sender, and a
+                              conversation is forgotten RETENTION_DAYS after its last message.
+  misses.jsonl                questions Hadi could not answer (the text only, no sender). The owner
+                              reads them and writes an answer:  memory.py approve --id .. --answer ..
+  learned.md                  approved answers. They join layer 2 for every later conversation.
+
+Hadi cannot approve his own lessons: `approve` runs only from a real terminal (a person), the same
+gate the company Hadi uses for behaviour rules. An approved answer must also pass brain.guard().
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import brain
+
+DATA = Path(os.environ.get("HADI_DATA_DIR", "/data/hadi"))
+RETENTION_DAYS = int(os.environ.get("HADI_RETENTION_DAYS", "30"))
+
+
+def _conv_file(channel, sender):
+    h = hashlib.sha256(f"{channel}:{sender}".encode()).hexdigest()[:32]
+    return DATA / "conversations" / f"{h}.json"
+
+
+def load(channel, sender, now=None):
+    now = now or time.time()
+    f = _conv_file(channel, sender)
+    try:
+        conv = json.loads(f.read_text(encoding="utf-8"))
+        if now - conv.get("updated", 0) <= RETENTION_DAYS * 86400:
+            conv["history"] = [tuple(x) for x in conv.get("history", [])]
+            return conv
+    except (OSError, ValueError):
+        pass
+    return {"state": brain.new_state(), "history": [], "updated": now}
+
+
+def save(channel, sender, conv, now=None):
+    conv["updated"] = now or time.time()
+    f = _conv_file(channel, sender)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(conv, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def purge(now=None):
+    """Delete conversations older than the retention period. Returns how many."""
+    now, n = now or time.time(), 0
+    for f in (DATA / "conversations").glob("*.json"):
+        if now - f.stat().st_mtime > RETENTION_DAYS * 86400:
+            f.unlink()
+            n += 1
+    return n
+
+
+def log_miss(text, channel, now=None):
+    text = " ".join(str(text or "").split())[:300]
+    if not text:
+        return None
+    DATA.mkdir(parents=True, exist_ok=True)
+    mid = hashlib.sha256(brain.fold(text).encode()).hexdigest()[:8]
+    with (DATA / "misses.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"id": mid, "ts": int(now or time.time()), "channel": channel, "text": text}, ensure_ascii=False) + "\n")
+    return mid
+
+
+def misses():
+    """Open questions, most asked first: [{id, text, count}]."""
+    done, seen = set(), {}
+    try:
+        for line in (DATA / "learned.md").read_text(encoding="utf-8").splitlines():
+            if line.startswith("<!-- miss:"):
+                done.add(line[10:18])
+    except OSError:
+        pass
+    try:
+        for line in (DATA / "misses.jsonl").read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            if row["id"] not in done:
+                seen.setdefault(row["id"], {"id": row["id"], "text": row["text"], "count": 0})["count"] += 1
+    except (OSError, ValueError):
+        pass
+    return sorted(seen.values(), key=lambda r: -r["count"])
+
+
+def approve(mid, answer, by, interactive=None):
+    if interactive is None:
+        interactive = sys.stdin.isatty()
+    if not interactive:
+        raise PermissionError("approve runs only from a real terminal, by a person")
+    row = next((r for r in misses() if r["id"] == mid), None)
+    if not row:
+        raise KeyError(f"no open question with id {mid}")
+    why = brain.guard(answer)
+    if why:
+        raise ValueError(f"answer rejected by the guard: {why}")
+    with (DATA / "learned.md").open("a", encoding="utf-8") as f:
+        f.write(f"<!-- miss:{mid} by:{by} on:{time.strftime('%Y-%m-%d')} -->\n- لو حد سأل: «{row['text']}» → {answer.strip()}\n")
+    return row
+
+
+def learned_block():
+    try:
+        lines = (DATA / "learned.md").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    return "\n".join(x for x in lines if x.startswith("- "))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("misses")
+    sub.add_parser("purge")
+    a = sub.add_parser("approve")
+    a.add_argument("--id", required=True)
+    a.add_argument("--answer", required=True)
+    a.add_argument("--by", required=True)
+    args = ap.parse_args()
+    if args.cmd == "misses":
+        for r in misses():
+            print(f"{r['id']}  x{r['count']}  {r['text']}")
+    elif args.cmd == "purge":
+        print(purge())
+    else:
+        print("approved:", approve(args.id, args.answer, args.by)["text"])

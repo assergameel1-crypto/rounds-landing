@@ -8,7 +8,10 @@ handle(text, state, channel, llm=None) -> (replies, state)
   2. public questions come from FAQ (same facts as the website)
   3. three short questions (role, from/to, time), then the sign-up form link. Consent, birth date and
      gender are taken by the form only, so nothing is registered from the chat
-  4. free text the rules do not understand may go to Claude (llm); its reply must pass guard()
+  4. when Claude is available (llm), it writes every other reply in Hadi's voice (PERSONA.md) from the
+     approved facts (BUSINESS.md) and may fill in what the person said; its reply must pass guard(),
+     and the sign-up link is always added by this code, never by the model. If Claude is down or its
+     reply is blocked, the fixed FAQ answers and questions below take over, so nobody is left waiting
 """
 import re
 
@@ -138,7 +141,7 @@ def read_time(f):
     return m.group(1) + (f":{m.group(2)}" if m.group(2) else "") + (f" {m.group(3)}" if m.group(3) else "") + (f" {part}" if part else "")
 
 
-def fill(text, st, is_question=False):
+def fill(text, st, is_question=False, loose=True):
     """Take answers out of the message. Returns True if something was learned."""
     f, s, got = fold(text), st["slots"], False
     if not s.get("role"):
@@ -153,7 +156,7 @@ def fill(text, st, is_question=False):
             to = m.group(2)
             to = "ا" + to if to.startswith("ل") and not to.startswith("لل") and m.group(0)[m.start(2) - m.start(0) - 1] == "ل" else to
             s["from"], s["to"], got = place(m.group(1)), place(to), True
-        elif not is_question and not NOT_PLACE.search(f) and "؟" not in text and "?" not in text and st["asked"] in ("from", "to") and not s.get(st["asked"]) and len(words) <= 40 and place(words):
+        elif loose and not is_question and not NOT_PLACE.search(f) and not any(q.search(f) for q, _ in FAQ) and "؟" not in text and "?" not in text and st["asked"] in ("from", "to") and not s.get(st["asked"]) and len(words) <= 40 and place(words):
             s[st["asked"]], got = place(words), True
     if not s.get("time") and (st["asked"] == "time" or ("الساعه" in f and not re.search(r"راجع|رجوع", f))):
         t = read_time(f)
@@ -199,7 +202,48 @@ def handle(text, st, channel="wa", llm=None):
     elif PRICE.search(f) or (st.get("price_asked") and PRICE_MORE.search(f)):
         st["price_asked"] = True
         answered = "سعر الاشتراك لسه ما اتعلنش. البحث عن مشوار وإرسال الطلب مجاناً."
-    learned = fill(text, st, is_question=bool(answered))
+    fixed = answered
+    learned = fill(text, st, is_question=bool(fixed), loose=not llm)
+    if WANT_FORM.search(f) and not learned and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f):
+        st["form_sent"], st["asked"] = True, None
+        return out + ([fixed] if fixed else []) + [f"سجّل من هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"], st
+
+    turn = None
+    if llm and not fixed:
+        try:
+            turn = llm(text, st)
+        except Exception:  # the model being down must never leave a person without an answer
+            turn = None
+        if isinstance(turn, str):
+            turn = {"reply": turn}
+        if turn and guard(turn.get("reply")):
+            st["blocked"] = guard(turn.get("reply"))
+            turn = None
+    if turn:
+        s = st["slots"]
+        if not s.get("role") and turn.get("role") in ("car_owner", "partner"):
+            s["role"] = turn["role"]
+        for k in ("from", "to"):
+            if not s.get(k) and turn.get(k) and place(turn[k]) and not guard(turn[k]):
+                s[k] = place(turn[k])
+        t = str(turn.get("time") or "").strip()
+        if not s.get("time") and 0 < len(t) <= 25 and not guard(t):
+            s["time"] = t
+        if turn.get("handoff"):
+            st["handoff_note"] = str(turn.get("reason") or "")[:200]
+            return hand("model asked for the team", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+        reply = turn["reply"].strip()
+        st["misses"] = 0
+        missing = next((k for k in ORDER if not s.get(k)), None)
+        st["asked"] = missing
+        if st["form_sent"]:
+            return out + [reply], st
+        if not missing:
+            return out + [reply, closing(st, channel)], st
+        return out + ([reply] if re.search(r"[؟?]", reply) else [reply, ASK[missing]]), st
+
+    if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
+        learned = fill(text, st, is_question=bool(fixed), loose=True)
     if not answered and not learned:
         answered = next((a for r, a in FAQ if r.search(f)), None)
     if not answered and not learned and THANKS.search(f):
@@ -208,28 +252,12 @@ def handle(text, st, channel="wa", llm=None):
             return out + [answered], st
     if answered:
         out.append(answered)
-    if WANT_FORM.search(f) and not learned:
-        st["form_sent"], st["asked"] = True, None
-        return out + [f"سجّل من هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"], st
-
     if not answered and not learned and not GREET.search(f):
-        reply = None
-        if llm:
-            try:
-                reply = llm(text, st)
-            except Exception:  # the model being down must never leave a person without an answer
-                reply = None
-            if reply and guard(reply):
-                st["blocked"] = guard(reply)
-                reply = None
-        if reply:
-            out.append(reply)
-            st["misses"] = 0
-        else:
-            st["misses"] += 1
-            if st["misses"] >= 2:
-                return hand("not understood twice", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
-            out.append("معلش، مافهمتش قصدك.")
+        st["misses"] += 1
+        st["missed_text"] = text[:300]
+        if st["misses"] >= 2:
+            return hand("not understood twice", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+        out.append("معلش، مافهمتش قصدك.")
     else:
         st["misses"] = 0
 

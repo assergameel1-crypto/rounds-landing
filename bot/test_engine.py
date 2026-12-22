@@ -1,0 +1,68 @@
+import os, sys, tempfile, time
+from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import brain, engine, memory
+fails = 0
+def ok(name, c, info=""):
+    global fails
+    if not c: fails += 1
+    print(("ok   " if c else "FAIL ") + name, "" if c else info)
+tmp = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp.name)
+def fake(answer):
+    seen = []
+    def factory(history):
+        def turn(text, st): seen.append((text, list(history), dict(st["slots"]))); return answer(text, st) if callable(answer) else answer
+        return turn
+    return factory, seen
+
+# the model writes the reply; code adds the next question only if the model asked none
+f, seen = fake({"reply": "أهلاً بيك، منوّر.", "handoff": False})
+r = engine.reply("wa", "a1", "ازيك يا هادي عامل ايه", llm_factory=f)
+ok("model reply used + code asks next", r["replies"] == [brain.INTRO, "أهلاً بيك، منوّر.", brain.ASK["role"]], r["replies"])
+f, _ = fake({"reply": "تمام يا فندم. مشوارك بيبدأ منين؟", "role": "car_owner", "handoff": False})
+r = engine.reply("wa", "a1", "انا اللي بسوق كل يوم لوحدي", llm_factory=f)
+ok("model fills role, asks itself, no double question", r["state"]["slots"]["role"] == "car_owner" and len(r["replies"]) == 1, r["replies"])
+# memory: the next turn sees the earlier messages and what is known
+f, seen = fake({"reply": "حلو. ورايح فين؟", "from": "الشروق", "handoff": False})
+r = engine.reply("wa", "a1", "ساكن في الشروق والله", llm_factory=f)
+ok("history reaches the model", any("بسوق" in t for _, t in seen[0][1]) and seen[0][2].get("role") == "car_owner", seen)
+ok("conversation is separate per sender", engine.reply("wa", "b2", "هاي", llm_factory=fake(None)[0])["replies"][0] == brain.INTRO)
+# all details known -> the code (not the model) sends the link
+f, _ = fake({"reply": "تمام، ظبطنا.", "to": "المعادي", "time": "8 الصبح", "handoff": False})
+r = engine.reply("wa", "a1", "المعادي وبنزل 8 الصبح", llm_factory=f)
+ok("code closes with the link", r["state"]["form_sent"] and "signup=1&src=hadi_wa" in r["replies"][-1], r["replies"])
+# guard on the model
+for bad in ["الاشتراك 99 جنيه", "السواق هيكلمك", "ادخل على http://evil.com", "أول 100 بياخدوا 3 شهور ببلاش"]:
+    f, _ = fake({"reply": bad, "handoff": False})
+    r = engine.reply("wa", "g" + bad[:4], "سؤال غريب شوية عن الخدمة", llm_factory=f)
+    ok("blocked model reply never sent: " + bad, bad not in r["replies"] and r["state"].get("blocked"), r["replies"])
+f, _ = fake({"reply": "x", "from": "http://evil.com", "role": "admin", "handoff": False})
+r = engine.reply("wa", "g9", "كلام", llm_factory=f)
+ok("bad slot values from the model dropped", not r["state"]["slots"], r["state"]["slots"])
+# hard rules never reach the model
+f, seen = fake({"reply": "السعر 50", "handoff": False})
+for m in ["بكام الاشتراك", "واحد بيهددني"]:
+    engine.reply("wa", "h" + m[:3], m, llm_factory=f)
+ok("price and safety never go to the model", not seen, seen)
+# handoff event + lesson logged, without the sender
+f, _ = fake({"reply": "مش متأكد", "handoff": True, "reason": "سؤال عن التأمين"})
+r = engine.reply("wa", "01012345678", "هل فيه تأمين على المشوار؟", llm_factory=f)
+ok("handoff event", r["events"] and r["events"][0]["type"] == "handoff" and r["events"][0]["note"] == "سؤال عن التأمين", r["events"])
+m = memory.misses()
+ok("miss logged", len(m) == 1 and "تأمين" in m[0]["text"], m)
+ok("no sender id on disk in clear", "01012345678" not in "".join(p.read_text(encoding="utf-8") + p.name for p in Path(tmp.name).rglob("*") if p.is_file()))
+# learning: only a person can approve, and the guard applies
+try: memory.approve(m[0]["id"], "لسه مفيش تأمين معلن.", "asser", interactive=False); ok("bot cannot approve", False)
+except PermissionError: ok("bot cannot approve", True)
+try: memory.approve(m[0]["id"], "التأمين 20 جنيه", "asser", interactive=True); ok("approved answer must pass the guard", False)
+except ValueError: ok("approved answer must pass the guard", True)
+memory.approve(m[0]["id"], "موضوع التأمين لسه ما اتعلنش عنه حاجة.", "asser", interactive=True)
+ok("lesson joins the prompt and leaves the queue", "التأمين لسه" in engine.system_prompt() and not memory.misses())
+p = engine.system_prompt()
+ok("prompt holds the 3 layers in order", 0 <= p.find("الطبقة 1") < p.find("الطبقة 2") < p.find("مراجعة صامتة"), "")
+# retention
+memory.RETENTION_DAYS = 30
+r = engine.reply("wa", "old", "معايا عربية", llm_factory=fake(None)[0], now=time.time() - 40 * 86400)
+r = engine.reply("wa", "old", "هاي", llm_factory=fake(None)[0])
+ok("old conversation forgotten", r["replies"][0] == brain.INTRO and not r["state"]["slots"], r)
+print("FAILS", fails); sys.exit(bool(fails))
