@@ -139,8 +139,6 @@
     "faq.a2": "A private car owner can publish once the team reviews their ID, driving licence, vehicle licence and photos. Everyone on Rounds must be at least 18.",
     "faq.q3": "How do we share trip expenses?",
     "faq.a3": "The car owner shows each commute partner’s contribution before they request to join. You settle directly with each other. Rounds doesn’t collect trip expenses or take a commission on them.",
-    "faq.q4": "When do I need a commute partner membership?",
-    "faq.a4": "Searching and requesting are free. Once the car owner agrees, you need an active membership for final confirmation. If yours is active, there’s no new fee. The first 100 commute partners and the first 100 car owners to register get 3 months free.",
     "faq.q5": "What do others see about me before I'm confirmed?",
     "faq.a5": "Before confirmation, others see your approximate route, schedule and public profile, including your first name, ratings and optional photo. Confirmation unlocks the meeting point, full car and car owner details and chat. Live location is shared only during the trip.",
     "faq.q6": "Where is Rounds available?",
