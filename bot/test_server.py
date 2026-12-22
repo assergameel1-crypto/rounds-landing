@@ -1,0 +1,42 @@
+"""Checks for server.py: auth, validation, test mode, replies and handoff log. Run: python bot/test_server.py"""
+import json, os, sys, tempfile, threading, urllib.request, urllib.error
+d = tempfile.mkdtemp(); os.environ.update(HADI_DATA_DIR=d, HADI_TOKEN="test-secret", HADI_KEY_FILE=d + "/none", HADI_PORT="0")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import server
+from http.server import ThreadingHTTPServer
+fails = 0
+def ok(name, cond, extra=""):
+    global fails
+    if not cond: fails += 1
+    print(("ok   " if cond else "FAIL ") + name, extra if not cond else "")
+srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler); port = srv.server_address[1]
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+def call(body, token="test-secret", path="/reply", raw=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=raw if raw is not None else json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", **({"X-Hadi-Token": token} if token else {})})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r: return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read())
+m = {"channel": "wa", "sender": "c1", "text": "السلام عليكم"}
+ok("no token refused", call(m, token=None)[0] == 401)
+ok("wrong token refused", call(m, token="nope")[0] == 401)
+ok("bad channel refused", call({**m, "channel": "sms"})[0] == 400)
+ok("missing sender refused", call({**m, "sender": ""})[0] == 400)
+ok("not json refused", call(None, raw=b"hello")[0] == 400)
+ok("huge body refused", call({**m, "text": "a" * 9000})[0] == 400)
+ok("other path 404", call(m, path="/x")[0] == 404)
+c, r = call(m)
+ok("greeting answered", c == 200 and "أنا هادي" in r["text"] and len(r["replies"]) == 2 and r["handoff"] is False, r)
+ok("replies joined by blank line", r["text"] == "\n\n".join(r["replies"]))
+c, r = call({**m, "text": "   "})
+ok("empty text gives empty reply", c == 200 and r["text"] == "")
+c, r = call({**m, "text": "عايز اكلم حد"})
+ok("handoff flagged", r["handoff"] is True, r)
+rows = [json.loads(x) for x in open(d + "/handoffs.jsonl", encoding="utf-8")]
+ok("handoff logged with 3-line summary, no sender id", len(rows) == 1 and len(rows[0]["summary"]) == 3 and "sender" not in rows[0], rows)
+server.ALLOW = {"me"}
+ok("test mode: others get nothing", call({**m, "sender": "c2"})[1]["text"] == "")
+ok("test mode: allowed contact answered", "هادي" in call({**m, "sender": "me"})[1]["text"])
+server.ALLOW = set(); server.TOKEN = ""
+ok("no secret configured refuses all", call(m, token="")[0] == 401)
+print("FAILS", fails)

@@ -42,6 +42,23 @@ services:
     depends_on: [postgrest]
     mem_limit: 96m
 
+  # Hadi, the customer-service agent (see bot/server.py). The messaging provider posts each customer
+  # message to /hadi/reply; the shared secret and the test-mode contact list live in hadi.env.
+  hadi:
+    image: python:3.12-alpine
+    container_name: rounds-landing-hadi
+    restart: unless-stopped
+    command: ["python", "-u", "/bot/server.py"]
+    env_file: /opt/rounds-landing/hadi.env
+    environment:
+      HADI_DATA_DIR: /data/hadi
+      HADI_KEY_FILE: /keys/anthropic.key
+    volumes:
+      - ./bot:/bot:ro
+      - ./hadi-data:/data/hadi
+      - ./ai-data:/keys:ro
+    mem_limit: 128m
+
 networks:
   default:
     name: rounds_default

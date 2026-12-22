@@ -5,3 +5,5 @@ ai-data/
 ai.env
 ai.env.new
 __pycache__/
+hadi.env
+hadi-data/

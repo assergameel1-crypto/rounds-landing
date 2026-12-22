@@ -1,0 +1,114 @@
+"""Hadi over HTTP (container rounds-landing-hadi). The messaging provider calls this for each customer
+message and sends back whatever text it returns.
+
+    POST /reply   header X-Hadi-Token: <secret>   body {"channel": "wa", "sender": "<contact id>", "text": "..."}
+    ->  {"text": "<replies joined by a blank line, or empty>", "replies": [...], "handoff": false}
+
+Standard library only. The secret comes from the environment (HADI_TOKEN, set in hadi.env on the server,
+never in git). Without a secret the server refuses every request.
+
+Test mode: while HADI_ALLOW_SENDERS lists contact ids, only those contacts get replies; everyone else
+gets an empty reply (the provider sends nothing). Empty list = everyone.
+Handoffs are appended to handoffs.jsonl in the data folder until the alert channel is wired.
+"""
+import hmac
+import json
+import os
+import sys
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import engine  # noqa: E402
+import memory  # noqa: E402
+
+TOKEN = os.environ.get("HADI_TOKEN", "")
+ALLOW = {s.strip() for s in os.environ.get("HADI_ALLOW_SENDERS", "").split(",") if s.strip()}
+CHANNELS = {"wa", "fb", "ig", "tt"}
+PORT = int(os.environ.get("HADI_PORT", "8080"))
+MAX_BODY = 8000
+_locks, _locks_guard = {}, Lock()
+
+
+def chat_lock(key):
+    """One message at a time per chat, so two quick messages cannot overwrite each other's saved state."""
+    with _locks_guard:
+        if len(_locks) > 5000:
+            _locks.clear()
+        return _locks.setdefault(key, Lock())
+
+
+def handle(body, llm_factory=None):
+    """The whole request as a function, so the tests can call it without a socket."""
+    channel, sender, text = str(body.get("channel", "")), str(body.get("sender", "")).strip(), body.get("text")
+    if channel not in CHANNELS or not sender or len(sender) > 80 or not isinstance(text, str):
+        return 400, {"error": "bad request"}
+    text = text.strip()
+    if not text or (ALLOW and sender not in ALLOW):
+        return 200, {"text": "", "replies": [], "handoff": False}
+    with chat_lock(channel + ":" + sender):
+        out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory)
+    handoff = False
+    for ev in out["events"]:
+        if ev.get("type") == "handoff":
+            handoff = True
+            log_handoff(ev)
+    return 200, {"text": "\n\n".join(out["replies"]), "replies": out["replies"], "handoff": handoff}
+
+
+def log_handoff(ev):
+    row = {"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()), "channel": ev.get("channel"),
+           "reason": ev.get("reason"), "summary": ev.get("summary")}
+    memory.DATA.mkdir(parents=True, exist_ok=True)
+    with (Path(memory.DATA) / "handoffs.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "hadi"
+
+    def log_message(self, *a):  # no request logging: bodies carry customer messages
+        pass
+
+    def send(self, code, obj):
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        self.send(200, {"ok": True}) if self.path == "/health" else self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.path != "/reply":
+            return self.send(404, {"error": "not found"})
+        given = self.headers.get("X-Hadi-Token", "")
+        if not TOKEN or not hmac.compare_digest(given.encode(), TOKEN.encode()):
+            return self.send(401, {"error": "unauthorized"})
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if n <= 0 or n > MAX_BODY:
+                return self.send(400, {"error": "bad request"})
+            body = json.loads(self.rfile.read(n).decode("utf-8"))
+            if not isinstance(body, dict):
+                return self.send(400, {"error": "bad request"})
+            code, obj = handle(body)
+        except (ValueError, UnicodeDecodeError):
+            return self.send(400, {"error": "bad request"})
+        except Exception:  # never leak details; the provider just sends nothing
+            print("hadi error:", traceback.format_exc().splitlines()[-1], flush=True)
+            return self.send(200, {"text": "", "replies": [], "handoff": False})
+        self.send(code, obj)
+
+
+if __name__ == "__main__":
+    if not TOKEN:
+        print("HADI_TOKEN is not set: every request will be refused", flush=True)
+    print(f"hadi listening on {PORT}; test mode: {'on' if ALLOW else 'off'}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
