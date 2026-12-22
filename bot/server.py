@@ -4,6 +4,9 @@ message and sends back whatever text it returns.
     POST /reply   header X-Hadi-Token: <secret>   body {"channel": "wa", "sender": "<contact id>", "text": "..."}
     ->  {"text": "<replies joined by a blank line, or empty>", "replies": [...], "handoff": false}
 
+Optional "lead": {"ref": "<invite code>", "early": "1"|"", "matched": "1"|""} marks a registered person
+we wrote to first (the leads campaign); see engine.campaign_replies. Anything else in it is ignored.
+
 Standard library only. The secret comes from the environment (HADI_TOKEN, set in hadi.env on the server,
 never in git). Without a secret the server refuses every request.
 
@@ -115,7 +118,7 @@ def handle(body, llm_factory=None):
         if len(_last_text) > 5000:
             _last_text.clear()
         _last_text[key] = (digest, now)
-        out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory)
+        out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory, lead=body.get("lead"))
     handoff = False
     for ev in out["events"]:
         if ev.get("type") == "handoff":

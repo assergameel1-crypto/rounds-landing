@@ -1,4 +1,4 @@
-import os, sys, tempfile, time
+import json, os, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brain, engine, memory
@@ -95,4 +95,32 @@ engine.reply("fb", "sum1", "معايا عربية", llm_factory=fake(None)[0]); 
 r = engine.reply("fb", "sum1", "عايز اكلم حد", llm_factory=fake(None)[0])
 sm = r["events"][0]["summary"]
 ok("handoff summary: 3 lines with channel, role, trip, reason, last messages", len(sm) == 3 and "ماسنجر" in sm[0] and "صاحب عربية" in sm[0] and "الشروق" in sm[0] and "طلب يكلم حد" in sm[1] and "عايز اكلم حد" in sm[1] and "ورايح فين" in sm[2], sm)
+# leads campaign: a registered person answers with their times
+L = {"ref": "abc234", "early": "1", "matched": "1"}
+f, seen = fake({"reply": "تمام.", "handoff": False})
+r = engine.reply("wa", "camp1", "بخرج 7 الصبح وبرجع 5", llm_factory=f, lead=L)
+t = "\n".join(r["replies"])
+ok("campaign: time answer gets the fixed replies, no model call", len(seen) == 0 and engine.CAMP_NOTED in r["replies"] and engine.CAMP_MATCHED in r["replies"] and engine.CAMP_EARLY in r["replies"], r["replies"])
+ok("campaign: their own invite link, with the friend-only wording for the first 100", "https://rounds-eg.com/?src=ref_abc234&signup=1" in t and "هياخد شهر" in t and "كل واحد فيكم" not in t, t)
+ok("campaign: no intro, no sign-up questions", brain.INTRO not in r["replies"] and r["state"]["form_sent"] and not r["menu"])
+rows = [json.loads(x) for x in open(memory.DATA / "campaign.jsonl", encoding="utf-8")]
+ok("campaign: answer logged with the code and their words only", rows == [{"ts": rows[0]["ts"], "ref": "abc234", "text": "بخرج 7 الصبح وبرجع 5"}], rows)
+r2 = engine.reply("wa", "camp1", "وبرجع 6 مش 5", llm_factory=f, lead=L)
+ok("campaign: said once per chat", engine.CAMP_NOTED not in r2["replies"], r2["replies"])
+r = engine.reply("wa", "camp2", "٧ ونص", llm_factory=fake(None)[0], lead={"ref": "zzz999", "early": "", "matched": ""})
+t = "\n".join(r["replies"])
+ok("campaign: not early, no match yet -> no congratulations, both-get-a-month wording", engine.CAMP_ALONE in r["replies"] and engine.CAMP_EARLY not in r["replies"] and "كل واحد فيكم" in t and "ref_zzz999" in t, t)
+r = engine.reply("wa", "camp3", "السلام عليكم", llm_factory=fake(None)[0], lead=L)
+ok("campaign: a greeting is not a time; they are still treated as registered", engine.CAMP_NOTED not in r["replies"] and r["state"]["form_sent"] and not r["menu"], r["replies"])
+r = engine.reply("wa", "camp3", "سبعة الصبح", llm_factory=fake(None)[0], lead=L)
+ok("campaign: the time can come in a later message, in words", engine.CAMP_NOTED in r["replies"], r["replies"])
+r = engine.reply("wa", "camp4", "عايز اكلم حد الساعة 7", llm_factory=fake(None)[0], lead=L)
+ok("campaign: asking for a person still hands off", r["state"]["handoff"] and engine.CAMP_NOTED not in r["replies"], r["replies"])
+r = engine.reply("wa", "camp5", "التطبيق هينزل 7 ولا 8؟", llm_factory=fake(None)[0], lead=L)
+ok("campaign: a question is answered as a question", engine.CAMP_NOTED not in r["replies"], r["replies"])
+r = engine.reply("wa", "camp6", "بخرج 7", llm_factory=fake(None)[0], lead={"ref": "BAD CODE!", "early": "1"})
+ok("campaign: a bad code means no campaign reply", engine.CAMP_NOTED not in r["replies"], r["replies"])
+r = engine.reply("wa", "camp7", "بخرج 7", llm_factory=fake(None)[0], lead="{{rounds_ref}}")
+ok("campaign: junk instead of lead is ignored", engine.CAMP_NOTED not in r["replies"], r["replies"])
+ok("campaign: fixed lines never use the banned words", not any(brain.BAD.search(brain.fold(x)) for x in (engine.CAMP_NOTED, engine.CAMP_MATCHED, engine.CAMP_ALONE, engine.CAMP_EARLY, engine.CAMP_INVITE, engine.CAMP_INVITE_EARLY)))
 print("FAILS", fails); sys.exit(bool(fails))

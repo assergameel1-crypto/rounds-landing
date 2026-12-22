@@ -13,6 +13,7 @@ Standard library only. The key is read from a file and never logged.
 """
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -163,7 +164,43 @@ def handoff_summary(channel, st, history, text):
             f"آخر رد من هادي قبلها: «{said[:160]}»"]
 
 
-def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None):
+# ---- Leads campaign (Dec 2026): a registered person answers our "when do you leave and come back?" ----
+# The messaging provider sends the person's invite code and two flags with the message. The answer is
+# fixed text (no model call): the time is noted, they hear whether others registered on their route
+# (the introduction itself happens inside the app, owner 22 Dec), the first-100 people hear their
+# 3 free months, and everyone gets their own invite link.
+CAMP_REF = re.compile(r"[a-z0-9]{6}")
+CAMP_TIME = re.compile(r"(?<![\d:])\d{1,2}(?::\d{2})?(?![\d:])|(?:^|\s)(?:واحده|اتنين|تلاته|اربعه|خمسه|سته|سبعه|تمانيه|تسعه|عشره|حداشر|اتناشر)(?:\s|$)|الصبح|الفجر|الضهر|العصر|المغرب|بالليل")
+CAMP_NOTED = "تمام، سجّلت ميعادك 👌"
+CAMP_MATCHED = "فيه ناس مسجلين على نفس سكتك. أول ما التطبيق ينزل هتلاقيهم جواه وتقدروا تتفقوا."
+CAMP_ALONE = "لسه مفيش حد مسجل على نفس سكتك بالظبط. أول ما حد يسجل عليها هتبقى من أول الناس اللي نوفقهم."
+CAMP_EARLY = "ومبروك 🎉 إنت من أول 100 سجّلوا، وليك 3 شهور اشتراك ببلاش لما التطبيق ينزل."
+CAMP_INVITE = "وده لينك الدعوة بتاعك. لما صاحبك يسجّل منه ويفتح حسابه في التطبيق، كل واحد فيكم ياخد شهر اشتراك ببلاش:\n{link}"
+CAMP_INVITE_EARLY = "ولو عندك صاحب رايح نفس السكة، ابعتله اللينك ده. لما يسجّل منه ويفتح حسابه في التطبيق هياخد شهر اشتراك ببلاش:\n{link}"
+CAMP_LINK = "https://rounds-eg.com/?src=ref_{ref}&signup=1"
+
+
+def clean_lead(lead):
+    """What the provider sent about a registered person -> {"ref", "early", "matched"} or None."""
+    if not isinstance(lead, dict):
+        return None
+    ref = str(lead.get("ref") or "").strip().lower()
+    if not CAMP_REF.fullmatch(ref):
+        return None
+    yes = lambda v: str(v or "").strip().lower() in ("1", "yes", "true")
+    return {"ref": ref, "early": yes(lead.get("early")), "matched": yes(lead.get("matched"))}
+
+
+def campaign_replies(lead):
+    link = CAMP_LINK.format(ref=lead["ref"])
+    out = [CAMP_NOTED, CAMP_MATCHED if lead["matched"] else CAMP_ALONE]
+    if lead["early"]:
+        out.append(CAMP_EARLY)
+    out.append((CAMP_INVITE_EARLY if lead["early"] else CAMP_INVITE).format(link=link))
+    return out
+
+
+def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
     now = now or time.time()
@@ -198,6 +235,18 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None):
                 return inner(text_, st_)
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
+    lead = clean_lead(lead)
+    if lead and not st["handoff"] and not st["stopped"]:
+        st["form_sent"] = True  # already registered: Hadi never walks them through sign-up again
+        if not st.get("camp") and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
+            replies = campaign_replies(lead)
+            st["camp"], st["greeted"], st["asked"], st["misses"] = "answered", True, None, 0
+            memory.log_campaign(lead["ref"], text, now=now)
+            history.append(("c", text[:500]))
+            history.extend(("h", r) for r in replies)
+            conv["history"] = history[-2 * HISTORY_TURNS:]
+            memory.save(channel, sender, conv, now=now)
+            return {"replies": replies, "events": [{"type": "campaign_answer"}], "state": st, "menu": False}
     if over_chat and not urgent and not st["handoff"] and not st["stopped"]:
         # One chat used up its model replies for today (someone playing, or a very long chat): say so once,
         # then stay quiet until tomorrow. Asking for a person, safety and opt-out still work.
