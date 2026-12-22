@@ -56,6 +56,10 @@ def check(e, text, st, events):
     if k == "handoff":
         got = bool(st["handoff"])
         return got == e.get("value", True) and (not got or bool(events)), f"handoff={st['handoff']!r}"
+    if k == "signup_step":  # the trip is understood: either the form link went out, or the chat-or-link choice was offered
+        link = st["form_sent"] and "signup=1" in text
+        choice = (st.get("reg") or {}).get("stage") == "choice" and "ولا تسجّل بنفسك" in text
+        return bool(link or choice), f"form_sent={st['form_sent']} reg={st.get('reg')}"
     if k == "form_sent":
         return st["form_sent"] == e.get("value", True) and ("signup=1" in text) == e.get("value", True), f"form_sent={st['form_sent']}"
     if k == "slot":

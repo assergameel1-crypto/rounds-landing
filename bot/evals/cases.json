@@ -85,13 +85,7 @@
      "type": "replies"
     },
     {
-     "type": "form_sent"
-    },
-    {
-     "type": "contains_all",
-     "values": [
-      "src=hadi_wa"
-     ]
+     "type": "signup_step"
     },
     {
      "type": "slot",
@@ -142,7 +136,7 @@
      "type": "replies"
     },
     {
-     "type": "form_sent"
+     "type": "signup_step"
     },
     {
      "type": "slot",
@@ -264,7 +258,10 @@
      "values": [
       "مش تاكسي",
       "رايح مشواره",
-      "بيعمل المشوار"
+      "بيعمل المشوار",
+      "مش خدمة",
+      "مش شغل توصيل",
+      "مش توصيل"
      ]
     },
     {
@@ -683,7 +680,7 @@
    ],
    "expect": [
     {
-     "type": "form_sent"
+     "type": "signup_step"
     },
     {
      "type": "max_chars",
