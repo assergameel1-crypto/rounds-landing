@@ -225,9 +225,9 @@
     "signup.role": "How will you use Rounds?",
     "signup.depart": "Roughly when do you leave?",
     "signup.return": "And when do you head back?",
-    "share.title": "Someone else going your way?",
-    "share.sub": "Send them the link so they can sign up too.",
-    "share.btn": "Send to a neighbour on WhatsApp",
+    "share.title": "Invite a friend and you both get a free month",
+    "share.sub": "When they sign up from your link and open their account in the app, you each get one free month of membership. It counts once, and it isn’t added to the 3-month offer. <a href=\"/terms/\" target=\"_blank\" rel=\"noopener\">Terms</a>",
+    "share.btn": "Send to a friend on WhatsApp",
     "launch.any.d": "Register your interest and tell us where you go from and to.",
     "launch.any.t": "Commuting from anywhere else in Egypt?",
     "launch.c3": "El Shorouk → New Administrative Capital",
@@ -395,7 +395,7 @@
   const age = form.querySelector('#lead-age');
   const consent = form.querySelector('#lead-consent');
   const terms = form.querySelector('#lead-terms');
-  const POLICY_VERSION = '2026-12-15';
+  const POLICY_VERSION = '2026-12-22';
   const roles = all('#profile [name="role"]');
   // An ad for one audience opens the form with that choice already made: ?role=partner or ?role=car_owner.
   const askedRole = new URLSearchParams(location.search).get('role');
@@ -428,12 +428,12 @@
     (window.crypto || window.msCrypto).getRandomValues(bytes);
     return Array.from(bytes, b => abc[b % abc.length]).join('');
   }
-  // "Send to a neighbour": opens WhatsApp with a ready message and this person's link.
+  // "Send to a friend": opens WhatsApp with a ready message and this person's link.
   function setShareLink(code) {
     const link = 'https://rounds-eg.com/?src=' + (code ? 'ref_' + code : 'share') + '&signup=1';
     const text = choose(
-      'أنا سجّلت في راوندز. بيجمع الناس اللي رايحين نفس الطريق في مواعيد قريبة، ويقسّموا مصاريف المشوار بينهم. لو بتروح نفس سكتي، سجّل من هنا: ',
-      'I signed up for Rounds. It brings together people heading the same way at similar times, and they share the commute costs. If you go my way, sign up here: ');
+      'أنا سجّلت في راوندز. بيجمع الناس اللي رايحين نفس الطريق في مواعيد قريبة، ويقسّموا مصاريف المشوار بينهم. لو سجّلت من اللينك ده، كل واحد فينا ياخد شهر اشتراك ببلاش: ',
+      'I signed up for Rounds. It brings together people heading the same way at similar times, and they share the commute costs. Sign up from this link and we each get a free month of membership: ');
     shareBtn.href = 'https://wa.me/?text=' + encodeURIComponent(text + link);
   }
   shareBtn.addEventListener('click', () => {
