@@ -23,7 +23,7 @@ import memory
 BASE = Path(__file__).resolve().parent
 ANTHROPIC = os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/")
 KEY_FILE = os.environ.get("HADI_KEY_FILE", "/data/anthropic.key")
-MODEL = os.environ.get("HADI_MODEL", "claude-haiku-5-5")
+MODEL = os.environ.get("HADI_MODEL", "claude-sonnet-5-6")  # haiku garbled Egyptian Arabic in the 22 Dec evals
 HISTORY_TURNS = 12
 
 TOOL = {
