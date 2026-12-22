@@ -4,14 +4,17 @@
 # invite code and two flags. No names, no numbers. Prints the count only. Safe to run again.
 #   early   = among the first 100 car owners or the first 100 partners, by registration time
 #   matched = someone with the other role registered the same from/to (exact text)
+# A registration whose note starts with «تجريبي» (a test by the team) is left out of everything:
+# it takes no first-100 place, matches nobody and gets no campaign reply.
 set -euo pipefail
 cd "$(dirname "$0")"
 OUT=hadi-data/campaign_leads.json
 docker exec -i rounds-postgres-1 sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d rounds_leads -At' > "$OUT.new" <<'SQL'
 with r as (
   select l.*, row_number() over (partition by role order by created_at) as rk,
-         exists (select 1 from api.leads o where o.role <> l.role and o.from_place = l.from_place and o.to_place = l.to_place) as matched
-  from api.leads l where ref_code is not null
+         exists (select 1 from api.leads o where o.role <> l.role and o.from_place = l.from_place and o.to_place = l.to_place
+                 and coalesce(o.notes, '') not like 'تجريبي%') as matched
+  from api.leads l where ref_code is not null and coalesce(l.notes, '') not like 'تجريبي%'
 )
 select coalesce(json_object_agg(encode(sha256(convert_to(phone, 'UTF8')), 'hex'),
        json_build_object('ref', ref_code, 'early', rk <= 100, 'matched', matched)), '{}'::json) from r;
