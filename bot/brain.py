@@ -34,6 +34,8 @@ SAY_INSURANCE = ("التأمين هو التأمين المتعارف عليه �
                  "صاحب العربية عامله مع شركة تأمين.")
 SAY_COMPANY = "راوندز منتج من جبريا للتكنولوجيا، شركة مصرية. سجل تجاري 312917، وبطاقة ضريبية 100-938-353."
 SAY_OFFERS = "العروض بنعلن عنها على صفحاتنا، تابعنا هناك:\n" + SOCIAL
+# owner, 2026-12-22: after the sign-up step, invite the person to follow and share the pages.
+FOLLOW = "وتابعنا وشارك صفحاتنا مع اللي رايحين نفس سكتك:\n" + SOCIAL
 
 
 def fold(s):
@@ -51,7 +53,7 @@ HUMAN = rx("اكلم حد", "اكلم انسان", "اكلم بني ادم", "ا
 ANGRY = rx(r"~(?:^|\s)(?:نصب|نصاب\w*|زفت)(?:\s|$)", "حراميه", "شكوى", "اشتكي", "وحش جدا", "بتستهبل", "زهقت")
 STOP = rx("متبعتوش", "ماتبعتوش", "مش عايز رسايل", "وقف الرسايل", "~^(stop|وقف|الغاء)$")
 PRICE = rx("السعر", "سعر", "بكام", "كام جنيه", "الاشتراك كام", "تكلفه", "هدفع كام", "رسوم", "how much", "price", "bkam", "be kam")
-PRICE_MORE = rx("كام", "تقريبا", "يعني", "حدود", "رقم")
+PRICE_MORE = rx("كام", "تقريبا", "حدود", "رقم")
 MINOR = re.compile(r"(?:سني|عمري)\s*(\d{1,2})(?!\d)|(?:عندي|انا)\s*(\d{1,2})\s*(?:سنه|سنين)")
 KIDS = rx("ولادي", "عيالي", "ابني", "بنتي", r"~(?:^|\s)ولاد(?:\s|$)", "اطفال")
 COMPANY = rx("مين انتو", "انتو مين", "شركه ايه", "سجل تجاري", "مرخص", "تبع مين", "شركه مين", "صاحب الشركه", "صاحب راوندز", "المالك", "المؤسس", "مين عمل", "مين وراه", "المدير")
@@ -217,8 +219,7 @@ def handle(text, st, channel="wa", llm=None):
         answered = SAY_COMPANY
     elif KIDS.search(f):
         answered = "كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال."
-    elif PRICE.search(f) or (st.get("price_asked") and PRICE_MORE.search(f)):
-        st["price_asked"] = True
+    elif PRICE.search(f) or (st.get("price_asked") and st.get("asked") != "time" and PRICE_MORE.search(f)):
         answered = SAY_PRICE
     elif INSURANCE.search(f):
         if st.get("insurance_asked"):  # asked again: the fixed line did not settle it, a person should answer
@@ -229,6 +230,7 @@ def handle(text, st, channel="wa", llm=None):
         answered = SAY_LAUNCH
     elif OFFERS.search(f):
         answered = SAY_OFFERS
+    st["price_asked"] = answered == SAY_PRICE  # a follow-up ("كام تقريبا؟") counts only right after the price answer
     fixed = answered
     learned = fill(text, st, is_question=bool(fixed), loose=not llm)
     if WANT_FORM.search(f) and not learned and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f):
@@ -268,7 +270,7 @@ def handle(text, st, channel="wa", llm=None):
         if st["form_sent"]:
             return out + [reply], st
         if not missing:
-            return out + [closing(st, channel)], st  # the summary and link say it all: no second message
+            return out + [closing(st, channel), FOLLOW], st
         return out + ([reply] if re.search(r"[؟?]", reply) else [reply, ASK[missing]]), st
 
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
@@ -291,6 +293,10 @@ def handle(text, st, channel="wa", llm=None):
         st["misses"] = 0
 
     if not st["form_sent"]:
+        pending = st.get("asked")
         q = next_question(st)
-        out.append(q if q else closing(st, channel))
+        if not q:
+            out += [closing(st, channel), FOLLOW]
+        elif not (answered and pending == st["asked"]):  # owner, 2026-12-22: do not repeat the same question after every answer
+            out.append(q)
     return out, st

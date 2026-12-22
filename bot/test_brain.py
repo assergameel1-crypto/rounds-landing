@@ -12,7 +12,7 @@ def ok(name, c, info=""):
     if not c: fails += 1
     print(("ok   " if c else "FAIL ") + name, "" if c else info)
 l, s = talk("السلام عليكم", "معايا عربية", "الشروق", "المعادي", "8 الصبح")
-ok("owner flow", s["slots"] == {"role":"car_owner","from":"الشروق","to":"المعادي","time":"8 الصبح"} and "signup=1&src=hadi_wa" in l[-1][1][-1], s)
+ok("owner flow", s["slots"] == {"role":"car_owner","from":"الشروق","to":"المعادي","time":"8 الصبح"} and "signup=1&src=hadi_wa" in l[-1][1][-2] and l[-1][1][-1] == FOLLOW, s)
 ok("intro is just the name, once", sum("أنا هادي" in x for _, r in l for x in r) == 1 and not any("آلي" in x for _, r in l for x in r))
 for t, a, b in [("بدور على مشوار من الشروق للتجمع الساعة 7", "الشروق", "لتجمع"), ("من مدينة بدر الى مدينة نصر", "مدينة بدر", "مدينة نصر"), ("عايز مشوار من مدينتي لمصر الجديدة", "مدينتي", "مصر الجديدة"), ("انا من العبور رايح المهندسين كل يوم", "العبور", "المهندسين"), ("من حلوان للمعادي", "حلوان", "لمعادي")]:
     l, s = talk(t); print("   ", t, "=>", s["slots"]); ok("route: " + t, s["slots"].get("from") == a and s["slots"].get("to","").replace("ال","",1) == b.replace("ل","",1).replace("ال","",1) if b.startswith("ل") else s["slots"].get("to") == b, s["slots"])

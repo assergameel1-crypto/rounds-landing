@@ -30,7 +30,7 @@ ok("conversation is separate per sender", engine.reply("wa", "b2", "هاي", llm
 # all details known -> the code (not the model) sends the link
 f, _ = fake({"reply": "تمام، ظبطنا.", "to": "المعادي", "time": "8 الصبح", "handoff": False})
 r = engine.reply("wa", "a1", "المعادي وبنزل 8 الصبح", llm_factory=f)
-ok("code closes with the link, one message", r["state"]["form_sent"] and len(r["replies"]) == 1 and "signup=1&src=hadi_wa" in r["replies"][0], r["replies"])
+ok("code closes with the link, then the follow-us line", r["state"]["form_sent"] and len(r["replies"]) == 2 and "signup=1&src=hadi_wa" in r["replies"][0] and r["replies"][1] == brain.FOLLOW, r["replies"])
 r2 = engine.reply("wa", "intro1", "ازيك", llm_factory=fake({"reply": "أهلاً، أنا هادي من راوندز. معاك عربية؟", "handoff": False})[0])
 ok("one introduction only", sum("هادي" in x for x in r2["replies"]) == 1, r2["replies"])
 # guard on the model
