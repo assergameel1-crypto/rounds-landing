@@ -44,21 +44,21 @@ call(short); ok("the same short text seconds later (the app's greeting echo): si
 k = "wa:own3"; server._last_text[k] = (server._last_text[k][0], server._last_text[k][1] - 300)
 ok("the same short text minutes later is a real message: answered", call(short)[1]["text"] != "")
 st = "https://manybot-files.s3.eu-central-1.amazonaws.com/1/wa/2026/12/22/original_ab12.webp"
-ok("a sticker (bare .webp link): silent, no handoff", call({**m, "sender": "med1", "text": st})[1] == {"text": "", "replies": [], "handoff": False, "menu": ""})
+ok("a sticker (bare .webp link): silent, no handoff", call({**m, "sender": "med1", "text": st})[1] == {"text": "", "replies": [], "handoff": False, "menu": "0"})
 ok("emoji only: silent", call({**m, "sender": "med1", "text": "👍🙏"})[1]["text"] == "")
 ph = st.replace(".webp", ".jpg")
-ok("a photo or voice note: one fixed line, no handoff", call({**m, "sender": "med2", "text": ph})[1] == {"text": server.NO_MEDIA, "replies": [server.NO_MEDIA], "handoff": False, "menu": ""})
+ok("a photo or voice note: one fixed line, no handoff", call({**m, "sender": "med2", "text": ph})[1] == {"text": server.NO_MEDIA, "replies": [server.NO_MEDIA], "handoff": False, "menu": "0"})
 ok("more files right after: silent", call({**m, "sender": "med2", "text": ph.replace("ab12", "cd34")})[1]["text"] == "")
 ok("a link inside a sentence still goes to Hadi", call({**m, "sender": "med3", "text": "ده اللينك " + ph + " شوفه"})[1]["text"] != "")
 gr = call({**m, "sender": "menu1", "text": "السلام عليكم"})[1]
 ok("first greeting: the opening buttons are asked for", gr["menu"] == "1" and "هادي" in gr["text"], gr)
 b = call({**m, "sender": "menu1", "text": "معايا عربية"})[1]
-ok("a button's text is understood and the buttons are not shown again", b["menu"] == "" and "منين" in b["text"], b)
+ok("a button's text is understood and the buttons are not shown again", b["menu"] == "0" and "منين" in b["text"], b)
 call({**m, "sender": "menu2", "text": "السلام عليكم"})
 q = call({**m, "sender": "menu2", "text": "عندي سؤال"})[1]
-ok("the question button: invites the question, no handoff, no buttons", q["text"] == "اتفضل، اسأل وأنا معاك." and not q["handoff"] and q["menu"] == "", q)
+ok("the question button: invites the question, no handoff, no buttons", q["text"] == "اتفضل، اسأل وأنا معاك." and not q["handoff"] and q["menu"] == "0", q)
 said = call({**m, "sender": "menu3", "text": "انا معايا عربية ورايح من مدينة نصر للتجمع"})[1]
-ok("someone who already said what they want gets no buttons", said["menu"] == "", said)
+ok("someone who already said what they want gets no buttons", said["menu"] == "0", said)
 server.PAIR = "hadi-test-1"
 ok("the pairing code starts a tester's chat from zero", call({**m, "sender": "menu1", "text": "hadi-test-1"})[1]["text"] == server.PAIRED)
 again = call({**m, "sender": "menu1", "text": "السلام عليكم"})[1]

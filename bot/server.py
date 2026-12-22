@@ -75,7 +75,7 @@ def handle(body, llm_factory=None):
     if channel not in CHANNELS or not sender or len(sender) > 80 or not isinstance(text, str):
         return 400, {"error": "bad request"}
     text = text.strip()
-    silent = {"text": "", "replies": [], "handoff": False, "menu": ""}
+    silent = {"text": "", "replies": [], "handoff": False, "menu": "0"}
     if not text:
         return 200, silent
     if PAIR and len(PAIR) >= 8 and text.lower() == PAIR:
@@ -88,7 +88,7 @@ def handle(body, llm_factory=None):
         with chat_lock(channel + ":" + sender):
             memory._conv_file(channel, sender).unlink(missing_ok=True)
             _last_text.pop(channel + ":" + sender, None)
-        return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False, "menu": ""}
+        return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False, "menu": "0"}
     if ALLOW and channel not in OPEN and sender not in ALLOW:
         return 200, silent
     if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
@@ -102,7 +102,7 @@ def handle(body, llm_factory=None):
         if len(_last_media) > 5000:
             _last_media.clear()
         _last_media[key] = now
-        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False, "menu": ""}
+        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False, "menu": "0"}
     with chat_lock(channel + ":" + sender):
         # A message the team sends from the WhatsApp app also fires the automation, carrying the customer's
         # previous text again. Long texts are not repeated word for word by accident; short answers can be.
@@ -121,9 +121,10 @@ def handle(body, llm_factory=None):
         if ev.get("type") == "handoff":
             handoff = True
             log_handoff(ev)
-    # "menu" is "1" or "" (a string, so a Manychat condition can test it as text).
+    # "menu" is "1" or "0", never empty: Manychat does not overwrite a field with an empty value, so an
+    # empty "no" left the last "1" in place and the buttons came back under the next reply (22 Dec).
     return 200, {"text": "\n\n".join(out["replies"]), "replies": out["replies"], "handoff": handoff,
-                 "menu": "1" if out.get("menu") else ""}
+                 "menu": "1" if out.get("menu") else "0"}
 
 
 def log_handoff(ev):
