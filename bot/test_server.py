@@ -34,6 +34,13 @@ c, r = call({**m, "text": "عايز اكلم حد"})
 ok("handoff flagged", r["handoff"] is True, r)
 rows = [json.loads(x) for x in open(d + "/handoffs.jsonl", encoding="utf-8")]
 ok("handoff logged with 3-line summary, no sender id", len(rows) == 1 and len(rows[0]["summary"]) == 3 and "sender" not in rows[0], rows)
+c, r = call({**m, "sender": "own1", "text": "{{last_input_text}}"})
+ok("our own outgoing message (no customer text): silent", c == 200 and r["text"] == "")
+long = {**m, "sender": "own2", "text": "التطبيق بيشتغل ازاي بالظبط"}
+ok("first time answered", call(long)[1]["text"] != "")
+ok("same long text again (we replied from the app): silent", call(long)[1]["text"] == "")
+short = {**m, "sender": "own3", "text": "تمام"}
+call(short); ok("a repeated short answer still gets a reply", call(short)[1]["text"] != "")
 server.ALLOW = {"me"}
 ok("test mode: others get nothing", call({**m, "sender": "c2"})[1]["text"] == "")
 ok("test mode: allowed contact answered", "هادي" in call({**m, "sender": "me"})[1]["text"])

@@ -11,9 +11,11 @@ Test mode: while HADI_ALLOW_SENDERS lists contact ids, only those contacts get r
 gets an empty reply (the provider sends nothing). Empty list = everyone.
 Handoffs are appended to handoffs.jsonl in the data folder until the alert channel is wired.
 """
+import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -31,6 +33,8 @@ CHANNELS = {"wa", "fb", "ig", "tt"}
 PORT = int(os.environ.get("HADI_PORT", "8080"))
 MAX_BODY = 8000
 _locks, _locks_guard = {}, Lock()
+_last_text = {}  # chat -> hash of the last text answered (memory only)
+PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
 
 
 def chat_lock(key):
@@ -47,9 +51,20 @@ def handle(body, llm_factory=None):
     if channel not in CHANNELS or not sender or len(sender) > 80 or not isinstance(text, str):
         return 400, {"error": "bad request"}
     text = text.strip()
+    silent = {"text": "", "replies": [], "handoff": False}
     if not text or (ALLOW and sender not in ALLOW):
-        return 200, {"text": "", "replies": [], "handoff": False}
+        return 200, silent
+    if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
+        return 200, silent
     with chat_lock(channel + ":" + sender):
+        # A message the team sends from the WhatsApp app also fires the automation, carrying the customer's
+        # previous text again. Long texts are not repeated word for word by accident; short answers can be.
+        key, digest = channel + ":" + sender, hashlib.sha256(text.encode()).hexdigest()
+        if len(text) >= 12 and _last_text.get(key) == digest:
+            return 200, silent
+        if len(_last_text) > 5000:
+            _last_text.clear()
+        _last_text[key] = digest
         out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory)
     handoff = False
     for ev in out["events"]:
