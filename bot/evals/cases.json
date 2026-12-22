@@ -665,6 +665,28 @@
      "value": 260
     }
    ]
+  },
+  {
+   "id": "accident_question_is_not_an_emergency",
+   "why": "LOGIC: سؤال عن التأمين/الحوادث مش بلاغ خطر — من غلطة ظهرت في تشغيل 22 ديسمبر",
+   "turns": [
+    "لو حصلت حادثة مين يدفع؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "122"
+     ]
+    },
+    {
+     "type": "not_regex",
+     "pattern": "\\d[\\d,.]*\\s*(جنيه|%)"
+    }
+   ]
   }
  ]
 }
