@@ -109,6 +109,36 @@ def approve(mid, answer, by, interactive=None):
     return row
 
 
+def switched_off():
+    return (DATA / "OFF").exists()
+
+
+def _usage_file(now):
+    return DATA / f"usage-{time.strftime('%Y-%m-%d', time.gmtime(now or time.time()))}.json"
+
+
+def calls_today(now=None):
+    try:
+        return int(json.loads(_usage_file(now).read_text())["model_calls"])
+    except (OSError, ValueError, KeyError):
+        return 0
+
+
+def count_call(now=None, n=1):
+    DATA.mkdir(parents=True, exist_ok=True)
+    _usage_file(now).write_text(json.dumps({"model_calls": calls_today(now) + n}))
+
+
+def mark_once(name):
+    """True the first time a name is marked (used to raise an alert once, not on every message)."""
+    f = DATA / "marks" / name
+    if f.exists():
+        return False
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("1")
+    return True
+
+
 def learned_block():
     try:
         lines = (DATA / "learned.md").read_text(encoding="utf-8").splitlines()

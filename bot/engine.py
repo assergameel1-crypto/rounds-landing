@@ -25,6 +25,11 @@ ANTHROPIC = os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rs
 KEY_FILE = os.environ.get("HADI_KEY_FILE", "/data/anthropic.key")
 MODEL = os.environ.get("HADI_MODEL", "claude-sonnet-5-6")  # haiku garbled Egyptian Arabic in the 22 Dec evals
 HISTORY_TURNS = 12
+# Cost and abuse limits. Past a limit Hadi does not go silent: he answers from the fixed rules, which cost nothing.
+MAX_MODEL_TURNS_PER_CHAT_PER_DAY = int(os.environ.get("HADI_MAX_MODEL_TURNS_PER_CHAT", "30"))
+MAX_MODEL_CALLS_PER_DAY = int(os.environ.get("HADI_MAX_MODEL_CALLS_PER_DAY", "2000"))
+MAX_MESSAGES_PER_MINUTE = int(os.environ.get("HADI_MAX_MESSAGES_PER_MINUTE", "8"))
+CAP_MESSAGE = "وصلت لآخر عدد ردود ليا النهارده. لو محتاج حاجة عن راوندز، اكتب «عايز أكلم حد» وحد من الفريق هيرد عليك."
 
 TOOL = {
     "name": "hadi_reply",
@@ -125,18 +130,48 @@ def make_llm(key, history, model=MODEL, usage=None):
 
 def reply(channel, sender, text, llm_factory=None, now=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
+    import time
+    now = now or time.time()
+    if memory.switched_off():  # global kill switch: a file named OFF in the data folder
+        return {"replies": [], "events": [{"type": "off"}], "state": None}
     conv = memory.load(channel, sender, now=now)
     st, history = conv["state"], conv["history"]
+    if st.get("muted"):  # per-chat kill switch
+        return {"replies": [], "events": [], "state": st}
+    # Flood: more than a few messages a minute from one chat are ignored (no reply, no model call).
+    recent = [t for t in conv.get("stamps", []) if now - t < 60] + [now]
+    conv["stamps"] = recent[-20:]
+    if len(recent) > MAX_MESSAGES_PER_MINUTE:
+        memory.save(channel, sender, conv, now=now)
+        return {"replies": [], "events": [{"type": "flood"}] if len(recent) == MAX_MESSAGES_PER_MINUTE + 1 else [], "state": st}
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if conv.get("model_day") != day:
+        conv["model_day"], conv["model_turns"] = day, 0
     was_handoff = st["handoff"]
-    llm = None
-    if llm_factory:
-        llm = llm_factory(history)
-    else:
-        key = read_key()
-        if key:
-            llm = make_llm(key, history)
-    replies, st = brain.handle(text, st, channel, llm)
     events = []
+    over_chat = conv["model_turns"] >= MAX_MODEL_TURNS_PER_CHAT_PER_DAY
+    over_day = memory.calls_today(now) >= MAX_MODEL_CALLS_PER_DAY
+    if over_day and memory.mark_once(f"cap-{day}"):
+        events.append({"type": "daily_cap_reached", "cap": MAX_MODEL_CALLS_PER_DAY})
+    llm, called = None, {"n": 0}
+    if not (over_chat or over_day):
+        inner = llm_factory(history) if llm_factory else (make_llm(read_key(), history) if read_key() else None)
+        if inner:
+            def llm(text_, st_):
+                called["n"] += 1
+                return inner(text_, st_)
+    f = brain.fold(text)
+    urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
+    if over_chat and not urgent and not st["handoff"] and not st["stopped"]:
+        # One chat used up its model replies for today (someone playing, or a very long chat): say so once,
+        # then stay quiet until tomorrow. Asking for a person, safety and opt-out still work.
+        replies = [] if conv.get("cap_told") == day else [CAP_MESSAGE]
+        conv["cap_told"] = day
+    else:
+        replies, st = brain.handle(text, st, channel, llm)
+    if called["n"]:
+        conv["model_turns"] += called["n"]
+        memory.count_call(now, called["n"])
     if st["handoff"] and not was_handoff:
         events.append({"type": "handoff", "reason": st["handoff"], "note": st.get("handoff_note", ""), "last_message": text[:300]})
         if st["handoff"] in ("not understood twice", "model asked for the team"):

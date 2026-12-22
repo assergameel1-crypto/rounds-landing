@@ -67,4 +67,27 @@ memory.RETENTION_DAYS = 30
 r = engine.reply("wa", "old", "معايا عربية", llm_factory=fake(None)[0], now=time.time() - 40 * 86400)
 r = engine.reply("wa", "old", "هاي", llm_factory=fake(None)[0])
 ok("old conversation forgotten", r["replies"][0] == brain.INTRO and not r["state"]["slots"], r)
+# cost and abuse limits
+engine.MAX_MODEL_TURNS_PER_CHAT_PER_DAY = 3
+f, seen = fake({"reply": "تمام.", "handoff": False})
+for i in range(6): r = engine.reply("wa", "joker", f"قولي نكتة رقم {i} يا هادي بقى", llm_factory=f, now=1e9 + i * 20)
+caps = []
+for i in range(6, 9): caps.append(engine.reply("wa", "joker", f"نكتة {i}", llm_factory=f, now=1e9 + i * 20))
+r4 = engine.reply("wa", "joker", "عايز اكلم حد", llm_factory=f, now=1e9 + 200)
+ok("per-chat daily cap: model stops, told once, no team alert for a joker, a person can still be asked for",
+   len(seen) == 3 and sum(engine.CAP_MESSAGE in o["replies"] for o in caps) <= 1 and not any(o["events"] for o in caps) and r4["state"]["handoff"] == "asked for a person", (len(seen), [o["replies"] for o in caps]))
+ok("cap message passes the guard", brain.guard(engine.CAP_MESSAGE) is None)
+engine.MAX_MODEL_TURNS_PER_CHAT_PER_DAY = 30
+f, seen = fake({"reply": "تمام.", "handoff": False})
+outs = [engine.reply("wa", "flood", "هههه كلام كتير اوي", llm_factory=f, now=2e9 + i) for i in range(12)]
+ok("flood: silent after 8 messages in a minute", all(not o["replies"] for o in outs[8:]) and len(seen) <= 8, [len(o["replies"]) for o in outs])
+engine.MAX_MODEL_CALLS_PER_DAY = 2
+f, seen = fake({"reply": "تمام.", "handoff": False})
+evs = []
+for i in range(4): evs += engine.reply("wa", f"d{i}", "كلام عام عن الخدمة شوية", llm_factory=f, now=3e9 + i)["events"]
+ok("global daily cap: model stops, alert raised once", len(seen) == 2 and sum(e["type"] == "daily_cap_reached" for e in evs) == 1, (len(seen), evs))
+engine.MAX_MODEL_CALLS_PER_DAY = 2000
+(memory.DATA / "OFF").write_text("")
+ok("kill switch: no replies at all", engine.reply("wa", "k1", "السلام عليكم", llm_factory=fake(None)[0])["replies"] == [])
+(memory.DATA / "OFF").unlink()
 print("FAILS", fails); sys.exit(bool(fails))
