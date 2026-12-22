@@ -9,6 +9,7 @@ never in git). Without a secret the server refuses every request.
 
 Test mode: while HADI_ALLOW_SENDERS lists contact ids, only those contacts get replies; everyone else
 gets an empty reply (the provider sends nothing). Empty list = everyone.
+HADI_OPEN_CHANNELS (e.g. "fb,ig") lists channels open to everyone even while the list is in use.
 Handoffs are appended to handoffs.jsonl in the data folder until the alert channel is wired.
 """
 import hashlib
@@ -29,6 +30,7 @@ import memory  # noqa: E402
 
 TOKEN = os.environ.get("HADI_TOKEN", "")
 ALLOW = {s.strip() for s in os.environ.get("HADI_ALLOW_SENDERS", "").split(",") if s.strip()}
+OPEN = {s.strip() for s in os.environ.get("HADI_OPEN_CHANNELS", "").split(",") if s.strip()}
 CHANNELS = {"wa", "fb", "ig", "tt"}
 PORT = int(os.environ.get("HADI_PORT", "8080"))
 MAX_BODY = 8000
@@ -52,7 +54,7 @@ def handle(body, llm_factory=None):
         return 400, {"error": "bad request"}
     text = text.strip()
     silent = {"text": "", "replies": [], "handoff": False}
-    if not text or (ALLOW and sender not in ALLOW):
+    if not text or (ALLOW and channel not in OPEN and sender not in ALLOW):
         return 200, silent
     if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
         return 200, silent

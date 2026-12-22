@@ -44,6 +44,10 @@ call(short); ok("a repeated short answer still gets a reply", call(short)[1]["te
 server.ALLOW = {"me"}
 ok("test mode: others get nothing", call({**m, "sender": "c2"})[1]["text"] == "")
 ok("test mode: allowed contact answered", "هادي" in call({**m, "sender": "me"})[1]["text"])
+server.OPEN = {"fb"}
+ok("open channel answers everyone", call({**m, "channel": "fb", "sender": "x9"})[1]["text"] != "")
+ok("the other channels stay in test mode", call({**m, "channel": "wa", "sender": "x9"})[1]["text"] == "")
+server.OPEN = set()
 server.ALLOW = set(); server.TOKEN = ""
 ok("no secret configured refuses all", call(m, token="")[0] == 401)
 print("FAILS", fails)
