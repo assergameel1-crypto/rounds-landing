@@ -40,6 +40,13 @@ _locks, _locks_guard = {}, Lock()
 _last_text = {}  # chat -> hash of the last text answered (memory only)
 ECHO_SECONDS = 120
 PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
+# A sticker, photo or voice note reaches us as one bare file link and nothing else. Hadi cannot open
+# it, and the model once read a thumbs-up sticker as a question it could not answer and called the
+# team (22 Dec). Stickers and emoji-only messages need no answer; other files get one fixed line.
+ATTACHMENT = re.compile(r"https?://\S+")
+NO_MEDIA = "معلش، مش بقدر أشوف صور ولا أسمع ريكوردات هنا. اكتبلي اللي محتاجه وأنا معاك."
+MEDIA_SECONDS = 600
+_last_media = {}  # chat -> when NO_MEDIA was last said (memory only)
 
 
 def allow_file():
@@ -80,6 +87,16 @@ def handle(body, llm_factory=None):
         return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False}
     if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
         return 200, silent
+    if not re.search(r"[\w?؟]", text):  # emoji only
+        return 200, silent
+    if ATTACHMENT.fullmatch(text):
+        key, now = channel + ":" + sender, time.time()
+        if re.search(r"\.webp(?:[?#]|$)", text, re.I) or now - _last_media.get(key, 0) < MEDIA_SECONDS:
+            return 200, silent
+        if len(_last_media) > 5000:
+            _last_media.clear()
+        _last_media[key] = now
+        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False}
     with chat_lock(channel + ":" + sender):
         # A message the team sends from the WhatsApp app also fires the automation, carrying the customer's
         # previous text again. Long texts are not repeated word for word by accident; short answers can be.
