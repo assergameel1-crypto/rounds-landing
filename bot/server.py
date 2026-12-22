@@ -38,6 +38,7 @@ PORT = int(os.environ.get("HADI_PORT", "8080"))
 MAX_BODY = 8000
 _locks, _locks_guard = {}, Lock()
 _last_text = {}  # chat -> hash of the last text answered (memory only)
+ECHO_SECONDS = 120
 PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
 
 
@@ -82,12 +83,15 @@ def handle(body, llm_factory=None):
     with chat_lock(channel + ":" + sender):
         # A message the team sends from the WhatsApp app also fires the automation, carrying the customer's
         # previous text again. Long texts are not repeated word for word by accident; short answers can be.
-        key, digest = channel + ":" + sender, hashlib.sha256(text.encode()).hexdigest()
-        if len(text) >= 12 and _last_text.get(key) == digest:
+        # The app's own automatic greeting does the same within seconds, so a short text repeated inside
+        # ECHO_SECONDS is treated as that echo too (22 Dec: «مساء الخير» was answered twice).
+        key, digest, now = channel + ":" + sender, hashlib.sha256(text.encode()).hexdigest(), time.time()
+        last = _last_text.get(key)
+        if last and last[0] == digest and (len(text) >= 12 or now - last[1] < ECHO_SECONDS):
             return 200, silent
         if len(_last_text) > 5000:
             _last_text.clear()
-        _last_text[key] = digest
+        _last_text[key] = (digest, now)
         out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory)
     handoff = False
     for ev in out["events"]:

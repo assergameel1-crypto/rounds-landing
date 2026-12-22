@@ -40,7 +40,9 @@ long = {**m, "sender": "own2", "text": "التطبيق بيشتغل ازاي ب�
 ok("first time answered", call(long)[1]["text"] != "")
 ok("same long text again (we replied from the app): silent", call(long)[1]["text"] == "")
 short = {**m, "sender": "own3", "text": "تمام"}
-call(short); ok("a repeated short answer still gets a reply", call(short)[1]["text"] != "")
+call(short); ok("the same short text seconds later (the app's greeting echo): silent", call(short)[1]["text"] == "")
+k = "wa:own3"; server._last_text[k] = (server._last_text[k][0], server._last_text[k][1] - 300)
+ok("the same short text minutes later is a real message: answered", call(short)[1]["text"] != "")
 server.ALLOW = {"me"}
 ok("test mode: others get nothing", call({**m, "sender": "c2"})[1]["text"] == "")
 ok("test mode: allowed contact answered", "هادي" in call({**m, "sender": "me"})[1]["text"])
