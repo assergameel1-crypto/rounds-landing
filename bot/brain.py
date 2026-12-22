@@ -142,6 +142,9 @@ REG_ASK = {
 REG_ORDER = ["name", "birth", "gender", "phone", "consent"]
 WANT_LINK = rx("لينك", "اللينك", "فورم", "بنفسي", "لوحدي", "الموقع", "link", "form")
 WANT_CHAT = rx("معاك", "هنا", "كمل", "سجلني", "سجلي", "انت", "~^(?:اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|يلا|نعم)$")
+# "whichever" is an answer, not a miss: stay in the chat instead of asking the same thing again (owner, 2026-12-22)
+EITHER = rx("اي حاجه", "اي واحده", "اي طريقه", "اي حل", "اللي تشوفه", "اللي يريحك", "اللي تحبه", "زي ما تحب", "زي ما تشوف", "براحتك",
+            "مش فارقه", "مش هتفرق", "مش مهم", "الاسهل", "اللي اسهل", "الاسرع", "اللي اسرع", "~^(?:عادي|الاتنين|اي حاجه)$")
 YES = rx("~^(?:انا )?(?:موافق|موافقه|اوافق|اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|نعم)(?: .*)?$")
 NO = rx("مش موافق", "غير موافق", "~^(?:لا|لأ|no)(?: .*)?$")
 MALE = rx("~^(?:ذكر|راجل|رجل|ولد|male|m)$")
@@ -234,9 +237,15 @@ def reg_step(text, f, st, channel, register):
     if stage == "choice":
         if WANT_LINK.search(f):
             return done(link_line(channel), FOLLOW)
+        asking = "؟" in text or "?" in text
         if WANT_CHAT.search(f):
             r["stage"], r["tries"] = "name", 0
             return [REG_ASK["name"]]
+        if not asking and (EITHER.search(f) or r.get("tries", 0) >= 1):
+            r["stage"], r["tries"] = "name", 0  # no preference, or a second unclear answer: carry on here, never ask twice
+            return ["تمام، نكمّل هنا وأسجّلك أنا 👌 اسمك إيه؟"]
+        if not asking:
+            r["tries"] = r.get("tries", 0) + 1
         return None
     if "؟" in text or "?" in text:
         return None  # a question in the middle: answered by the normal path, then the same step is asked again

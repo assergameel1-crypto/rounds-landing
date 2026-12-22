@@ -51,4 +51,15 @@ for m in full:
 conv = memory.load("wa", "p1")
 texts = [t for who, t in conv["history"] if who == "c"]
 ok("name, birth date and phone are not stored in history", not any(x in " ".join(texts) for x in ["أحمد", "1995", "0101234"]), texts)
+# "whichever" at the choice (owner, 2026-12-22: a real chat got the same question twice)
+for word in ["اي حاجه", "أي حاجة", "اللي تشوفه", "براحتك", "مش فارقة", "الأسهل"]:
+    saved, st, log = run(trip + [word])
+    ok(f"no preference «{word}»: carries on in the chat, question not repeated", "اسمك" in log[-1][-1] and brain.CHOICE_Q not in log[-1] and len(log[-1]) == 1 and st["reg"]["stage"] == "name" and not saved, log[-1])
+saved, st, log = run(trip + ["اي حاجه", "منى سعيد"])
+ok("after «اي حاجه» the name is taken and birth is asked", log[-1] == [brain.REG_ASK["birth"]], log[-1])
+saved, st, log = run(trip + ["هممم", "طيب"])
+ok("second unclear answer at the choice: carries on in the chat", "اسمك" in log[-1][-1] and brain.CHOICE_Q not in log[-1], log[-1])
+saved, st, log = run(trip + ["ايه الأسهل؟"])
+ok("a question at the choice is not taken as an answer", st["reg"]["stage"] == "choice", log[-1])
+
 print("FAILS", fails)
