@@ -126,6 +126,7 @@ def guard(text):
 # ---- Registration inside the chat (owner, 2026-12-22: the person chooses the chat or the form) ----
 # The same fields the website form saves. Nothing is saved before the person writes «موافق».
 POLICY_VERSION = "2026-12-15"
+DONE_REG = rx("~^(?:انا |خلاص |تم )*(?:سجلت|اتسجلت|مسجل|مسجله)(?: |$)", "انا سجلت", "انا اتسجلت", "انا مسجل", "خلصت التسجيل", "مليت الفورم")
 CHOICE_Q = "تحب تكمّل معايا هنا وأسجّلك أنا، ولا تسجّل بنفسك من اللينك؟"
 CONSENT_SHOWN = "موافق إن راوندز يتواصل معاك على الرقم ده بخصوص الإطلاق، وموافق على سياسة الخصوصية والشروط والأحكام؟"
 REG_ASK = {
@@ -369,6 +370,10 @@ def handle(text, st, channel="wa", llm=None, register=None):
         return hand("complaint", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
     if HUMAN.search(f):
         return hand("asked for a person", "حاضر، بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+    if DONE_REG.search(f) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
+        tail = [] if st["form_sent"] else [FOLLOW]  # the page links go out once
+        st["reg"], st["form_sent"], st["asked"] = None, True, None
+        return out + ["تمام ✅ شكراً لتسجيلك. هنتواصل معاك أول ما التطبيق ينزل."] + tail, st
     m = MINOR.search(f)
     if m and int(m.group(1) or m.group(2)) < 18:
         st["stopped"] = True
