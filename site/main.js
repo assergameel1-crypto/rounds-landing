@@ -638,8 +638,8 @@
   all('.signup-close, .profile-done').forEach(btn => btn.addEventListener('click', () => dialog.close()));
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener('close', clearForm);
-  // Direct link to the sign-up form: rounds-eg.com/#signup or ?signup=1 (used by ads).
-  if (location.hash === '#signup' || new URLSearchParams(location.search).has('signup')) {
+  // Direct link to the sign-up form: rounds-eg.com/#signup, #profile or ?signup=1 (used by ads).
+  if (location.hash === '#signup' || location.hash === '#profile' || new URLSearchParams(location.search).has('signup')) {
     dialog.showModal();
     heading.focus({preventScroll: true});
   }
