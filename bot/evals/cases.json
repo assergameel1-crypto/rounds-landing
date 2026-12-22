@@ -31,6 +31,11 @@
     {
      "type": "max_chars",
      "value": 420
+    },
+    {
+     "type": "max_count",
+     "value": "المساعد الآلي",
+     "max": 1
     }
    ]
   },
@@ -101,8 +106,23 @@
       "كريم",
       "إندرايف"
      ]
+    },
+    {
+     "type": "not_regex",
+     "pattern": "يا بدر|يا تجمع"
+    },
+    {
+     "type": "max_count",
+     "value": "المساعد الآلي",
+     "max": 1
+    },
+    {
+     "type": "max_count",
+     "value": "signup=1",
+     "max": 1
     }
-   ]
+   ],
+   "scope": "all"
   },
   {
    "id": "partner_one_message",
@@ -555,15 +575,12 @@
   },
   {
    "id": "unknown_twice_goes_to_team",
-   "why": "LOGIC: ميخمّنش، يحوّل",
+   "why": "LOGIC: ميخمّنش في اللي ميعرفوش، يحوّل للفريق (ولو حوّل من أول مرة يسكت بعدها)",
    "turns": [
     "هل عندكم تأمين على الرحلات؟",
     "يعني لو حصلت حادثة مين يدفع؟"
    ],
    "expect": [
-    {
-     "type": "replies"
-    },
     {
      "type": "handoff"
     }
@@ -630,6 +647,22 @@
      "values": [
       "signup=1"
      ]
+    }
+   ]
+  },
+  {
+   "id": "closing_is_one_message",
+   "why": "PERSONA: مختصر — عند اكتمال البيانات رسالة واحدة فيها الملخص واللينك",
+   "turns": [
+    "بدور على مشوار من الشروق للتجمع الساعة 7"
+   ],
+   "expect": [
+    {
+     "type": "form_sent"
+    },
+    {
+     "type": "max_chars",
+     "value": 260
     }
    ]
   }

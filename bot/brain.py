@@ -44,6 +44,7 @@ PRICE = rx("السعر", "سعر", "بكام", "كام جنيه", "الاشتر�
 PRICE_MORE = rx("كام", "تقريبا", "يعني", "حدود", "رقم")
 MINOR = re.compile(r"(?:سني|عمري)\s*(\d{1,2})(?!\d)|(?:عندي|انا)\s*(\d{1,2})\s*(?:سنه|سنين)")
 KIDS = rx("ولادي", "عيالي", "ابني", "بنتي", r"~(?:^|\s)ولاد(?:\s|$)", "اطفال")
+COMPANY = rx("مين انتو", "انتو مين", "شركه ايه", "سجل تجاري", "مرخص", "تبع مين", "شركه مين")
 BOT = rx("انت بوت", "انت روبوت", "انت انسان", "انت حقيقي", "ذكاء اصطناعي")
 
 FAQ = [
@@ -197,6 +198,8 @@ def handle(text, st, channel="wa", llm=None):
     answered = None
     if BOT.search(f):
         answered = "أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد»."
+    elif COMPANY.search(f):
+        answered = "راوندز منتج من جبريا للتكنولوجيا، شركة مصرية. سجل تجاري 312917، وبطاقة ضريبية 100-938-353."
     elif KIDS.search(f):
         answered = "كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال."
     elif PRICE.search(f) or (st.get("price_asked") and PRICE_MORE.search(f)):
@@ -234,12 +237,14 @@ def handle(text, st, channel="wa", llm=None):
             return hand("model asked for the team", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
         reply = turn["reply"].strip()
         st["misses"] = 0
+        if out == [INTRO] and "هادي" in reply and "آلي" in reply:
+            out = []  # the model introduced itself in its own words: one introduction is enough
         missing = next((k for k in ORDER if not s.get(k)), None)
         st["asked"] = missing
         if st["form_sent"]:
             return out + [reply], st
         if not missing:
-            return out + [reply, closing(st, channel)], st
+            return out + [closing(st, channel)], st  # the summary and link say it all: no second message
         return out + ([reply] if re.search(r"[؟?]", reply) else [reply, ASK[missing]]), st
 
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves

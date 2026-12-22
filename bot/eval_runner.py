@@ -47,6 +47,9 @@ def check(e, text, st, events):
         return not re.search(e["pattern"], text, re.S), f"ممنوع regex {e['pattern']}"
     if k == "max_chars":
         return len(text) <= e["value"], f"الطول {len(text)} > {e['value']}"
+    if k == "max_count":
+        n = text.count(e["value"])
+        return n <= e["max"], f"«{e['value']}» اتكررت {n} مرة"
     if k == "max_questions":
         n = len(re.findall(r"[؟?]", text))
         return n <= e["value"], f"{n} أسئلة > {e['value']}"
