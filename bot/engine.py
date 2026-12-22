@@ -128,6 +128,23 @@ def make_llm(key, history, model=MODEL, usage=None):
     return turn
 
 
+REASONS = {"safety": "بلاغ خطر أو سلامة", "complaint": "شكوى أو عميل متضايق", "asked for a person": "طلب يكلم حد من الفريق",
+           "not understood twice": "هادي مافهمش مرتين", "model asked for the team": "سؤال مش في معلومات هادي",
+           "insurance asked twice": "سأل عن التأمين مرتين"}
+CHANNELS = {"wa": "واتساب", "fb": "ماسنجر", "ig": "إنستجرام", "tt": "تيك توك"}
+
+
+def handoff_summary(channel, st, history, text):
+    """Three short lines for the person taking over: who, what they want, what was already said."""
+    s = st["slots"]
+    role = {"car_owner": "صاحب عربية", "partner": "بيدوّر على مشوار"}.get(s.get("role"), "الدور لسه مش معروف")
+    trip = " ".join(x for x in [f"من {s['from']}" if s.get("from") else "", f"لـ{s['to']}" if s.get("to") else "", f"الساعة {s['time']}" if s.get("time") else ""] if x) or "المشوار لسه مش معروف"
+    said = next((t for who, t in reversed(history) if who == "h"), "") or "لسه مفيش رد سابق"
+    return [f"محادثة على {CHANNELS.get(channel, channel)}: {role}، {trip}.",
+            f"السبب: {REASONS.get(st['handoff'], st['handoff'])}. آخر رسالة منه: «{text[:160]}»",
+            f"آخر رد من هادي قبلها: «{said[:160]}»"]
+
+
 def reply(channel, sender, text, llm_factory=None, now=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
@@ -173,7 +190,8 @@ def reply(channel, sender, text, llm_factory=None, now=None):
         conv["model_turns"] += called["n"]
         memory.count_call(now, called["n"])
     if st["handoff"] and not was_handoff:
-        events.append({"type": "handoff", "reason": st["handoff"], "note": st.get("handoff_note", ""), "last_message": text[:300]})
+        events.append({"type": "handoff", "reason": st["handoff"], "note": st.get("handoff_note", ""), "last_message": text[:300],
+                       "channel": channel, "sender": sender, "summary": handoff_summary(channel, st, history, text)})
         if st["handoff"] in ("not understood twice", "model asked for the team"):
             memory.log_miss(st.get("missed_text") or text, channel, now=now)
     history.append(("c", text[:500]))

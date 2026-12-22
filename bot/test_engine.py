@@ -90,4 +90,9 @@ engine.MAX_MODEL_CALLS_PER_DAY = 2000
 (memory.DATA / "OFF").write_text("")
 ok("kill switch: no replies at all", engine.reply("wa", "k1", "السلام عليكم", llm_factory=fake(None)[0])["replies"] == [])
 (memory.DATA / "OFF").unlink()
+# handoff summary for the person taking over
+engine.reply("fb", "sum1", "معايا عربية", llm_factory=fake(None)[0]); engine.reply("fb", "sum1", "الشروق", llm_factory=fake(None)[0])
+r = engine.reply("fb", "sum1", "عايز اكلم حد", llm_factory=fake(None)[0])
+sm = r["events"][0]["summary"]
+ok("handoff summary: 3 lines with channel, role, trip, reason, last messages", len(sm) == 3 and "ماسنجر" in sm[0] and "صاحب عربية" in sm[0] and "الشروق" in sm[0] and "طلب يكلم حد" in sm[1] and "عايز اكلم حد" in sm[1] and "ورايح فين" in sm[2], sm)
 print("FAILS", fails); sys.exit(bool(fails))
