@@ -122,5 +122,13 @@ r = engine.reply("wa", "camp6", "بخرج 7", llm_factory=fake(None)[0], lead={"
 ok("campaign: a bad code means no campaign reply", engine.CAMP_NOTED not in r["replies"], r["replies"])
 r = engine.reply("wa", "camp7", "بخرج 7", llm_factory=fake(None)[0], lead="{{rounds_ref}}")
 ok("campaign: junk instead of lead is ignored", engine.CAMP_NOTED not in r["replies"], r["replies"])
+import hashlib
+(memory.DATA / "campaign_leads.json").write_text(json.dumps({hashlib.sha256(b"01000000001").hexdigest(): {"ref": "pho234", "early": True, "matched": False}}), encoding="utf-8")
+for i, ph in enumerate(["+201000000001", "201000000001", "01000000001", "00201000000001", "+20 100 000 0001"]):
+    r = engine.reply("wa", f"ph{i}", "بخرج 8", llm_factory=fake(None)[0], lead={"phone": ph})
+    ok(f"campaign: number {ph!r} is recognised", "ref_pho234" in "\n".join(r["replies"]) and engine.CAMP_EARLY in r["replies"] and engine.CAMP_ALONE in r["replies"], r["replies"])
+for i, ph in enumerate(["+201000000009", "", "{{phone}}", "12345", None]):
+    r = engine.reply("wa", f"un{i}", "بخرج 8", llm_factory=fake(None)[0], lead={"phone": ph})
+    ok(f"campaign: number {ph!r} not in the list -> normal Hadi", engine.CAMP_NOTED not in r["replies"], r["replies"])
 ok("campaign: fixed lines never use the banned words", not any(brain.BAD.search(brain.fold(x)) for x in (engine.CAMP_NOTED, engine.CAMP_MATCHED, engine.CAMP_ALONE, engine.CAMP_EARLY, engine.CAMP_INVITE, engine.CAMP_INVITE_EARLY)))
 print("FAILS", fails); sys.exit(bool(fails))

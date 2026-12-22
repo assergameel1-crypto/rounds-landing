@@ -165,7 +165,8 @@ def handoff_summary(channel, st, history, text):
 
 
 # ---- Leads campaign (Dec 2026): a registered person answers our "when do you leave and come back?" ----
-# The messaging provider sends the person's invite code and two flags with the message. The answer is
+# The messaging provider sends the person's number with the message; their invite code and two flags
+# come from campaign_leads.json in the data folder (memory.campaign_lead). The answer is
 # fixed text (no model call): the time is noted, they hear whether others registered on their route
 # (the introduction itself happens inside the app, owner 22 Dec), the first-100 people hear their
 # 3 free months, and everyone gets their own invite link.
@@ -184,6 +185,8 @@ def clean_lead(lead):
     """What the provider sent about a registered person -> {"ref", "early", "matched"} or None."""
     if not isinstance(lead, dict):
         return None
+    if lead.get("phone") and not lead.get("ref"):  # the provider sends only the number; the rest is looked up here
+        lead = memory.campaign_lead(lead["phone"]) or {}
     ref = str(lead.get("ref") or "").strip().lower()
     if not CAMP_REF.fullmatch(ref):
         return None

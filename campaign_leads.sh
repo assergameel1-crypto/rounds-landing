@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run ON THE SERVER from /opt/rounds-landing. Writes hadi-data/campaign_leads.json for Hadi's leads
+# campaign: one entry per registered person, keyed by the SHA-256 of their number, holding only their
+# invite code and two flags. No names, no numbers. Prints the count only. Safe to run again.
+#   early   = among the first 100 car owners or the first 100 partners, by registration time
+#   matched = someone with the other role registered the same from/to (exact text)
+set -euo pipefail
+cd "$(dirname "$0")"
+OUT=hadi-data/campaign_leads.json
+docker exec -i rounds-postgres-1 sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d rounds_leads -At' > "$OUT.new" <<'SQL'
+with r as (
+  select l.*, row_number() over (partition by role order by created_at) as rk,
+         exists (select 1 from api.leads o where o.role <> l.role and o.from_place = l.from_place and o.to_place = l.to_place) as matched
+  from api.leads l where ref_code is not null
+)
+select coalesce(json_object_agg(encode(sha256(convert_to(phone, 'UTF8')), 'hex'),
+       json_build_object('ref', ref_code, 'early', rk <= 100, 'matched', matched)), '{}'::json) from r;
+SQL
+python3 - "$OUT.new" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+print("people:", len(d), "| first 100:", sum(v["early"] for v in d.values()), "| with someone on their route:", sum(v["matched"] for v in d.values()))
+PY
+chmod 644 "$OUT.new"; mv "$OUT.new" "$OUT"

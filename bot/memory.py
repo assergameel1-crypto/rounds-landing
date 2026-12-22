@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -80,6 +81,29 @@ def log_campaign(ref, text, now=None):
     DATA.mkdir(parents=True, exist_ok=True)
     with (DATA / "campaign.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": int(now or time.time()), "ref": ref, "text": " ".join(str(text or "").split())[:300]}, ensure_ascii=False) + "\n")
+
+
+_camp = {"mtime": None, "rows": {}}
+
+
+def campaign_lead(phone):
+    """Who a phone number is in the leads campaign -> {"ref", "early", "matched"} or None.
+    campaign_leads.json is written on the server by campaign_leads.sh from the registrations: one entry
+    per person, keyed by the SHA-256 of their number (01xxxxxxxxx), so the file holds no names or numbers."""
+    d = re.sub(r"\D", "", str(phone or ""))
+    d = d[2:] if d.startswith("0020") else d
+    d = "0" + d[2:] if d.startswith("20") and len(d) == 12 else d
+    if not re.fullmatch(r"01[0125]\d{8}", d):
+        return None
+    f = DATA / "campaign_leads.json"
+    try:
+        m = f.stat().st_mtime
+        if _camp["mtime"] != m:
+            _camp["rows"], _camp["mtime"] = json.loads(f.read_text(encoding="utf-8")), m
+    except (OSError, ValueError):
+        return None
+    row = _camp["rows"].get(hashlib.sha256(d.encode()).hexdigest())
+    return dict(row) if isinstance(row, dict) else None
 
 
 def misses():
