@@ -30,7 +30,9 @@ SOCIAL = ("فيسبوك: https://facebook.com/rounds.egypt\n"
           "تيك توك: https://tiktok.com/@rounds.egypt")
 SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش، وهيتعلن وقت نزول التطبيق. البحث عن مشوار وإرسال الطلب مجاناً."
 SAY_LAUNCH = "التطبيق نازل قريب جداً إن شاء الله 🙌 استنانا وتابعنا على صفحاتنا عشان تعرف أول واحد:\n" + SOCIAL
-SAY_SAFETY = "التطبيق فيه مركز أمان، ومنه تقدر تتصل بالجهات المعنية مباشرة وقت الحاجة."
+SAY_INSURANCE = ("التأمين هو التأمين المتعارف عليه على العربية نفسها: التأمين الإجباري، وأي تأمين اختياري "
+                 "صاحب العربية عامله مع شركة تأمين. راوندز مالوش دخل بالتأمين.")
+SAY_OFFERS = "العروض بنعلن عنها على صفحاتنا، تابعنا هناك:\n" + SOCIAL
 
 
 def fold(s):
@@ -53,6 +55,7 @@ MINOR = re.compile(r"(?:سني|عمري)\s*(\d{1,2})(?!\d)|(?:عندي|انا)\s
 KIDS = rx("ولادي", "عيالي", "ابني", "بنتي", r"~(?:^|\s)ولاد(?:\s|$)", "اطفال")
 COMPANY = rx("مين انتو", "انتو مين", "شركه ايه", "سجل تجاري", "مرخص", "تبع مين", "شركه مين")
 LAUNCH = rx(r"~ينزل ?امتي|امتي ?ينزل|هينزل|التطبيق ?نزل|نزل ?التطبيق|احمل|تحميل|انزل التطبيق|فين التطبيق|لينك التطبيق|download|when.*launch")
+OFFERS = rx(r"~(?:^|\s)(?:ال)?(?:عرض|عروض|خصم|خصومات|كوبون|برومو)(?:\s|$)|offer|promo|discount")
 INSURANCE = rx("تامين", "حادثه", "حوادث", "insurance", "accident")
 BOT = rx("انت بوت", "انت روبوت", "انت انسان", "انت حقيقي", "ذكاء اصطناعي")
 
@@ -217,9 +220,11 @@ def handle(text, st, channel="wa", llm=None):
         if st.get("insurance_asked"):  # asked again: the fixed line did not settle it, a person should answer
             return hand("insurance asked twice", "حاضر، بلّغت فريق راوندز، وحد منهم هيرد عليك هنا.")
         st["insurance_asked"] = True
-        answered = SAY_SAFETY
+        answered = SAY_INSURANCE
     elif LAUNCH.search(f):
         answered = SAY_LAUNCH
+    elif OFFERS.search(f):
+        answered = SAY_OFFERS
     fixed = answered
     learned = fill(text, st, is_question=bool(fixed), loose=not llm)
     if WANT_FORM.search(f) and not learned and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f):
