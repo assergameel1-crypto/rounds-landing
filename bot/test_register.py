@@ -1,0 +1,54 @@
+"""Chat registration: the person chooses the chat or the form; nothing is saved before «موافق»."""
+import sys, os, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ["HADI_DATA_DIR"] = tempfile.mkdtemp()
+import brain
+fails = 0
+def ok(name, c, info=""):
+    global fails
+    if not c: fails += 1
+    print(("ok   " if c else "FAIL ") + name, "" if c else info)
+def run(msgs, result="ok"):
+    saved, st, log = [], brain.new_state(), []
+    def reg(p):
+        saved.append(p); return result
+    for m in msgs:
+        out, st = brain.handle(m, st, "wa", None, reg)
+        log.append(out)
+    return saved, st, log
+trip = ["معنديش عربية", "من المعادي للشروق", "9 الصبح"]
+saved, st, log = run(trip)
+ok("trip known: summary then the choice, no link yet", log[-1][-1] == brain.CHOICE_Q and not any("signup=1" in x for x in log[-1]) and not saved, log[-1])
+saved, st, log = run(trip + ["هسجل بنفسي"])
+ok("chooses the form: link + follow, nothing saved", "signup=1&src=hadi_wa" in log[-1][0] and log[-1][-1] == brain.FOLLOW and not saved and st["form_sent"], log[-1])
+full = trip + ["كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "01012345678"]
+saved, st, log = run(full)
+ok("asks name, birth, gender, phone, consent in order", [l[-1] for l in log[3:]] == [brain.REG_ASK[k] for k in brain.REG_ORDER], [l[-1] for l in log[3:]])
+ok("nothing saved before consent", not saved)
+saved, st, log = run(full + ["موافق"])
+p = saved[0] if saved else {}
+ok("saved once with the form's fields", len(saved) == 1 and p["name"] == "أحمد علي" and p["phone"] == "01012345678" and p["birth_date"] == "1995-03-15" and p["gender"] == "male" and p["role"] == "partner" and p["from_place"] == "المعادي" and p["to_place"] == "الشروق" and p["depart_time"] == "09:00" and p["consent"] and p["source"] == "hadi_wa", p)
+ok("confirmation + follow, data dropped from state", log[-1][0].startswith("تم تسجيلك") and log[-1][-1] == brain.FOLLOW and st["reg"] is None and st["form_sent"], (log[-1], st))
+saved, st, log = run(full + ["لا"])
+ok("refuses consent: nothing saved", not saved and st["reg"] is None, log[-1])
+saved, st, log = run(full + ["موافق"], result="dup")
+ok("already registered", "قبل كده" in log[-1][0])
+saved, st, log = run(full + ["موافق"], result="fail")
+ok("save failed: says so and gives the form", "signup=1" in log[-1][0] and "تم تسجيلك" not in log[-1][0])
+saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/2015"])
+ok("under 18: stops, nothing saved", not saved and st["stopped"] and "18" in log[-1][0], log[-1])
+saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "966579542930", "12345"])
+ok("non-Egyptian number twice: falls back to the form", "signup=1" in log[-1][0] and not saved, log[-1])
+saved, st, log = run(trip + ["كمل معايا", "الاشتراك بكام؟"])
+ok("question mid-way: answered, then the same step again", log[-1][0] == brain.SAY_PRICE and log[-1][-1] == brain.REG_ASK["name"], log[-1])
+saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "+20 101 234 5678"])
+ok("phone with country code accepted", log[-1][-1] == brain.REG_ASK["consent"], log[-1])
+ok("times", [brain.depart_hour(x) for x in ["9 الصبح", "9 ونص الصبح", "5 العصر", "8", "12 الضهر", "17"]] == ["09:00", "09:00", "17:00", None, "12:00", "17:00"], [brain.depart_hour(x) for x in ["9 الصبح", "9 ونص الصبح", "5 العصر", "8", "12 الضهر", "17"]])
+# engine: private answers are not kept in the saved conversation
+import engine, memory
+for m in full:
+    r = engine.reply("wa", "p1", m, llm_factory=lambda h: None, register_fn=lambda p: "ok")
+conv = memory.load("wa", "p1")
+texts = [t for who, t in conv["history"] if who == "c"]
+ok("name, birth date and phone are not stored in history", not any(x in " ".join(texts) for x in ["أحمد", "1995", "0101234"]), texts)
+print("FAILS", fails)

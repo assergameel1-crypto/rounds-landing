@@ -123,6 +123,168 @@ def guard(text):
     return None
 
 
+# ---- Registration inside the chat (owner, 2026-12-22: the person chooses the chat or the form) ----
+# The same fields the website form saves. Nothing is saved before the person writes «موافق».
+POLICY_VERSION = "2026-12-15"
+CHOICE_Q = "تحب تكمّل معايا هنا وأسجّلك أنا، ولا تسجّل بنفسك من اللينك؟"
+CONSENT_SHOWN = "موافق إن راوندز يتواصل معاك على الرقم ده بخصوص الإطلاق، وموافق على سياسة الخصوصية والشروط والأحكام؟"
+REG_ASK = {
+    "name": "تمام 👌 اسمك إيه؟",
+    "birth": "تاريخ ميلادك؟ اكتبه يوم/شهر/سنة، زي 15/3/1995",
+    "gender": "ذكر ولا أنثى؟",
+    "phone": "رقم موبايلك المصري؟",
+    "consent": "آخر خطوة: " + CONSENT_SHOWN + "\nhttps://rounds-eg.com/privacy/\nhttps://rounds-eg.com/terms/\nلو موافق اكتب «موافق».",
+}
+REG_ORDER = ["name", "birth", "gender", "phone", "consent"]
+WANT_LINK = rx("لينك", "اللينك", "فورم", "بنفسي", "لوحدي", "الموقع", "link", "form")
+WANT_CHAT = rx("معاك", "هنا", "كمل", "سجلني", "سجلي", "انت", "~^(?:اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|يلا|نعم)$")
+YES = rx("~^(?:انا )?(?:موافق|موافقه|اوافق|اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|نعم)(?: .*)?$")
+NO = rx("مش موافق", "غير موافق", "~^(?:لا|لأ|no)(?: .*)?$")
+MALE = rx("~^(?:ذكر|راجل|رجل|ولد|male|m)$")
+FEMALE = rx("~^(?:انثي|انثى|بنت|ست|سيده|انسه|female|f)$")
+
+
+def read_birth(f):
+    """day/month/year or year-month-day -> ISO date, or None."""
+    m = re.search(r"\b(\d{1,2})\s*[/\-. ]\s*(\d{1,2})\s*[/\-. ]\s*(\d{4})\b", f)
+    d, mo, y = (m.group(1), m.group(2), m.group(3)) if m else (None, None, None)
+    if not m:
+        m = re.search(r"\b(\d{4})\s*[/\-. ]\s*(\d{1,2})\s*[/\-. ]\s*(\d{1,2})\b", f)
+        if not m:
+            return None
+        y, mo, d = m.group(1), m.group(2), m.group(3)
+    import datetime
+    try:
+        return datetime.date(int(y), int(mo), int(d)).isoformat() if int(y) >= 1900 else None
+    except ValueError:
+        return None
+
+
+def is_adult(iso, today=None):
+    import datetime
+    today = today or (datetime.datetime.utcnow() + datetime.timedelta(hours=2)).date()  # Cairo
+    y, m, d = (int(x) for x in iso.split("-"))
+    return (today.year - y - ((today.month, today.day) < (m, d))) >= 18
+
+
+def read_phone(f):
+    digits = re.sub(r"\D", "", f)
+    digits = re.sub(r"^(?:0020|20)(?=1)", "0", digits)
+    return digits if re.fullmatch(r"01[0125]\d{8}", digits) else None
+
+
+def read_name(text):
+    n = re.sub(r"\s+", " ", re.sub(r"^(?:انا|أنا|اسمي|إسمي)\s+", "", text.strip(" .،,!"))).strip()
+    return n if 2 <= len(n) <= 80 and len(n.split()) <= 5 and re.fullmatch(r"[^\W\d_]+(?: [^\W\d_]+)*", n) else None
+
+
+def depart_hour(t):
+    """Hadi's free-text time -> the form's whole hour ("07:00"), only when morning/evening was said."""
+    m = re.match(r"(\d{1,2})", str(t or ""))
+    if not m:
+        return None
+    h, f = int(m.group(1)), fold(t)
+    if h > 24:
+        return None
+    if h > 12:
+        return f"{h % 24:02d}:00"
+    if re.search(r"الصبح|صباحا", f):
+        return f"{h % 12:02d}:00"
+    if re.search(r"الضهر|العصر|المغرب|بالليل|مساء", f):
+        return f"{(h % 12) + 12:02d}:00"
+    return None
+
+
+def reg_payload(st, channel):
+    s, r = st["slots"], st["reg"]
+    return {"name": r["name"], "phone": r["phone"], "birth_date": r["birth"], "gender": r["gender"], "role": s["role"],
+            "from_place": s["from"], "to_place": s["to"], "depart_time": depart_hour(s.get("time")), "return_time": None,
+            "is_adult": True, "consent": True, "consent_text": f"{CONSENT_SHOWN} ({POLICY_VERSION}, في محادثة هادي)",
+            "language": "ar", "source": f"hadi_{channel}"}
+
+
+def link_line(channel):
+    return f"سجّل من هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"
+
+
+def reg_step(text, f, st, channel, register):
+    """One answer inside the chat registration. Returns replies, or None when the message is not an answer."""
+    r = st["reg"]
+    stage = r["stage"]
+
+    def done(*msgs):
+        st["reg"], st["form_sent"], st["asked"] = None, True, None
+        return list(msgs)
+
+    def retry(msg):
+        r["tries"] = r.get("tries", 0) + 1
+        if r["tries"] >= 2:  # twice not understood: the form is the safe way out
+            return done("خلّينا نسهّلها عليك. " + link_line(channel), FOLLOW)
+        return [msg]
+
+    def advance(key, value):
+        r[key], r["tries"] = value, 0
+        r["stage"] = REG_ORDER[REG_ORDER.index(stage) + 1]
+        return [REG_ASK[r["stage"]]]
+
+    if stage == "choice":
+        if WANT_LINK.search(f):
+            return done(link_line(channel), FOLLOW)
+        if WANT_CHAT.search(f):
+            r["stage"], r["tries"] = "name", 0
+            return [REG_ASK["name"]]
+        return None
+    if "؟" in text or "?" in text:
+        return None  # a question in the middle: answered by the normal path, then the same step is asked again
+    if stage == "name":
+        n = read_name(text)
+        return advance("name", n) if n else retry("اكتبلي اسمك بس، من غير أرقام.")
+    if stage == "birth":
+        b = read_birth(f)
+        if not b:
+            return retry("مش واضح. اكتبه يوم/شهر/سنة، زي 15/3/1995")
+        if not is_adult(b):
+            st["stopped"] = True
+            return done("شكراً لاهتمامك. راوندز لسن 18 سنة أو أكتر بس.")
+        return advance("birth", b)
+    if stage == "gender":
+        g = "male" if MALE.search(f) else "female" if FEMALE.search(f) else None
+        return advance("gender", g) if g else retry("اكتب «ذكر» أو «أنثى».")
+    if stage == "phone":
+        p = read_phone(f)
+        return advance("phone", p) if p else retry("الرقم مش واضح. اكتبه 11 رقم يبدأ بـ 01.")
+    if stage == "consent":
+        if NO.search(f):
+            return done("تمام، من غير موافقتك مش هسجّلك. لو غيّرت رأيك، " + link_line(channel))
+        if not YES.search(f):
+            return retry("لو موافق اكتب «موافق».")
+        try:
+            result = register(reg_payload(st, channel))
+        except Exception:
+            result = "fail"
+        if result == "ok":
+            return done("تم تسجيلك ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
+        if result == "dup":
+            return done("رقمك متسجّل عندنا قبل كده ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
+        return done("حصلت مشكلة عندنا في التسجيل. " + link_line(channel))
+    return None
+
+
+def finish(st, channel, register):
+    """All trip details known: offer the chat or the form (owner, 2026-12-22); without a writer, the form only."""
+    if not register:
+        return [closing(st, channel), FOLLOW]
+    s = st["slots"]
+    to = "لل" + s["to"][2:] if s["to"].startswith("ال") else "ل" + s["to"]
+    t = s["time"]
+    st["reg"], st["asked"] = {"stage": "choice"}, None
+    return [f"تمام، مشوارك من {s['from']} {to}" + (f"، و{t}." if t.startswith("مواعيد") else f" الساعة {t}."), CHOICE_Q]
+
+
+def reg_question(st):
+    return CHOICE_Q if st["reg"]["stage"] == "choice" else REG_ASK[st["reg"]["stage"]]
+
+
 def new_state():
     return {"greeted": False, "slots": {}, "asked": None, "handoff": None, "stopped": False, "form_sent": False, "misses": 0}
 
@@ -185,7 +347,7 @@ def fill(text, st, is_question=False, loose=True):
     return got
 
 
-def handle(text, st, channel="wa", llm=None):
+def handle(text, st, channel="wa", llm=None, register=None):
     text = str(text or "").strip()[:1000]
     f, out = fold(text), []
     if st["stopped"] or st["handoff"]:
@@ -232,6 +394,12 @@ def handle(text, st, channel="wa", llm=None):
         answered = SAY_OFFERS
     st["price_asked"] = answered == SAY_PRICE  # a follow-up ("كام تقريبا؟") counts only right after the price answer
     fixed = answered
+    if st.get("reg"):
+        if fixed:
+            return out + [fixed, reg_question(st)], st
+        step = reg_step(text, f, st, channel, register)
+        if step is not None:
+            return out + step, st
     learned = fill(text, st, is_question=bool(fixed), loose=not llm)
     if WANT_FORM.search(f) and not learned and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f):
         st["form_sent"], st["asked"] = True, None
@@ -269,8 +437,10 @@ def handle(text, st, channel="wa", llm=None):
         st["asked"] = missing
         if st["form_sent"]:
             return out + [reply], st
+        if st.get("reg"):
+            return out + [reply, reg_question(st)], st
         if not missing:
-            return out + [closing(st, channel), FOLLOW], st
+            return out + finish(st, channel, register), st
         return out + ([reply] if re.search(r"[؟?]", reply) else [reply, ASK[missing]]), st
 
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
@@ -294,9 +464,11 @@ def handle(text, st, channel="wa", llm=None):
 
     if not st["form_sent"]:
         pending = st.get("asked")
-        q = next_question(st)
-        if not q:
-            out += [closing(st, channel), FOLLOW]
+        q = reg_question(st) if st.get("reg") else next_question(st)
+        if st.get("reg"):
+            out.append(q)
+        elif not q:
+            out += finish(st, channel, register)
         elif not (answered and pending == st["asked"]):  # owner, 2026-12-22: do not repeat the same question after every answer
             out.append(q)
     return out, st

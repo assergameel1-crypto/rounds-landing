@@ -128,6 +128,24 @@ def make_llm(key, history, model=MODEL, usage=None):
     return turn
 
 
+def register(payload):
+    """Save one registration the same way the website form does (insert only). -> "ok" | "dup" | "fail"."""
+    url = os.environ.get("HADI_LEADS_URL", "")
+    if not url:
+        return "fail"
+    import random
+    payload = dict(payload, ref_code="".join(random.SystemRandom().choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(6)))
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Prefer": "return=minimal"})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as res:
+            return "ok" if res.status in (200, 201) else "fail"
+    except urllib.error.HTTPError as e:
+        return "dup" if e.code == 409 else "fail"
+    except Exception:
+        return "fail"
+
+
 REASONS = {"safety": "بلاغ خطر أو سلامة", "complaint": "شكوى أو عميل متضايق", "asked for a person": "طلب يكلم حد من الفريق",
            "not understood twice": "هادي مافهمش مرتين", "model asked for the team": "سؤال مش في معلومات هادي",
            "insurance asked twice": "سأل عن التأمين مرتين"}
@@ -145,7 +163,7 @@ def handoff_summary(channel, st, history, text):
             f"آخر رد من هادي قبلها: «{said[:160]}»"]
 
 
-def reply(channel, sender, text, llm_factory=None, now=None):
+def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
     now = now or time.time()
@@ -165,6 +183,7 @@ def reply(channel, sender, text, llm_factory=None, now=None):
     if conv.get("model_day") != day:
         conv["model_day"], conv["model_turns"] = day, 0
     was_handoff = st["handoff"]
+    private = False
     events = []
     over_chat = conv["model_turns"] >= MAX_MODEL_TURNS_PER_CHAT_PER_DAY
     over_day = memory.calls_today(now) >= MAX_MODEL_CALLS_PER_DAY
@@ -185,7 +204,8 @@ def reply(channel, sender, text, llm_factory=None, now=None):
         replies = [] if conv.get("cap_told") == day else [CAP_MESSAGE]
         conv["cap_told"] = day
     else:
-        replies, st = brain.handle(text, st, channel, llm)
+        private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
+        replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None))
     if called["n"]:
         conv["model_turns"] += called["n"]
         memory.count_call(now, called["n"])
@@ -194,7 +214,7 @@ def reply(channel, sender, text, llm_factory=None, now=None):
                        "channel": channel, "sender": sender, "summary": handoff_summary(channel, st, history, text)})
         if st["handoff"] in ("not understood twice", "model asked for the team"):
             memory.log_miss(st.get("missed_text") or text, channel, now=now)
-    history.append(("c", text[:500]))
+    history.append(("c", "[بيانات تسجيل]" if private and "؟" not in text and "?" not in text else text[:500]))
     history.extend(("h", r) for r in replies)
     conv["history"] = history[-2 * HISTORY_TURNS:]
     memory.save(channel, sender, conv, now=now)

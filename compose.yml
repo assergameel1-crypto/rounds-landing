@@ -53,6 +53,8 @@ services:
     environment:
       HADI_DATA_DIR: /data/hadi
       HADI_KEY_FILE: /keys/anthropic.key
+      # in-chat registration saves through the same insert-only door as the website form
+      HADI_LEADS_URL: http://rounds-landing-postgrest:3000/leads
     volumes:
       - ./bot:/bot:ro
       - ./hadi-data:/data/hadi
