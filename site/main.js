@@ -396,6 +396,9 @@
   const terms = form.querySelector('#lead-terms');
   const POLICY_VERSION = '2026-12-15';
   const roles = all('#profile [name="role"]');
+  // An ad for one audience opens the form with that choice already made: ?role=partner or ?role=car_owner.
+  const askedRole = new URLSearchParams(location.search).get('role');
+  roles.forEach(el => { if (el.value === askedRole) el.checked = true; });
   const sendBtn = form.querySelector('.profile-next');
   const choose = (ar, en) => root.lang === 'ar' ? ar : en;
   const toLatin = v => v.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) % 16);
