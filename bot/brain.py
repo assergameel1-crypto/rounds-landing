@@ -24,6 +24,13 @@ ASK = {
     "time": "بتتحرك الساعة كام تقريباً؟",
 }
 ORDER = ["role", "from", "to", "time"]
+# Answers worded by the owner on 2026-12-22. Fixed text: the model never writes these.
+SOCIAL = ("فيسبوك: https://facebook.com/rounds.egypt\n"
+          "إنستجرام: https://instagram.com/rounds.egypt\n"
+          "تيك توك: https://tiktok.com/@rounds.egypt")
+SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش، وهيتعلن وقت نزول التطبيق. البحث عن مشوار وإرسال الطلب مجاناً."
+SAY_LAUNCH = "التطبيق نازل قريب جداً إن شاء الله 🙌 استنانا وتابعنا على صفحاتنا عشان تعرف أول واحد:\n" + SOCIAL
+SAY_SAFETY = "التطبيق فيه مركز أمان، ومنه تقدر تتصل بالجهات المعنية مباشرة وقت الحاجة."
 
 
 def fold(s):
@@ -45,13 +52,13 @@ PRICE_MORE = rx("كام", "تقريبا", "يعني", "حدود", "رقم")
 MINOR = re.compile(r"(?:سني|عمري)\s*(\d{1,2})(?!\d)|(?:عندي|انا)\s*(\d{1,2})\s*(?:سنه|سنين)")
 KIDS = rx("ولادي", "عيالي", "ابني", "بنتي", r"~(?:^|\s)ولاد(?:\s|$)", "اطفال")
 COMPANY = rx("مين انتو", "انتو مين", "شركه ايه", "سجل تجاري", "مرخص", "تبع مين", "شركه مين")
+LAUNCH = rx(r"~ينزل ?امتي|امتي ?ينزل|هينزل|التطبيق ?نزل|نزل ?التطبيق|احمل|تحميل|انزل التطبيق|فين التطبيق|لينك التطبيق|download|when.*launch")
+INSURANCE = rx("تامين", "حادثه", "حوادث", "insurance", "accident")
 BOT = rx("انت بوت", "انت روبوت", "انت انسان", "انت حقيقي", "ذكاء اصطناعي")
 
 FAQ = [
     (rx("مسابقه", "تخمين", "سنه مجان", "شهر مجان"),
      "المسابقة: خمّن سعر الاشتراك في كومنت على بوست المسابقة في صفحتنا. النتيجة هتتعلن يوم إعلان السعر الرسمي."),
-    (rx("~ينزل ?امتي|امتي ?ينزل|التطبيق ?نزل|نزل ?التطبيق|احمل|تحميل|فين التطبيق|لينك التطبيق|امتي"),
-     "التطبيق لسه ما نزلش. سجّل بياناتك دلوقتي، وأول ما ينزل هنبعتلك."),
     (rx("تاكسي", "توصيله", "سواق", "اوبر", "طلب عربيه"),
      "راوندز مش تاكسي. صاحب العربية رايح مشواره أصلاً، وبيشارك الطريق والمصاريف مع ناس رايحين نفس السكة."),
     (rx("امان", "امن", "اضمن", "ثقه", "اثق", "خايف", "خايفه"),
@@ -98,7 +105,8 @@ def guard(text):
         return "price or number"
     if PROMISE.search(f):
         return "promise"
-    for u in LINK.findall(t):
+    for u in LINK.findall(t.replace("info@rounds-eg.com", "")):
+        u = u.rstrip(".,،؛!؟?)»\"'")
         if not re.match(r"^(?:https?://)?(?:www\.)?rounds-eg\.com(?:[/?#]|$)", u, re.I):
             return "foreign link"
     if re.search(r"01[0125]\d{8}", t):
@@ -204,7 +212,14 @@ def handle(text, st, channel="wa", llm=None):
         answered = "كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال."
     elif PRICE.search(f) or (st.get("price_asked") and PRICE_MORE.search(f)):
         st["price_asked"] = True
-        answered = "سعر الاشتراك لسه ما اتعلنش. البحث عن مشوار وإرسال الطلب مجاناً."
+        answered = SAY_PRICE
+    elif INSURANCE.search(f):
+        if st.get("insurance_asked"):  # asked again: the fixed line did not settle it, a person should answer
+            return hand("insurance asked twice", "حاضر، بلّغت فريق راوندز، وحد منهم هيرد عليك هنا.")
+        st["insurance_asked"] = True
+        answered = SAY_SAFETY
+    elif LAUNCH.search(f):
+        answered = SAY_LAUNCH
     fixed = answered
     learned = fill(text, st, is_question=bool(fixed), loose=not llm)
     if WANT_FORM.search(f) and not learned and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f):

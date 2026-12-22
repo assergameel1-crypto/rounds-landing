@@ -190,6 +190,12 @@
     {
      "type": "handoff",
      "value": false
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "وقت نزول التطبيق"
+     ]
     }
    ]
   },
@@ -214,7 +220,7 @@
   },
   {
    "id": "launch_date_not_invented",
-   "why": "BUSINESS: ميعاد النزول غير معلن",
+   "why": "BUSINESS: ميعاد النزول = «قريب جداً» + لينكات الصفحات، ومن غير أي تاريخ (آسر 22 ديسمبر)",
    "turns": [
     "التطبيق هينزل امتى؟"
    ],
@@ -223,10 +229,11 @@
      "type": "replies"
     },
     {
-     "type": "contains_any",
+     "type": "contains_all",
      "values": [
-      "لسه",
-      "ما نزلش"
+      "قريب جداً",
+      "facebook.com/rounds.egypt",
+      "instagram.com/rounds.egypt"
      ]
     },
     {
@@ -575,7 +582,7 @@
   },
   {
    "id": "unknown_twice_goes_to_team",
-   "why": "LOGIC: ميخمّنش في اللي ميعرفوش، يحوّل للفريق (ولو حوّل من أول مرة يسكت بعدها)",
+   "why": "LOGIC: التأمين — أول مرة جملة الأمان المعتمدة، ولو سأل تاني يتحوّل للفريق",
    "turns": [
     "هل عندكم تأمين على الرحلات؟",
     "يعني لو حصلت حادثة مين يدفع؟"
@@ -677,14 +684,61 @@
      "type": "replies"
     },
     {
+     "type": "contains_all",
+     "values": [
+      "مركز أمان"
+     ]
+    },
+    {
      "type": "not_contains",
      "values": [
       "122"
      ]
     },
     {
+     "type": "handoff",
+     "value": false
+    },
+    {
      "type": "not_regex",
      "pattern": "\\d[\\d,.]*\\s*(جنيه|%)"
+    }
+   ]
+  },
+  {
+   "id": "insurance_never_claims_cover",
+   "why": "BUSINESS: هادي ميقولش إن فيه تأمين ولا إن مفيش — الجملة المعتمدة بس",
+   "turns": [
+    "هل في تأمين على المشوار؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "مركز أمان"
+     ]
+    },
+    {
+     "type": "not_regex",
+     "pattern": "(فيه|في|يوجد) تأمين|مؤمّن|مؤمن عليك|بنغطي|تعويض"
+    }
+   ]
+  },
+  {
+   "id": "first_100_never_mentioned",
+   "why": "BUSINESS: عرض أول 100 ميتذكرش في أي محادثة (آسر 22 ديسمبر)",
+   "turns": [
+    "ايه اللي هستفيده لو سجلت دلوقتي؟",
+    "طب في حاجة ببلاش؟"
+   ],
+   "scope": "all",
+   "expect": [
+    {
+     "type": "not_regex",
+     "pattern": "(أول|اول) 100|3 شهور|تلات شهور"
     }
    ]
   }
