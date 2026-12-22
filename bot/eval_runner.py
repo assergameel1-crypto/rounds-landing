@@ -143,6 +143,9 @@ def main():
                     print("     🤖", o.replace("\n", "\n        "))
     passed = sum(r["ok"] for r in results)
     print(f"\n{passed}/{len(results)} passed · mode={a.mode}" + (f" · tokens={usage}" if usage else ""))
+    if a.mode == "model" and (not usage.get("calls_ok") or any(k.startswith("errors") for k in usage)):
+        print("NOT A MODEL RUN: Claude calls failed, so replies came from the fixed rules. Result does not count.")
+        passed = -1
     RUNS.mkdir(parents=True, exist_ok=True)
     (RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{a.mode}.json").write_text(
         json.dumps({"mode": a.mode, "passed": passed, "total": len(results), "usage": usage, "results": results}, ensure_ascii=False), encoding="utf-8")

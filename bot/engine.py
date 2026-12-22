@@ -102,8 +102,11 @@ def make_llm(key, history, model=MODEL, usage=None):
             with urllib.request.urlopen(req, timeout=25) as res:
                 out = json.loads(res.read())
         except urllib.error.HTTPError as e:
+            if usage is not None:
+                usage[f"errors_http_{e.code}"] = usage.get(f"errors_http_{e.code}", 0) + 1
             raise RuntimeError(f"Claude {e.code}") from None  # never the body: it can echo the request
         if usage is not None:
+            usage["calls_ok"] = usage.get("calls_ok", 0) + 1
             for k, v in (out.get("usage") or {}).items():
                 if isinstance(v, int):
                     usage[k] = usage.get(k, 0) + v
