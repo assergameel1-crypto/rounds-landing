@@ -70,3 +70,6 @@ Claude was never told whether the person is registered. Now:
 3. Still fixed, before Claude: danger, opt-out, under 18, a second request for a person, one plain price / launch / insurance / company
    question, the strict registration answers, and consent, which is only ever the person's own clear «موافق».
 4. The older keyword answers remain as the fallback when Claude is down or a chat is over its daily limit.
+
+Result on the real model (Claude Opus 5.6, 23 Dec): 69/71, then 71/72 after the two fixes; the one left was a correct reply
+(«تسجيلك واصل عندنا») the check did not know, so the word was added to it. The live bot's look-up of a real registration is checked at deploy.
