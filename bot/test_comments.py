@@ -115,6 +115,28 @@ P.MAX_ACTIONS_PER_RUN = 2
 many = [{"id": f"m{i}", "message": "حلوه الفكره", "created_time": iso(T0 + 600 + i), "from": {"id": f"x{i}"}} for i in range(5)]
 call, calls = world(many)
 ok("at most the set number of actions a pass, the rest next pass", len(P.run_once(call, now=T0 + 700, mode="live")) == 2 and len(P.run_once(call, now=T0 + 820, mode="live")) == 2)
-ok("the token never appears in a URL", "access_token" not in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comments_poller.py"), encoding="utf-8").read())
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comments_poller.py"), encoding="utf-8").read()
+ok("the token never appears in a URL", "access_token=" not in src and '"access_token":' not in src)
+# a system-user token in the file: the Page's own token is fetched once and used for the calls after it
+import tempfile
+tf = tempfile.NamedTemporaryFile("w", suffix=".token", delete=False); tf.write("SYSTEM\n"); tf.close()
+P.TOKEN_FILE, P.PAGE = tf.name, "PAGE1"
+seen = []
+real_graph = P.graph
+def fake_graph(method, path, params=None, tok=None):
+    seen.append((path, tok))
+    return {"access_token": "PAGETOKEN"} if (params or {}).get("fields") == "access_token" else {}
+P.graph = fake_graph
+P._page.update(src="", tok="", kind="missing")
+ok("system-user token is swapped for the Page token", P.token() == "PAGETOKEN" and P._page["kind"] == "page")
+P.token()
+ok("the swap is asked for once", len(seen) == 1 and seen[0] == ("PAGE1", "SYSTEM"))
+def refusing(method, path, params=None, tok=None):
+    raise RuntimeError("Graph 400")
+P.graph = refusing
+P._page.update(src="", tok="", kind="missing")
+ok("if Meta refuses the swap, the saved token is used as it is", P.token() == "SYSTEM")
+P.graph = real_graph
+os.unlink(tf.name)
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

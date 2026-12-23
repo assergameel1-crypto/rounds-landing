@@ -9,7 +9,7 @@ written to handoffs.jsonl for the team.
     HADI_COMMENTS_MODE   off (default) | dry | live      dry decides and logs but posts nothing
     HADI_FB_PAGE_ID      the Page id
     HADI_IG_USER_ID      the Instagram professional account id (optional)
-    HADI_META_TOKEN_FILE a Page access token, read from a file and never logged (/keys/meta_page.token)
+    HADI_META_TOKEN_FILE a Page or system-user token, read from a file and never logged (/keys/meta_page.token)
 
 Only comments written after this first started are handled: nothing old is answered in bulk. Standard
 library only. Limits: at most MAX_ACTIONS_PER_RUN public actions a run and MAX_REPLIES_PER_DAY replies a day.
@@ -39,11 +39,56 @@ MAX_REPLIES_PER_DAY = int(os.environ.get("HADI_COMMENTS_MAX_REPLIES_PER_DAY", "1
 OWN_MARKS = ("rounds-eg.com", "جبريا للتكنولوجيا")  # our own link and credit comments are never answered
 
 
-def token():
+def file_token():
     try:
         return Path(TOKEN_FILE).read_text(encoding="utf-8").strip()
     except OSError:
         return ""
+
+
+_page = {"src": "", "tok": "", "kind": "missing"}
+
+
+def token():
+    """The token for Graph calls. The file may hold the Page's own token or a system-user token. With a
+    system-user token, Meta only lets the Page be read and answered with the Page's token, so that one is
+    asked for once and kept in memory only (never written, never logged)."""
+    raw = file_token()
+    if not raw or not PAGE:
+        return raw
+    if _page["src"] != raw:
+        _page.update(src=raw, tok=raw, kind="as saved")
+        try:
+            got = graph("GET", PAGE, {"fields": "access_token"}, tok=raw).get("access_token")
+            if got:
+                _page.update(tok=got, kind="page")
+        except Exception:
+            pass
+    return _page["tok"]
+
+
+def check(call=None):
+    """Read-only self test: what the saved token can see. Prints counts and ids only, no token, no comment text."""
+    call = call or graph
+    out = {"token": "set" if token() else "missing", "kind": _page["kind"]}
+    try:
+        info = call("GET", PAGE, {"fields": "id,instagram_business_account"})
+        out["page"] = "ok"
+        out["instagram_id"] = (info.get("instagram_business_account") or {}).get("id", "")
+    except Exception as e:
+        out["page"] = str(e)[:120]
+    try:
+        out["fb_comments_seen"] = len(fb_comments(call))
+    except Exception as e:
+        out["fb_comments_seen"] = str(e)[:120]
+    ig = IG or out.get("instagram_id")
+    if ig:
+        try:
+            globals()["IG"] = ig
+            out["ig_comments_seen"] = len(ig_comments(call))
+        except Exception as e:
+            out["ig_comments_seen"] = str(e)[:120]
+    return out
 
 
 def graph(method, path, params=None, tok=None):
@@ -187,6 +232,9 @@ def run_once(call=graph, now=None, mode=None, llm_factory=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["check"]:
+        print(json.dumps(check(), ensure_ascii=False))
+        sys.exit(0)
     print(f"hadi comments: mode={MODE} page={'set' if PAGE else 'missing'} instagram={'set' if IG else 'off'} "
           f"token={'set' if token() else 'missing'}", flush=True)
     while True:
