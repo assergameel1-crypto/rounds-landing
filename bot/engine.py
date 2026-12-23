@@ -249,8 +249,7 @@ def comment(channel, sender, text, llm_factory=None, now=None):
         st = conv["state"]
         if not (st.get("greeted") or st.get("handoff") or st.get("stopped") or st.get("muted")):
             st["greeted"] = True
-            if brain.said_gender(brain.fold(text)):
-                st["gender"], st["gender_said"] = brain.said_gender(brain.fold(text)), True
+            brain.hear_gender(st, brain.fold(text))
             dm_text = brain.address([COMMENT_DM], st)[0]
             conv["history"] = (conv["history"] + [("h", dm_text)])[-2 * HISTORY_TURNS:]
             memory.save(channel, sender, conv, now=now)
@@ -436,13 +435,11 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     if brain.REG_CHECK.search(f) and (check or is_registered)(st.get("code"), own_phone(lead)):
         st["reg_found"] = True  # "did my registration go through?": we looked, and it did
     lead = clean_lead(lead)
-    if lead and lead.get("g") and not st.get("gender_said"):
-        st["gender"] = lead["g"]  # from their own registration: stronger than a name, weaker than their own words now
+    if lead and lead.get("g") and not st.get("gender_sure"):
+        st["gender"], st["gender_sure"] = lead["g"], True  # what they chose in their own registration
     if lead and not st["handoff"] and not st["stopped"]:
         st["form_sent"] = st["registered"] = True  # already registered: Hadi never walks them through sign-up again
         if not st.get("camp") and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
-            if brain.said_gender(f):
-                st["gender"], st["gender_said"] = brain.said_gender(f), True
             replies = brain.address(campaign_replies(lead), st)
             st["camp"], st["greeted"], st["asked"], st["misses"] = "answered", True, None, 0
             memory.log_campaign(lead["ref"], text, now=now)
