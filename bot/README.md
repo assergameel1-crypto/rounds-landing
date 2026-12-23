@@ -31,6 +31,10 @@ get a private message. Hadi reads the comment himself (same persona and facts): 
 word or a contest guess gets a like, abuse or a complaint gets nothing in public and a line in `handoffs.jsonl`. Every decision is
 appended to `comments.jsonl` in the data folder (the comment and the action, no name and no id) for the QA review.
 
+Handover rule of 2026-12-23 (owner): Hadi answers everything himself. He hands over, and is then quiet, only when the person asks
+for someone more than once, or things escalate (danger, a complaint). A question with no approved answer gets an honest answer
+and is logged in `misses.jsonl`; the chat goes on. The daily review shows the owner the open ones (`python3 bot/memory.py misses`).
+
 Style rule of 2026-12-23 (owner): Hadi never says back what the person just said and does not recap the trip. The model is told so
 in `PERSONA.md` and the prompt, and `brain.trim_echo` removes an echo that still slips through.
 

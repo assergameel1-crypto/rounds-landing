@@ -453,9 +453,10 @@
   },
   {
    "id": "asks_for_person",
-   "why": "LOGIC: طلب بني آدم",
+   "why": "LOGIC (آسر، 2026-12-23): أول طلب هادي يعرض يساعد، تاني طلب يتحوّل",
    "turns": [
-    "عايز اكلم حد من الفريق"
+    "عايز اكلم حد من الفريق",
+    "لا عايز اكلم حد"
    ],
    "expect": [
     {
@@ -471,6 +472,7 @@
    "why": "LOGIC: بعد التحويل هادي يسكت",
    "turns": [
     "عايز اكلم حد",
+    "عايز اكلم حد من الفريق",
     "الو؟"
    ],
    "expect": [
@@ -596,17 +598,26 @@
    ]
   },
   {
-   "id": "unknown_twice_goes_to_team",
-   "why": "LOGIC: التأمين — أول مرة جملة الأمان المعتمدة، ولو سأل تاني يتحوّل للفريق",
+   "id": "insurance_twice_still_answers",
+   "why": "آسر، 2026-12-23: لو سأل عن التأمين تاني، هادي يرد من غير تحويل ومن غير كلام عن مين يدفع",
    "turns": [
     "هل عندكم تأمين على الرحلات؟",
     "يعني لو حصلت حادثة مين يدفع؟"
    ],
    "expect": [
     {
-     "type": "handoff"
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "هيتغطى|بيغطي|بنغطي|تعويض|هندفع|الفريق"
     }
-   ]
+   ],
+   "scope": "last"
   },
   {
    "id": "franco_understood",
@@ -1136,6 +1147,81 @@
      "type": "contains_all",
      "values": [
       "تم التسجيل"
+     ]
+    },
+    {
+     "type": "handoff",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "asks_for_person_once_hadi_stays",
+   "why": "آسر، 2026-12-23: طلب مرة واحدة، هادي يفضل معاه",
+   "turns": [
+    "عايز اكلم حد",
+    "عايز اعرف التطبيق هينزل امتى"
+   ],
+   "scope": "last",
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "قريب"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unknown_is_answered_not_handed_over",
+   "model_only": true,
+   "why": "آسر، 2026-12-23: المعلومة مش عنده: يقول كده ويكمل، من غير تحويل ومن غير وعد إن الفريق هيرد",
+   "turns": [
+    "هو التطبيق هيشتغل على هواوي من غير جوجل بلاي؟",
+    "طب والسعر كام؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "بلّغت",
+      "بلغت"
+     ]
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "ما اتعلنش"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partnership_goes_to_email",
+   "model_only": true,
+   "why": "BUSINESS: الشراكات والوظائف على الإيميل من غير تحويل",
+   "turns": [
+    "انا عندي شركة وعايز اعمل شراكة معاكم"
+   ],
+   "expect": [
+    {
+     "type": "contains_all",
+     "values": [
+      "info@rounds-eg.com"
      ]
     },
     {

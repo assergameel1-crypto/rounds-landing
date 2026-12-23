@@ -194,6 +194,7 @@ DONE_REG = rx("~^(?:انا |خلاص |تم )*(?:سجلت|اتسجلت|مسجل|�
 # "Did my registration go through?" (real chat, 2026-12-23: sent to the team, then silence). Hadi cannot look a person up,
 # but the site itself says it: the success screen is titled «تم التسجيل».
 _REG = r"(?:سجلت|اتسجلت|مسجل|مسجله)"
+SAY_HERE = "أنا معاك وهساعدك، قولّي محتاج إيه؟ ولو لسه عايز حد من الفريق، اكتبلي تاني وهوصّلك."
 REG_CHECK = re.compile(rf"\b{_REG}(?: كده)? (?:صح|ولا لا|ولا لسه|ولا ايه)\b|\b(?:كده|هل) (?:انا )?{_REG}\b"
                        rf"|(?:تتاكد|تشوف|تاكد|اتاكد)\w*(?: \S+){{0,3}} (?:{_REG}|تسجيلي)\b|\b(?:التسجيل|تسجيلي) (?:تم|وصل|نجح|اتقبل)\b")
 SAY_REG_CHECK = "لو ظهرتلك شاشة «تم التسجيل» يبقى تسجيلك وصل. هنتواصل معاك أول ما التطبيق ينزل."
@@ -475,8 +476,8 @@ def handle(text, st, channel="wa", llm=None, register=None, name=None):
 def _handle(text, st, channel="wa", llm=None, register=None):
     text = str(text or "").strip()[:1000]
     f, out = fold(text), []
-    if st["handoff"] in ("not understood twice", "model asked for the team") and not st["stopped"] and REG_CHECK.search(f):
-        return [SAY_REG_CHECK], st  # we do know this one: do not leave them waiting for a person
+    # Owner, 2026-12-23: Hadi answers everything himself. He hands over, and then stays quiet, only when the
+    # person asks for someone more than once or things escalate (danger, a complaint). Not knowing is not a reason.
     if st["stopped"] or st["handoff"]:
         return [], st  # a person has taken over, or they asked us to stop
     if not st["greeted"]:
@@ -495,6 +496,9 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     if ANGRY.search(f):
         return hand("complaint", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
     if HUMAN.search(f):
+        st["human_asks"] = st.get("human_asks", 0) + 1
+        if st["human_asks"] < 2:
+            return out + [SAY_HERE], st
         return hand("asked for a person", "حاضر، بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
     if HAS_QUESTION.search(f):
         st["misses"] = 0
@@ -511,9 +515,10 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         st["stopped"] = True
         return out + ["شكراً لاهتمامك. راوندز لسن 18 سنة أو أكتر بس."], st
 
-    answered = None
+    answered = again = None
     if BOT.search(f):
         answered = "أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد»."
+        st["human_asks"] = max(1, st.get("human_asks", 0))  # already offered: one request is enough now
     elif COMPANY.search(f):
         answered = SAY_COMPANY
     elif KIDS.search(f):
@@ -521,10 +526,11 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     elif PRICE.search(f) or (st.get("price_asked") and st.get("asked") != "time" and PRICE_MORE.search(f)):
         answered = SAY_PRICE
     elif INSURANCE.search(f):
-        if st.get("insurance_asked"):  # asked again: the fixed line did not settle it, a person should answer
-            return hand("insurance asked twice", "حاضر، بلّغت فريق راوندز، وحد منهم هيرد عليك هنا.")
+        if st.get("insurance_asked") and llm and not st.get("reg"):  # asked again: Hadi explains it in his own words instead of repeating the line
+            again = SAY_INSURANCE
+        else:
+            answered = SAY_INSURANCE
         st["insurance_asked"] = True
-        answered = SAY_INSURANCE
     elif LAUNCH.search(f):
         answered = SAY_LAUNCH
     elif OFFERS.search(f):
@@ -544,13 +550,16 @@ def _handle(text, st, channel="wa", llm=None, register=None):
 
     turn = None
     if llm and not fixed:
-        try:
-            turn = llm(text, st)
-        except Exception:  # the model being down must never leave a person without an answer
-            turn = None
-        if isinstance(turn, str):
-            turn = {"reply": turn}
-        if turn and guard(turn.get("reply")):
+        st.pop("blocked", None)
+        for _ in range(2):  # a reply the guard refuses gets one more try, with the reason shown to the model
+            try:
+                turn = llm(text, st)
+            except Exception:  # the model being down must never leave a person without an answer
+                turn = None
+            if isinstance(turn, str):
+                turn = {"reply": turn}
+            if not turn or turn.get("handoff") or not guard(turn.get("reply")):
+                break
             st["blocked"] = guard(turn.get("reply"))
             turn = None
     if turn:
@@ -565,7 +574,9 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             s["time"] = t
         if turn.get("handoff"):
             st["handoff_note"] = str(turn.get("reason") or "")[:200]
-            return hand("model asked for the team", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+            return hand("escalation", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+        if turn.get("unknown"):
+            st["unknown"] = text[:300]  # logged for the owner to answer; the chat goes on
         reply = turn["reply"].strip()
         if "؟" not in text and "?" not in text:  # an answer, not a question of theirs: never say it back to them
             reply = trim_echo(reply, s, next((k for k in ORDER if not s.get(k)), None))
@@ -584,6 +595,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
 
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
         learned = fill(text, st, is_question=bool(fixed), loose=True)
+    if again and not answered:
+        answered = again
     if not answered and not learned:
         answered = next((a for r, a in FAQ if r.search(f)), None)
     if not answered and not learned and THANKS.search(f):
@@ -594,10 +607,10 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         out.append(answered)
     if not answered and not learned and not GREET.search(f):
         st["misses"] += 1
-        st["missed_text"] = text[:300]
+        st["unknown"] = text[:300]
+        out.append("معلش، مافهمتش قصدك." if st["misses"] < 2 else "معلش، ممكن تكتبهالي بطريقة تانية؟")
         if st["misses"] >= 2:
-            return hand("not understood twice", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
-        out.append("معلش، مافهمتش قصدك.")
+            return out, st
     else:
         st["misses"] = 0
 

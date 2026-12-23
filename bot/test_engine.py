@@ -50,7 +50,10 @@ ok("price and safety never go to the model", not seen, seen)
 f, _ = fake({"reply": "مش متأكد", "handoff": True, "reason": "سؤال عن الشراكات"})
 r = engine.reply("wa", "01012345678", "هل ينفع شركتنا تعمل شراكة معاكم؟", llm_factory=f)
 ok("handoff event", r["events"] and r["events"][0]["type"] == "handoff" and r["events"][0]["note"] == "سؤال عن الشراكات", r["events"])
-m = memory.misses()
+f, _ = fake({"reply": "مش عندي دلوقتي.", "handoff": False, "unknown": True})
+r = engine.reply("wa", "unk1", "هل ينفع شركتنا تعمل شراكة معاكم؟", llm_factory=f)
+ok("unknown question: answered, no handoff event", r["replies"] and not r["events"] and not r["state"]["handoff"] and "unknown" not in r["state"], r)
+m = [x for x in memory.misses() if "شراكة" in x["text"]]
 ok("miss logged", len(m) == 1 and "شراكة" in m[0]["text"], m)
 ok("no sender id on disk in clear", "01012345678" not in "".join(p.read_text(encoding="utf-8") + p.name for p in Path(tmp.name).rglob("*") if p.is_file()))
 # learning: only a person can approve, and the guard applies
@@ -59,7 +62,7 @@ except PermissionError: ok("bot cannot approve", True)
 try: memory.approve(m[0]["id"], "الشراكة بـ 20 جنيه", "asser", interactive=True); ok("approved answer must pass the guard", False)
 except ValueError: ok("approved answer must pass the guard", True)
 memory.approve(m[0]["id"], "طلبات الشراكة بتتبعت على info@rounds-eg.com.", "asser", interactive=True)
-ok("lesson joins the prompt and leaves the queue", "طلبات الشراكة" in engine.system_prompt() and not memory.misses())
+ok("lesson joins the prompt and leaves the queue", "طلبات الشراكة" in engine.system_prompt() and not [x for x in memory.misses() if "شراكة" in x["text"]])
 p = engine.system_prompt()
 ok("prompt holds the 3 layers in order", 0 <= p.find("الطبقة 1") < p.find("الطبقة 2") < p.find("مراجعة صامتة"), "")
 # retention
@@ -92,9 +95,9 @@ ok("kill switch: no replies at all", engine.reply("wa", "k1", "السلام عل
 (memory.DATA / "OFF").unlink()
 # handoff summary for the person taking over
 engine.reply("fb", "sum1", "معايا عربية", llm_factory=fake(None)[0]); engine.reply("fb", "sum1", "الشروق", llm_factory=fake(None)[0])
-r = engine.reply("fb", "sum1", "عايز اكلم حد", llm_factory=fake(None)[0])
+engine.reply("fb", "sum1", "عايز اكلم حد", llm_factory=fake(None)[0]); r = engine.reply("fb", "sum1", "لا عايز اكلم حد", llm_factory=fake(None)[0])
 sm = r["events"][0]["summary"]
-ok("handoff summary: 3 lines with channel, role, trip, reason, last messages", len(sm) == 3 and "ماسنجر" in sm[0] and "صاحب عربية" in sm[0] and "الشروق" in sm[0] and "طلب يكلم حد" in sm[1] and "عايز اكلم حد" in sm[1] and "ورايح فين" in sm[2], sm)
+ok("handoff summary: 3 lines with channel, role, trip, reason, last messages", len(sm) == 3 and "ماسنجر" in sm[0] and "صاحب عربية" in sm[0] and "الشروق" in sm[0] and "طلب يكلم حد" in sm[1] and "عايز اكلم حد" in sm[1] and "أنا معاك" in sm[2], sm)
 # leads campaign: a registered person answers with their times
 L = {"ref": "abc234", "early": "1", "matched": "1"}
 f, seen = fake({"reply": "تمام.", "handoff": False})
@@ -115,7 +118,7 @@ ok("campaign: a greeting is not a time; they are still treated as registered", e
 r = engine.reply("wa", "camp3", "سبعة الصبح", llm_factory=fake(None)[0], lead=L)
 ok("campaign: the time can come in a later message, in words", engine.CAMP_NOTED in r["replies"], r["replies"])
 r = engine.reply("wa", "camp4", "عايز اكلم حد الساعة 7", llm_factory=fake(None)[0], lead=L)
-ok("campaign: asking for a person still hands off", r["state"]["handoff"] and engine.CAMP_NOTED not in r["replies"], r["replies"])
+ok("campaign: asking for a person is answered as that, not as a trip time", brain.SAY_HERE in r["replies"] and engine.CAMP_NOTED not in r["replies"], r["replies"])
 r = engine.reply("wa", "camp5", "التطبيق هينزل 7 ولا 8؟", llm_factory=fake(None)[0], lead=L)
 ok("campaign: a question is answered as a question", engine.CAMP_NOTED not in r["replies"], r["replies"])
 r = engine.reply("wa", "camp6", "بخرج 7", llm_factory=fake(None)[0], lead={"ref": "BAD CODE!", "early": "1"})
