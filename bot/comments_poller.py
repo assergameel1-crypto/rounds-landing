@@ -78,6 +78,12 @@ def check(call=None):
     except Exception as e:
         out["page"] = str(e)[:120]
     try:
+        granted = [p.get("permission") for p in call("GET", "me/permissions", tok=file_token()).get("data", []) if p.get("status") == "granted"]
+        out["ig_like_permission"] = "instagram_manage_engagement" in granted
+        out["permissions"] = sorted(granted)
+    except Exception as e:
+        out["ig_like_permission"] = str(e)[:120]
+    try:
         out["fb_comments_seen"] = len(fb_comments(call))
     except Exception as e:
         out["fb_comments_seen"] = str(e)[:120]
@@ -171,11 +177,20 @@ def ig_comments(call):
 
 
 def act(call, c, decision):
-    """Carry out one decision. Instagram has no like for comments through the API: a like there is skipped."""
+    """Carry out one decision. A reply also gets a like. Returns "" or why the like on a reply did not go
+    through (the reply itself is already posted then, so that is not treated as a failed comment)."""
+    fb = c["channel"] == "fb"
+    like = (lambda: call("POST", f"{c['id']}/likes")) if fb else (lambda: call("POST", f"{IG}/likes", {"comment_id": c["id"]}))
+    if decision["action"] == "like":
+        like()
+        return ""
     if decision["action"] == "reply":
-        call("POST", f"{c['id']}/comments" if c["channel"] == "fb" else f"{c['id']}/replies", {"message": decision["text"]})
-    if decision["action"] in ("reply", "like") and c["channel"] == "fb":
-        call("POST", f"{c['id']}/likes")
+        call("POST", f"{c['id']}/comments" if fb else f"{c['id']}/replies", {"message": decision["text"]})
+        try:
+            like()
+        except Exception as e:
+            return str(e)[:120]
+    return ""
 
 
 def log(row):
@@ -207,10 +222,10 @@ def run_once(call=graph, now=None, mode=None, llm_factory=None):
         d = dict(d, dm=False, dm_text="")  # the private follow-up belongs to the messaging provider, not to this
         if d["action"] == "reply" and st["replies_today"] >= MAX_REPLIES_PER_DAY:
             d = dict(d, action="none", text="", capped=True)
-        error = ""
+        error, like_error = "", ""
         if mode == "live" and d["action"] in ("reply", "like"):
             try:
-                act(call, c, d)
+                like_error = act(call, c, d)
             except Exception as e:  # one failed comment must not stop the rest
                 error = str(e)[:120]
         if d["action"] in ("reply", "like"):
@@ -225,6 +240,8 @@ def run_once(call=graph, now=None, mode=None, llm_factory=None):
                "comment": text[:300], "action": d["action"], "reply": d["text"]}
         if error:
             row["error"] = error
+        if like_error:
+            row["like_error"] = like_error
         log(row)
         done.append(row)
     save_state(st, now)

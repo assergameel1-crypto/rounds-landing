@@ -138,5 +138,29 @@ P._page.update(src="", tok="", kind="missing")
 ok("if Meta refuses the swap, the saved token is used as it is", P.token() == "SYSTEM")
 P.graph = real_graph
 os.unlink(tf.name)
+
+# Instagram: a reply and a like on the comment; a refused like does not undo the reply
+tmp4 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp4.name)
+P.PAGE, P.IG, P.MAX_ACTIONS_PER_RUN = "", "IG1", 10
+def ig_world(refuse_like=False):
+    calls = []
+    def call(method, path, params=None, tok=None):
+        calls.append((method, path, dict(params or {})))
+        if method == "GET" and path.endswith("/media"): return {"data": [{"id": "M1"}]}
+        if method == "GET": return {"data": [{"id": "i1", "text": "هل متوفر في المنصورة", "timestamp": iso(T0 + 60), "from": {"id": "v1"}},
+                                             {"id": "i2", "text": "حلوه الفكره", "timestamp": iso(T0 + 61), "from": {"id": "v2"}}]}
+        if refuse_like and path.endswith("/likes"): raise RuntimeError("Graph 403 code=10")
+        return {"success": True}
+    return call, calls
+P.run_once(lambda *a, **k: {"data": []}, now=T0, mode="live")
+call, calls = ig_world()
+rows = P.run_once(call, now=T0 + 120, mode="live", llm_factory=answer)
+posts = [(c[1], c[2].get("message") or c[2].get("comment_id")) for c in calls if c[0] == "POST"]
+ok("instagram: reply, then a like on each comment", posts == [("i1/replies", "أيوه، راوندز لأي مكان في مصر."), ("IG1/likes", "i1"), ("IG1/likes", "i2")], posts)
+tmp5 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp5.name)
+P.run_once(lambda *a, **k: {"data": []}, now=T0, mode="live")
+call, calls = ig_world(refuse_like=True)
+rows = P.run_once(call, now=T0 + 120, mode="live", llm_factory=answer)
+ok("instagram: a refused like leaves the reply counted as sent", rows[0]["action"] == "reply" and "error" not in rows[0] and rows[0].get("like_error") and rows[1].get("error"), rows)
 print("FAILS", fails)
 sys.exit(1 if fails else 0)
