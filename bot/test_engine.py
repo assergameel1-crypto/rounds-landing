@@ -205,7 +205,7 @@ ok("a goodbye is not answered with a sign-up question", r["replies"][-1] == "ت�
 r = chat("st5", "زهقت من المواصلات كل يوم بجد", llm=says("talk", "حقك، دي حاجة مرهقة فعلاً."))
 ok("fed up with commuting: not a complaint about us, Hadi stays", not r["state"]["handoff"], r)
 r = chat("st6", "انتو نصابين", llm=lambda t, s: {"reply": "x", "handoff": True, "step": "talk"})
-ok("a real accusation still goes to the team", r["state"]["handoff"] == "escalation" and r["events"], r)
+ok("a real accusation still goes to the team", r["state"]["handoff"] == "complaint" and r["events"], r)
 r = chat("st7", "مفيش حد كلمني", llm=says("just_reply", "حقك علينا."))
 ok("«nobody called me» is not a request for a person", not r["state"].get("human_asks") and r["replies"][-1] == "حقك علينا.", r["replies"])
 p = engine.system_prompt()
