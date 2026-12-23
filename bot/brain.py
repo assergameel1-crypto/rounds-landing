@@ -132,9 +132,9 @@ def guard(text):
 
 
 # ---- Who Hadi is talking to: a man or a woman (owner, 2026-12-22) ----
-# Known only from what the person says about themselves, their answer in the chat registration, or their
-# own registration (campaign). Never guessed from a name. Unknown stays unknown: the wording is left as is.
-FEM_SELF = rx(r"~(?:^|\s)(?:عايزه|عاوزه|محتاجه|رايحه|راجعه|نازله|ساكنه|جايه|حابه|مسجله|متسجله|موظفه|طالبه|مهندسه|دكتوره|مدرسه|صاحبه عربيه|خايفه|مهتمه|موافقه|متاكده|شغاله|مستنيه|بنت|انسه|مدام)(?:\s|$)")
+# Strongest first: their answer to «ذكر ولا أنثى؟» or their own registration (gender_sure, never changed by a
+# later word), what they say about themselves, the name they wrote, their profile name. Unknown stays unknown.
+FEM_SELF = rx(r"~(?:^|\s)(?:عايزه|عاوزه|محتاجه|رايحه|راجعه|نازله|ساكنه|جايه|حابه|مسجله|متسجله|موظفه|طالبه|مهندسه|دكتوره|مدرسه|صاحبه عربيه|خايفه|مهتمه|متاكده|شغاله|مستنيه|بنت|انسه|مدام)(?:\s|$)")
 MASC_SELF = rx(r"~(?:^|\s)(?:عايز|عاوز|محتاج|رايح|راجع|نازل|ساكن|جاي|حابب|مسجل|متسجل|موظف|طالب|مهندس|خايف|مهتم|متاكد|شغال|مستني)(?:\s|$)")
 ABOUT_OTHERS = rx(r"~(?:^|\s)(?:مراتي|زوجتي|جوزي|زوجي|اختي|اخويا|بنتي|ابني|امي|ابويا|ماما|بابا|صاحبي|صاحبتي|خطيبتي|خطيبي|هي|هو|ليها|ليه هو)(?:\s|$)")
 
@@ -145,6 +145,39 @@ def said_gender(f):
         return None  # "مراتي رايحة..." says nothing about the person writing
     fem, masc = bool(FEM_SELF.search(f)), bool(MASC_SELF.search(f))
     return "f" if fem and not masc else "m" if masc and not fem else None
+
+
+# First person for certain: «أنا ...», or the message opens with it. رايحة / جاية may describe the car or the road.
+FIRST_PERSON = re.compile(r"(?:^|\s)(?:انا|اني)\s|^(?:(?:السلام عليكم|سلام عليكم|مساء الخير|صباح الخير|هاي|هلا|لو سمحت)\s)?"
+                          r"(?:عايز|عاوز|محتاج|حاب|مهتم|خايف|مسجل|متسجل|موظف|طالب|مهندس)")
+
+
+def hear_gender(st, f):
+    """Update who Hadi is talking to from one message. «موافقه» or a word about the road never turns a man into a woman."""
+    g = said_gender(f)
+    if not g or st.get("gender_sure"):
+        return
+    if st.get("name_g") and st["name_g"] != g and not FIRST_PERSON.search(f):
+        return  # a clear name (أحمد) is not overruled by a loose word
+    st["gender"], st["gender_said"] = g, True
+
+
+def hear_name(st, name, typed=False):
+    """A clear first name is a hint. The name they typed for the registration beats the profile name."""
+    g = name_gender(name)
+    if not g or st.get("gender_sure") or (st.get("name_g") and not typed):
+        return
+    st["name_g"] = g
+    if not st.get("gender_said"):
+        st["gender"] = g
+    elif typed and st.get("gender") != g:
+        st["gender_said"] = False  # words and name disagree: «ذكر ولا أنثى؟» is asked, never guessed
+
+
+def first_name(name):
+    """«أحمد سمير» -> « يا أحمد» when the first name is a clear Arabic one, else nothing."""
+    first = (str(name or "").split() or [""])[0]
+    return f" يا {first}" if name_gender(first) and re.fullmatch(r"[\u0621-\u064A]{3,}", first) and fold(first) != "عبد" else ""
 
 
 FEMININE = [(re.compile(a), b) for a, b in [
@@ -334,6 +367,7 @@ def reg_step(text, f, st, channel, register):
         return None  # a question in the middle: answered by the normal path, then the same step is asked again
     if stage == "name":
         n = read_name(text)
+        hear_name(st, n, typed=True)
         return advance("name", n) if n else retry("اكتبلي اسمك بس، من غير أرقام.")
     if stage == "birth":
         b = read_birth(f)
@@ -346,7 +380,7 @@ def reg_step(text, f, st, channel, register):
     if stage == "gender":
         g = "male" if MALE.search(f) else "female" if FEMALE.search(f) else None
         if g:
-            st["gender"], st["gender_said"] = g[0], True
+            st["gender"], st["gender_said"], st["gender_sure"] = g[0], True, True
         return advance("gender", g) if g else retry("اكتب «ذكر» أو «أنثى».")
     if stage == "phone":
         p = read_phone(f)
@@ -356,13 +390,14 @@ def reg_step(text, f, st, channel, register):
             return done("تمام، من غير موافقتك مش هسجّلك. لو غيّرت رأيك، " + link_line(channel))
         if not YES.search(f):
             return retry("لو موافق اكتب «موافق».")
+        who = first_name(r.get("name"))
         try:
             result = register(reg_payload(st, channel))
         except Exception:
             result = "fail"
         if result == "ok":
             st["registered"] = True
-            return done("تم تسجيلك ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
+            return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
         if result == "dup":
             st["registered"] = True
             return done("رقمك متسجّل عندنا قبل كده ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
@@ -499,11 +534,8 @@ def fill(text, st, is_question=False, loose=True):
 
 def handle(text, st, channel="wa", llm=None, register=None, name=None):
     """One customer message -> (replies, state). The wording follows who Hadi is talking to, once known."""
-    if not st.get("gender") and name_gender(name):
-        st["gender"] = name_gender(name)  # a hint only; their own words replace it
-    g = said_gender(fold(text))
-    if g:
-        st["gender"], st["gender_said"] = g, True
+    hear_name(st, name)
+    hear_gender(st, fold(text))
     out, st = _handle(text, st, channel, llm, register)
     return address(out, st), st
 
