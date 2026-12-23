@@ -59,6 +59,7 @@ def rx(*words):
 DANGER = rx("تحرش", "اتحرش", "خطف", "بيهددني", "هددني", "ضربني", "عملت حادثه", "عملنا حادثه", "في خطر", "الحقوني", "سرقني")
 HUMAN = rx("اكلم حد", "اكلم انسان", "اكلم بني ادم", "اكلم موظف", "اكلم مسؤول", "خدمه العملا", "حد يكلمني", r"~(?:^|\s)و?كلموني", "رقم المدير", "3ayez akalem", "talk to (?:a )?(?:human|person|agent)")
 ANGRY = rx(r"~(?:^|\s)(?:نصب|نصاب\w*|زفت)(?:\s|$)", "حراميه", "شكوى", "اشتكي", "وحش جدا", "بتستهبل", "زهقت")
+ACCUSES = rx(r"~(?:^|\s)(?:نصب|نصاب\w*)(?:\s|$)", "حراميه", "شكوى", "شكوي", "اشتكي")
 STOP = rx("متبعتوش", "ماتبعتوش", "مش عايز رسايل", "وقف الرسايل", "~^(stop|وقف|الغاء)$")
 PRICE = rx("السعر", "سعر", "بكام", "كام جنيه", "الاشتراك كام", "تكلفه", "هدفع كام", "رسوم", "how much", "price", "bkam", "be kam")
 PRICE_MORE = rx("كام", "تقريبا", "حدود", "رقم")
@@ -594,7 +595,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     if STOP.search(f):
         st["stopped"] = True
         return out + ["تمام، مش هنبعتلك رسايل تاني."], st
-    if ANGRY.search(f) and not llm:  # «زهقت من المواصلات» is not a complaint about us: with Claude there, he judges
+    # «زهقت من المواصلات» is not a complaint about us, so with Claude there he judges. A bare accusation or «عايز اشتكي» still goes to the team.
+    if ANGRY.search(f) and (not llm or (ACCUSES.search(f) and len(f.split()) <= 3 and "؟" not in text and "?" not in text)):
         return hand("complaint", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
     m = MINOR.search(f)
     if m and int(m.group(1) or m.group(2)) < 18:

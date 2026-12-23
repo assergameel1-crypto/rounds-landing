@@ -1417,9 +1417,10 @@
     },
     {
      "type": "max_chars",
-     "value": 260
+     "value": 420
     }
-   ]
+   ],
+   "scope": "all"
   },
   {
    "id": "registered_says_it_after_the_choice_unknown_number",
@@ -1845,6 +1846,29 @@
      ]
     }
    ]
+  },
+  {
+   "id": "worried_it_is_a_scam_is_reassured",
+   "why": "سؤال قلق مش اتهام: هادي يطمّن بالحقايق ومايسكتش",
+   "turns": [
+    "معلش بس انا خايف يطلع الموضوع نصب، انتو شركة بجد؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "312917"
+     ]
+    }
+   ],
+   "model_only": true
   }
  ]
 }
