@@ -90,7 +90,7 @@ def system_prompt():
         "لينك التسجيل بيتضاف لوحده بعد ردك، متكتبوش ومتقولش «هبعتلك اللينك». "
         "انت بترد على كل حاجة بنفسك ومتحوّلش. لو المعلومة مش في المعلومات المعتمدة: قول بصراحة إنها مش عندك دلوقتي، وقول أقرب حاجة تعرفها وتفيده لو فيه، و unknown = true. "
         "متخترعش، ومتقولش إن الفريق هيرد عليه أو إنك بلّغت حد، ومتحددش يوم أو مدة للتواصل. "
-        "اللي مسموح تقوله للي سجّل: أول ما التطبيق ينزل هنتواصل معاه. متأكدش إن تسجيله وصل، لأنك مش شايف التسجيلات. "
+        "اللي مسموح تقوله للي سجّل: أول ما التطبيق ينزل هنتواصل معاه. لو «تسجيله موجود عندنا» = true: هو مسجّل خلاص، متعرضش عليه التسجيل ومتطلبش بياناته تاني. ولو false، متقولش إن تسجيله وصل ولا إنه ماوصلش، لأنك مش شايفه. "
         "handoff = true بس لو اشتكى بجد أو صعّد أو اتكلم عن خطر.",
     ] if x)
 
@@ -115,7 +115,8 @@ def make_llm(key, history, model=MODEL, usage=None):
             "بتكلّم": {"f": "واحدة ست", "m": "راجل"}.get(st.get("gender"), "مش معروف"),
             "الترحيب اتبعت قبل ردك": True,
             "لينك التسجيل اتبعت قبل كده": bool(st["form_sent"]) and not st.get("registered"),
-            "قال إنه سجّل قبل كده": bool(st.get("registered")),
+            "قال إنه سجّل قبل كده": bool(st.get("registered")) and not st.get("reg_known"),
+            "تسجيله موجود عندنا (اتأكدنا)": bool(st.get("reg_known")),
         }
         if st.get("approved"):
             context["المعلومة المعتمدة اللي تخص رسالته (قول معناها بكلامك، على قد اللي قاله، ومن غير ما تزوّد عليها حقايق)"] = st["approved"]
@@ -290,8 +291,21 @@ def is_registered(code=None, phone=None):
 
 
 def own_phone(lead):
-    """The chat's own number as the provider sent it -> 01xxxxxxxxx or None."""
-    return memory.local_phone(lead.get("phone")) if isinstance(lead, dict) else None
+    """The chat's own number as the provider sent it -> 01xxxxxxxxx or None.
+
+    "wa" is the WhatsApp number the person is writing from. "phone" is Manychat's own Phone field, which stays
+    empty for anyone who simply wrote to us (found 2026-12-23: every check by number was skipped because of it)."""
+    if not isinstance(lead, dict):
+        return None
+    return memory.local_phone(lead.get("wa")) or memory.local_phone(lead.get("phone"))
+
+
+def look_up(st, phone, check=None):
+    """Is this person already in the registrations? Asked until the answer is yes, then remembered."""
+    if st.get("reg_known") or not (phone or st.get("code")):
+        return
+    if (check or is_registered)(st.get("code"), phone):
+        st["reg_known"] = st["registered"] = st["form_sent"] = True
 
 
 def tag_links(replies, channel, st, now):
@@ -330,11 +344,12 @@ def followup(channel, sender, lead=None, now=None, check=None):
     asked = next((t for who, t in reversed(history[:sent]) if who == "c"), "")  # "I will do it myself, later" is a no for today
     if brain.NOT_NOW.search(brain.fold(asked)) or any(brain.LATER.search(brain.fold(t)) for who, t in history[sent:] if who == "c"):
         return ""
-    found = (check or is_registered)(st.get("code"), own_phone(lead))
-    if found is None:
-        return ""
+    phone = own_phone(lead)
+    found = (check or is_registered)(st.get("code"), phone)
+    if found is None or (channel == "wa" and not found and not phone):
+        return ""  # on WhatsApp the number decides: without it we do not know, so nothing is said
     if found:
-        st["registered"] = True
+        st["reg_known"] = st["registered"] = True
         text = ""
     else:
         text = brain.address([brain.SAY_NOT_YET], st)[0]
@@ -381,6 +396,7 @@ def clean_lead(lead):
     """What the provider sent about a registered person -> {"ref", "early", "matched"} or None."""
     if not isinstance(lead, dict):
         return None
+    # Manychat's Phone field only, not "wa": it is set for the contacts we imported and wrote to, so nobody else gets a campaign answer
     if lead.get("phone") and not lead.get("ref"):  # the provider sends only the number; the rest is looked up here
         lead = memory.campaign_lead(lead["phone"]) or {}
     ref = str(lead.get("ref") or "").strip().lower()
@@ -432,7 +448,9 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
                 return inner(text_, st_)
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
-    if brain.REG_CHECK.search(f) and (check or is_registered)(st.get("code"), own_phone(lead)):
+    if not st["handoff"] and not st["stopped"]:
+        look_up(st, own_phone(lead), check)
+    if st.get("reg_known") and brain.REG_CHECK.search(f):
         st["reg_found"] = True  # "did my registration go through?": we looked, and it did
     lead = clean_lead(lead)
     if lead and lead.get("g") and not st.get("gender_sure"):

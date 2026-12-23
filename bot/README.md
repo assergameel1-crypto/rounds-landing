@@ -51,7 +51,7 @@ say so once and offer to finish in the chat. How it works:
 
 1. Every form link Hadi sends carries that chat's own code: `?src=hadi_wa_<8 characters>` (shown as `hadi_wa` on the team page).
 2. `/reply` returns `"followup": "1"` while a link is out and nothing says how it ended. The provider then waits ten minutes and
-   posts `{"channel", "sender", "lead": {"phone"}}` to `/followup`, which returns `send` ("1"/"0") and `text`.
+   posts `{"channel", "sender", "lead": {"phone", "wa"}}` to `/followup`, which returns `send` ("1"/"0") and `text`.
 3. `/followup` asks the database one yes/no question (`api.is_registered`: this chat's code, or on WhatsApp its own number).
    Registered, still writing, said "later", handed to the team, asked us to stop, already reminded, or could not check: nothing is sent.
 4. A yes to the reminder starts the registration in the chat; the trip is asked first if it is not known yet.

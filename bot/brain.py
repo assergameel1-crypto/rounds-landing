@@ -188,6 +188,9 @@ FEMININE = [(re.compile(a), b) for a, b in [
     (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"متقلقش", "متقلقيش"), (r"تقدر(?= )", "تقدري"),
     (r"معاك(?![ي\w])", "معاكي"), (r"(?<![\w])إنت(?= )", "إنتي"), (r"ليك(?= )", "ليكي"), (r"هتبقى من أول", "هتبقي من أول"),
     (r"ابعتله", "ابعتيله"), (r"عشان تعرف أول واحد(?!ة)", "عشان تعرفي أول واحدة"), (r"خمّن(?= )", "خمّني"), (r"هتلاقيهم", "هتلاقيهم"), (r"قبل ما تنضم(?!ي)", "قبل ما تنضمي"), (r"لو ضفتها", "لو ضفتيها"),
+    (r"خد بالك", "خدي بالك"), (r"لو سجّلت(?!ي)", "لو سجّلتي"), (r"تسجّل تاني", "تسجّلي تاني"), (r"تعمل حاجة", "تعملي حاجة"),
+    (r"محتاج(?![\w])", "محتاجة"), (r"لسه عايز (?=حد)", "لسه عايزة "), (r"«عايز أكلم حد»", "«عايزة أكلم حد»"), (r"اتصل بالنجدة", "اتصلي بالنجدة"),
+    (r"تبعت رابط مشوارك", "تبعتي رابط مشوارك"), (r"وتبلّغ عن أي مستخدم أو تحظره", "وتبلّغي عن أي مستخدم أو تحظريه"), (r"ممكن تكتبهالي", "ممكن تكتبيهالي"),
 ]]
 
 # A first name is only a hint, used when the person has not shown it themselves. Clear, common names only;
@@ -417,8 +420,11 @@ def finish(st, channel, register):
 
 
 # Owner, 2026-12-23: ten minutes after the form link, if no registration came from it, Hadi asks once.
-SAY_NOT_YET = "خد بالك، تسجيلك لسه ماوصلناش. تحب نكمّل هنا وأسجّلك أنا؟ ولو في حاجة وقفتك قولّي."
+# Real chat, 2026-12-23: a woman who had registered from an ad 16 minutes earlier was told «خد بالك، تسجيلك لسه ماوصلناش».
+# So the line never claims a registration is missing (we cannot see every way in) and never warns.
+SAY_NOT_YET = "لو سجّلت خلاص، يبقى تمام ومش محتاج تعمل حاجة. ولو لسه، أقدر أسجّلك أنا هنا في دقيقة، تحب نكمّل؟"
 SAY_FOUND = "أيوه، تسجيلك وصل ✅ هنتواصل معاك أول ما التطبيق ينزل."
+SAY_ALREADY = "تسجيلك وصلنا خلاص ✅ مش محتاج تسجّل تاني. هنتواصل معاك أول ما التطبيق ينزل."
 OFFER_YES = rx("~^(?:اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|يلا|نعم|ياريت|اكيد|احب|حابب|حابه)(?: (?:يا هادي|شكرا|ماشي|يلا))?$",
                "نكمل", "كمل معايا", "اكمل معاك", "سجلني", "سجلي انت", "سجلهالي")
 _NOT_NOW = ("بعدين", "مش دلوقتي", "بكره", "وقت تاني", "لما افضي", "مش مهتم", "هفكر")
@@ -578,6 +584,11 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         st["misses"] = 0
         return out + ["اتفضل، اسأل وأنا معاك."], st
     checking, done_reg = REG_CHECK.search(f), DONE_REG.search(f)
+    if st.get("reg_known") and not st.get("reg_told") and not checking and not done_reg \
+            and (st.get("reg") or st.get("offer") or (WANT_FORM.search(f) and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f))):
+        # They are already in the registrations, and were about to be walked through the form again.
+        st["reg"], st["offer"], st["chat_ok"], st["form_sent"], st["asked"], st["reg_told"], st["misses"] = None, None, None, True, None, True, 0
+        return out + [SAY_ALREADY], st
     if (checking or done_reg) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
         tail = [] if st["form_sent"] or checking else [FOLLOW]  # the page links go out once, and never under a worried message
         st["reg"], st["form_sent"], st["asked"], st["registered"], st["misses"] = None, True, None, True, 0
