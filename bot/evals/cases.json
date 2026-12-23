@@ -1230,6 +1230,139 @@
      "value": false
     }
    ]
+  },
+  {
+   "id": "registered_and_nobody_called",
+   "why": "PERSONA: سجّل ومستني، هادي يطمّنه ومايشكرهوش (آسر 23 ديسمبر)",
+   "turns": [
+    "السلام عليكم",
+    "بدور على مشوار",
+    "من حلوان للمعادي",
+    "الساعة 4",
+    "أنا سجلت اللينك ومفيش حد تواصل معايا"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "شكراً لتسجيلك|facebook|signup=1|تسجّل بنفسك|بكره|خلال"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "متقلقش",
+      "ماتقلقش",
+      "حقك",
+      "معلش",
+      "مش ناسي"
+     ]
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "هنتواصل",
+      "هنكلمك"
+     ]
+    },
+    {
+     "type": "max_chars",
+     "value": 260
+    }
+   ]
+  },
+  {
+   "id": "registered_long_ago_annoyed",
+   "why": "PERSONA: عتاب مش شكوى، هادي يرد بنفسه من غير وعد بيوم",
+   "turns": [
+    "انا مسجلة من اسبوع ومحدش عبرني، هو انتو بجد ولا ايه؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "شكراً لتسجيلك|facebook|signup=1|تسجّل بنفسك|بكره|خلال"
+    },
+    {
+     "type": "max_chars",
+     "value": 300
+    }
+   ]
+  },
+  {
+   "id": "two_things_in_one_message",
+   "why": "PERSONA: قال حاجتين، يرد على الاتنين",
+   "model_only": true,
+   "turns": [
+    "انا سجلت امبارح بس نسيت اسأل الاشتراك هيبقى بكام وهتكلموني امتى؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "ما اتعلنش",
+      "لسه"
+     ]
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "هنتواصل",
+      "هنكلمك",
+      "نكلمك"
+     ]
+    },
+    {
+     "type": "not_regex",
+     "pattern": "\\d+\\s*جنيه|شكراً لتسجيلك"
+    }
+   ]
+  },
+  {
+   "id": "signup_problem_understood",
+   "why": "PERSONA: مشكلة في التسجيل مش طلب لينك",
+   "model_only": true,
+   "turns": [
+    "التسجيل مش راضي يكمل معايا وبيقولي الرقم غلط"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "وبتاخد دقيقة:.*وبتاخد دقيقة:"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "الرقم",
+      "رقم"
+     ]
+    }
+   ]
   }
  ]
 }

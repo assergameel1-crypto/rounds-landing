@@ -5,6 +5,9 @@ nothing else. It has no access to company files, costs, or the registrations lis
 
 handle(text, state, channel, llm=None) -> (replies, state)
   1. safety, handoff, opt-out and price are fixed answers: never left to a model
+     (owner, 2026-12-23: "he must understand". A fixed answer goes out as is only when the message is that
+     one short question, asked for the first time. A longer or mixed message, or the same question again,
+     goes to Claude, who reads all of it and answers with the approved line as his source)
   2. public questions come from FAQ (same facts as the website)
   3. three short questions (role, from/to, time), then the sign-up form link. Consent, birth date and
      gender are taken by the form only, so nothing is registered from the chat
@@ -49,7 +52,7 @@ def rx(*words):
 
 
 DANGER = rx("تحرش", "اتحرش", "خطف", "بيهددني", "هددني", "ضربني", "عملت حادثه", "عملنا حادثه", "في خطر", "الحقوني", "سرقني")
-HUMAN = rx("اكلم حد", "اكلم انسان", "اكلم بني ادم", "اكلم موظف", "اكلم مسؤول", "خدمه العملا", "حد يكلمني", "كلموني", "رقم المدير", "3ayez akalem", "talk to (?:a )?(?:human|person|agent)")
+HUMAN = rx("اكلم حد", "اكلم انسان", "اكلم بني ادم", "اكلم موظف", "اكلم مسؤول", "خدمه العملا", "حد يكلمني", r"~(?:^|\s)و?كلموني", "رقم المدير", "3ayez akalem", "talk to (?:a )?(?:human|person|agent)")
 ANGRY = rx(r"~(?:^|\s)(?:نصب|نصاب\w*|زفت)(?:\s|$)", "حراميه", "شكوى", "اشتكي", "وحش جدا", "بتستهبل", "زهقت")
 STOP = rx("متبعتوش", "ماتبعتوش", "مش عايز رسايل", "وقف الرسايل", "~^(stop|وقف|الغاء)$")
 PRICE = rx("السعر", "سعر", "بكام", "كام جنيه", "الاشتراك كام", "تكلفه", "هدفع كام", "رسوم", "how much", "price", "bkam", "be kam")
@@ -97,7 +100,9 @@ GREET = rx("~^(السلام عليكم.*|سلام.*|هاي|اهلا.*|مرحبا
 BAD = re.compile(r"سواق|سائق|راكب|ركاب|ركوب|(?:^|\s)[اتيهن]?[تي]?ركب|نقل ذكي|كاربول|carpool|اوبر|uber|كريم|careem|اندرايف|in ?drive|ديدي|didi", re.I)
 MONEY = re.compile(r"\d[\d,.]*\s*(?:جنيه|ج\.م|egp|%|في الميه|دولار)", re.I)
 PEOPLE = re.compile(r"(?:^|\s)اسر(?:\s|$)|عصام|يونس|المؤسس اسمه|صاحب الشركه اسمه")
-PROMISE = re.compile(r"اضمن لك|نضمن|مضمون|اكيد هتلاقي|اول 100|3 شهور")
+PROMISE = re.compile(r"اضمن لك|نضمن|مضمون|اكيد هتلاقي|اول 100|3 شهور"
+                     r"|(?:بلغت|هبلغ|كلمت|هكلم) (?:فريق|الفريق|حد)"  # nobody was told anything: only hand() does that
+                     r"|(?:هنكلمك|هنتواصل معاكي?|هيكلمك|هيكلموك) (?:النهارده|بكره|خلال|بعد|الاسبوع|في خلال)")
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|io|me|ly|co|app|link|gl|cc|xyz|info|site|online)\b\S*|\b[\w-]+\.[a-z]{2,6}/\S*", re.I)
 
 
@@ -147,7 +152,7 @@ FEMININE = [(re.compile(a), b) for a, b in [
     (r"بتتحرك(?!ي)", "بتتحركي"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
     (r"اكتبلي", "اكتبيلي"), (r"اكتبه", "اكتبيه"), (r"اكتب(?= )", "اكتبي"), (r"اتفضل، اسأل", "اتفضلي، اسألي"),
     (r"تابعنا وشارك(?= )", "تابعينا وشاركي"), (r"استنانا وتابعنا", "استنينا وتابعينا"), (r"تابعنا هناك", "تابعينا هناك"),
-    (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"تقدر(?= )", "تقدري"),
+    (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"متقلقش", "متقلقيش"), (r"تقدر(?= )", "تقدري"),
     (r"معاك(?![ي\w])", "معاكي"), (r"(?<![\w])إنت(?= )", "إنتي"), (r"ليك(?= )", "ليكي"), (r"هتبقى من أول", "هتبقي من أول"),
     (r"ابعتله", "ابعتيله"), (r"عشان تعرف أول واحد(?!ة)", "عشان تعرفي أول واحدة"), (r"خمّن(?= )", "خمّني"), (r"هتلاقيهم", "هتلاقيهم"), (r"قبل ما تنضم(?!ي)", "قبل ما تنضمي"), (r"لو ضفتها", "لو ضفتيها"),
 ]]
@@ -198,6 +203,11 @@ SAY_HERE = "أنا معاك وهساعدك، قولّي محتاج إيه؟ ول
 REG_CHECK = re.compile(rf"\b{_REG}(?: كده)? (?:صح|ولا لا|ولا لسه|ولا ايه)\b|\b(?:كده|هل) (?:انا )?{_REG}\b"
                        rf"|(?:تتاكد|تشوف|تاكد|اتاكد)\w*(?: \S+){{0,3}} (?:{_REG}|تسجيلي)\b|\b(?:التسجيل|تسجيلي) (?:تم|وصل|نجح|اتقبل)\b")
 SAY_REG_CHECK = "لو ظهرتلك شاشة «تم التسجيل» يبقى تسجيلك وصل. هنتواصل معاك أول ما التطبيق ينزل."
+SAY_DONE = "تمام ✅ شكراً لتسجيلك. هنتواصل معاك أول ما التطبيق ينزل."
+# Real chat, 2026-12-23: «أنا سجلت اللينك ومفيش حد تواصل معايا» got the thank-you line above. The owner's own words for it:
+SAY_WAITING = "متقلقش، إحنا مش ناسيينك. التطبيق نازل قريب إن شاء الله، وأول ما ينزل هنتواصل معاك على طول."
+WAITING = re.compile(r"(?:محدش|ماحدش|مفيش حد|مافيش حد|ولا حد|لسه محدش).{0,25}(?:تواصل|اتواصل|كلم|رد|اتصل|بعت|عبر)|(?:مستني|منتظر)|(?:متكلمتش|مجاليش|مجانيش|ماجاليش|موصلنيش|ماوصلنيش)")
+JUST_DONE = rx("~^(?:(?:انا|خلاص|تم|ايوه|اه|تمام|كده|بالفعل|فعلا) )*(?:سجلت|اتسجلت|مسجل|مسجله)(?: (?:خلاص|اهو|فعلا|بالفعل|قبل كده|الحمد لله|من اللينك|من الموقع|علي الموقع|شكرا))*$", "~^(?:خلصت التسجيل|مليت الفورم)$")
 CHOICE_Q = "تحب تكمّل معايا هنا وأسجّلك أنا، ولا تسجّل بنفسك من اللينك؟"
 CONSENT_SHOWN = "موافق إن راوندز يتواصل معاك على الرقم ده بخصوص الإطلاق، وموافق على سياسة الخصوصية والشروط والأحكام؟"
 REG_ASK = {
@@ -214,6 +224,8 @@ WANT_CHAT = rx("معاك", "هنا", "كمل", "سجلني", "سجلي", "انت
 EITHER = rx("اي حاجه", "اي واحده", "اي طريقه", "اي حل", "اللي تشوفه", "اللي يريحك", "اللي تحبه", "زي ما تحب", "زي ما تشوف", "براحتك",
             "مش فارقه", "مش هتفرق", "مش مهم", "الاسهل", "اللي اسهل", "الاسرع", "اللي اسرع", "~^(?:عادي|الاتنين|اي حاجه)$")
 YES = rx("~^(?:انا )?(?:موافق|موافقه|اوافق|اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|نعم)(?: .*)?$")
+TROUBLE = rx("مش راضي", "مش بيفتح", "مبيفتحش", "مش شغال", "مش عارف", "مشكله", "بيعلق", "واقف", "ايرور", "error", "مش بيكمل", "مش قادر")
+SHORT = 7  # words: up to here a message can be just the one question a fixed line answers
 NO = rx("مش موافق", "غير موافق", "~^(?:لا|لأ|no)(?: .*)?$")
 MALE = rx("~^(?:ذكر|راجل|رجل|ولد|male|m)$")
 FEMALE = rx("~^(?:انثي|انثى|بنت|ست|سيده|انسه|female|f)$")
@@ -349,8 +361,10 @@ def reg_step(text, f, st, channel, register):
         except Exception:
             result = "fail"
         if result == "ok":
+            st["registered"] = True
             return done("تم تسجيلك ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
         if result == "dup":
+            st["registered"] = True
             return done("رقمك متسجّل عندنا قبل كده ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
         return done("حصلت مشكلة عندنا في التسجيل. " + link_line(channel))
     return None
@@ -420,6 +434,14 @@ def trim_echo(reply, slots, missing):
         return (ack or "تمام") + " 👌"
     out = " ".join(kept)
     return f"{ack}، {out}" if ack and not ACK.match(out) else out
+
+
+def no_question(reply):
+    """The reply without its closing question: another question follows it, and only one is asked at a time."""
+    parts = [p for p in re.split(r"(?<=[.!؟?…])\s+|\n+", reply.strip()) if p.strip()]
+    while len(parts) > 1 and re.search(r"[؟?]\W*$", parts[-1]):
+        parts.pop()
+    return " ".join(parts)
 
 
 def place(s):
@@ -495,56 +517,67 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         return out + ["تمام، مش هنبعتلك رسايل تاني."], st
     if ANGRY.search(f):
         return hand("complaint", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
-    if HUMAN.search(f):
-        st["human_asks"] = st.get("human_asks", 0) + 1
-        if st["human_asks"] < 2:
-            return out + [SAY_HERE], st
-        return hand("asked for a person", "حاضر، بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
-    if HAS_QUESTION.search(f):
-        st["misses"] = 0
-        return out + ["اتفضل، اسأل وأنا معاك."], st
-    if REG_CHECK.search(f) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
-        st["reg"], st["form_sent"], st["asked"], st["misses"] = None, True, None, 0
-        return out + [SAY_REG_CHECK], st
-    if DONE_REG.search(f) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
-        tail = [] if st["form_sent"] else [FOLLOW]  # the page links go out once
-        st["reg"], st["form_sent"], st["asked"] = None, True, None
-        return out + ["تمام ✅ شكراً لتسجيلك. هنتواصل معاك أول ما التطبيق ينزل."] + tail, st
     m = MINOR.search(f)
     if m and int(m.group(1) or m.group(2)) < 18:
         st["stopped"] = True
         return out + ["شكراً لاهتمامك. راوندز لسن 18 سنة أو أكتر بس."], st
-
-    answered = again = None
+    # Every approved answer this message touches. One short, first-time question gets its line as is; anything
+    # richer is read and answered by Claude, with these lines as his source (and as the fallback if he is down).
+    approved = []
+    if HUMAN.search(f):
+        st["human_asks"] = st.get("human_asks", 0) + 1
+        if st["human_asks"] >= 2:
+            return hand("asked for a person", "حاضر، بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+        approved.append(SAY_HERE)
+    if HAS_QUESTION.search(f):
+        st["misses"] = 0
+        return out + ["اتفضل، اسأل وأنا معاك."], st
+    checking, done_reg = REG_CHECK.search(f), DONE_REG.search(f)
+    if (checking or done_reg) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
+        tail = [] if st["form_sent"] or checking else [FOLLOW]  # the page links go out once, and never under a worried message
+        st["reg"], st["form_sent"], st["asked"], st["registered"], st["misses"] = None, True, None, True, 0
+        approved.append(SAY_REG_CHECK if checking else SAY_WAITING if WAITING.search(f) else SAY_DONE)
+        if not checking and JUST_DONE.search(f) and SAY_DONE not in st.get("said", []):
+            st["said"] = st.get("said", []) + [SAY_DONE]
+            return out + [SAY_DONE] + tail, st
     if BOT.search(f):
-        answered = "أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد»."
+        approved.append("أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد».")
         st["human_asks"] = max(1, st.get("human_asks", 0))  # already offered: one request is enough now
-    elif COMPANY.search(f):
-        answered = SAY_COMPANY
-    elif KIDS.search(f):
-        answered = "كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال."
-    elif PRICE.search(f) or (st.get("price_asked") and st.get("asked") != "time" and PRICE_MORE.search(f)):
-        answered = SAY_PRICE
-    elif INSURANCE.search(f):
-        if st.get("insurance_asked") and llm and not st.get("reg"):  # asked again: Hadi explains it in his own words instead of repeating the line
-            again = SAY_INSURANCE
-        else:
-            answered = SAY_INSURANCE
-        st["insurance_asked"] = True
-    elif LAUNCH.search(f):
-        answered = SAY_LAUNCH
-    elif OFFERS.search(f):
-        answered = SAY_OFFERS
-    st["price_asked"] = answered == SAY_PRICE  # a follow-up ("كام تقريبا؟") counts only right after the price answer
-    fixed = answered
-    if st.get("reg"):
+    if COMPANY.search(f):
+        approved.append(SAY_COMPANY)
+    if KIDS.search(f):
+        approved.append("كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال.")
+    if PRICE.search(f) or (st.get("price_asked") and st.get("asked") != "time" and PRICE_MORE.search(f)):
+        approved.append(SAY_PRICE)
+    if INSURANCE.search(f):
+        approved.append(SAY_INSURANCE)
+    if LAUNCH.search(f):
+        approved.append(SAY_LAUNCH)
+    if OFFERS.search(f):
+        approved.append(SAY_OFFERS)
+    st["price_asked"] = SAY_PRICE in approved  # a follow-up ("كام تقريبا؟") counts only right after the price answer
+    said = st.get("said", [])
+    simple = len(approved) == 1 and len(f.split()) <= SHORT and approved[0] not in said and not (done_reg and not checking)
+    reads = bool(llm and approved and not simple)  # Claude reads the whole message instead of a line going out
+    fixed = answered = None if reads or not approved else approved[0]
+    fallback = approved[0] if reads else None
+    st["approved"] = [x.split("\nفيسبوك")[0] for x in approved] if reads else []
+    st["repeat"] = any(x in said for x in approved)
+    st["said"] = (said + [x for x in approved if x not in said])[-12:]
+    if fixed == SAY_HERE:
+        return out + [fixed], st
+    if fixed and st.get("registered") and (checking or done_reg):
+        return out + [fixed], st
+    if st.get("reg") and not reads:
         if fixed:
             return out + [fixed, reg_question(st)], st
         step = reg_step(text, f, st, channel, register)
         if step is not None:
             return out + step, st
-    learned = fill(text, st, is_question=bool(fixed), loose=not llm)
-    if WANT_FORM.search(f) and not learned and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f):
+    learned = fill(text, st, is_question=bool(approved), loose=not llm)
+    wants_form = bool(WANT_FORM.search(f)) and not learned and not st.get("registered") and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f)
+    # "نسجل ازاي" gets the link at once; "التسجيل مش راضي يكمل معايا" is a problem to understand, not a request for the link
+    if wants_form and (not llm or (len(f.split()) <= SHORT and not st["form_sent"] and not TROUBLE.search(f))):
         st["form_sent"], st["asked"] = True, None
         return out + ([fixed] if fixed else []) + [f"سجّل من هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"], st
 
@@ -581,22 +614,26 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         if "؟" not in text and "?" not in text:  # an answer, not a question of theirs: never say it back to them
             reply = trim_echo(reply, s, next((k for k in ORDER if not s.get(k)), None))
         st["misses"] = 0
+        link = [link_line(channel)] if turn.get("send_link") and not st.get("registered") and (wants_form or st["form_sent"]) else []
         if out == [INTRO] and "هادي" in reply:
             out = []  # the model introduced itself in its own words: one introduction is enough
         missing = next((k for k in ORDER if not s.get(k)), None)
         st["asked"] = missing
+        if link:
+            st["form_sent"], st["asked"] = True, None
         if st["form_sent"]:
-            return out + [reply], st
+            return out + [reply] + link, st
         if st.get("reg"):
-            return out + [reply, reg_question(st)], st
-        if not missing:
-            return out + finish(st, channel, register), st
+            return out + [no_question(reply), reg_question(st)], st
+        if not missing:  # the trip is complete. Something they also asked or said is answered first, never dropped
+            told = no_question(reply) if approved or "؟" in text or "?" in text else ""
+            return out + ([told] if told else []) + finish(st, channel, register), st
         return out + ([reply] if re.search(r"[؟?]", reply) else [reply, ASK[missing]]), st
 
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
-        learned = fill(text, st, is_question=bool(fixed), loose=True)
-    if again and not answered:
-        answered = again
+        learned = fill(text, st, is_question=bool(approved), loose=True)
+    if fallback:
+        answered = fallback
     if not answered and not learned:
         answered = next((a for r, a in FAQ if r.search(f)), None)
     if not answered and not learned and THANKS.search(f):

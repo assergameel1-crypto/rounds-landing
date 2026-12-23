@@ -57,4 +57,20 @@ slot(["بالنسبة لي بدور على مشوار"], role="partner"); slot([
 l, s = talk("بكام الاشتراك","طب تقريبا كام يعني"); ok("price asked twice", "ما اتعلنش" in l[1][1][0], l)
 l, s = talk("عمري 17"); ok("minor by age word", s["stopped"], l)
 l, s = talk("هل في application", "كده سجلت صح", "ممكن تشوف انا سجلت ولا لا"); ok("asks if the registration went through", s["handoff"] is None and "تم التسجيل" in l[2][1][0], l)
+# owner, 2026-12-23: «أنا سجلت اللينك ومفيش حد تواصل معايا» got the thank-you line. Claude must read such messages.
+got = []
+def reader(t, st): got.append((t, list(st.get("approved") or []), st.get("registered"), st.get("repeat"))); return {"reply": "حقك علينا، ومتقلقش خالص. أول ما التطبيق ينزل هنتواصل معاك على طول.", "handoff": False}
+W = "أنا سجلت اللينك ومفيش حد تواصل معايا"
+l, s = talk("بدور على مشوار", "من حلوان للمعادي", "4", W, llm=lambda t, st: reader(t, st) if t == W else {"reply": "تمام", "handoff": False}); r = l[-1][1]
+ok("registered and waiting: Claude answers, no canned thanks, no links", r == ["حقك علينا، ومتقلقش خالص. أول ما التطبيق ينزل هنتواصل معاك على طول."] and got[-1][1] == [SAY_WAITING] and got[-1][2], (r, got))
+l, s = talk(W); ok("same, Claude down: the owner's words", l[0][1][-1] == SAY_WAITING and s["handoff"] is None and "facebook" not in str(l), l)
+l, s = talk("انا مسجلة ومحدش كلمني"); ok("same, to a woman", "متقلقيش" in l[0][1][-1] and "معاكي" in l[0][1][-1], l)
+l, s = talk("أنا سجلت", llm=reader); ok("just «I registered»: the short thanks", SAY_DONE in l[0][1], l)
+l, s = talk("سجلت", "طب هتكلموني امتى؟", llm=reader); ok("when will you call me: not read as asking for a person", s["handoff"] is None and not s.get("human_asks") and got[-1][2], (l, got[-1]))
+got.clear(); l, s = talk("انا رايح مدينة نصر كل يوم بس خايف ادفع كتير هو السعر هيبقى كام تقريبا", llm=reader); ok("a longer message with a price in it is read whole, price line as the source", got and got[-1][1] == [SAY_PRICE], (l, got))
+got.clear(); l, s = talk("بكام؟", "بكام؟", llm=reader); ok("the same question again is not answered with the same line", SAY_PRICE in l[0][1] and SAY_PRICE not in l[1][1] and got[-1][3], (l, got))
+l, s = talk("بدور على مشوار من الشروق للتجمع الساعة 7 هو في ناس مسجلة على السكة دي؟", llm=lambda t, st: {"reply": "لسه مش عندي العدد بالظبط. مشوارك منين؟", "handoff": False}); ok("trip complete with a question: the question is answered first", any("مش عندي العدد" in x and "منين" not in x for x in l[0][1]) and s["form_sent"], l)
+l, s = talk("التسجيل مش راضي يكمل معايا", llm=lambda t, st: {"reply": "معلش، جرّب تفتحه من هنا تاني.", "handoff": False, "send_link": True}); ok("a sign-up problem is understood, link comes with the answer", "معلش" in " ".join(l[0][1]) and "signup=1" in l[0][1][-1], l)
+for t in ["بلّغت الفريق وهيردوا عليك", "هنكلمك بكره إن شاء الله", "هنتواصل معاك خلال يومين"]: ok("guard: " + t, guard(t) == "promise", guard(t))
+for t in ["أول ما التطبيق ينزل هنتواصل معاك على طول.", SAY_WAITING]: ok("guard lets it: " + t[:30], guard(t) is None, guard(t))
 print("FAILS", fails); sys.exit(bool(fails))
