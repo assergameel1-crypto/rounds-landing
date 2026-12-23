@@ -30,7 +30,7 @@ ok("greeting answered", c == 200 and "أنا هادي" in r["text"] and len(r["r
 ok("replies joined by blank line", r["text"] == "\n\n".join(r["replies"]))
 c, r = call({**m, "text": "   "})
 ok("empty text gives empty reply", c == 200 and r["text"] == "")
-c, r = call({**m, "text": "عايز اكلم حد"})
+call({**m, "text": "عايز اكلم حد"}); c, r = call({**m, "text": "لا عايز اكلم حد"})
 ok("handoff flagged", r["handoff"] is True, r)
 rows = [json.loads(x) for x in open(d + "/handoffs.jsonl", encoding="utf-8")]
 ok("handoff logged with 3-line summary, no sender id", len(rows) == 1 and len(rows[0]["summary"]) == 3 and "sender" not in rows[0], rows)
