@@ -45,4 +45,6 @@ slot(["عايزة اروح من مدينتي للمعادي وراجعة الس�
 slot(["بالنسبة لي بدور على مشوار"], role="partner"); slot(["ana 3andy 3arabya"], role="car_owner")
 l, s = talk("بكام الاشتراك","طب تقريبا كام يعني"); ok("price asked twice", "ما اتعلنش" in l[1][1][0], l)
 l, s = talk("عمري 17"); ok("minor by age word", s["stopped"], l)
+l, s = talk("هل في application", "كده سجلت صح", "ممكن تشوف انا سجلت ولا لا"); ok("asks if the registration went through", s["handoff"] is None and "تم التسجيل" in l[2][1][0], l)
+st = brain.new_state(); st["handoff"] = "model asked for the team"; ok("registration check answered after a soft handoff", brain.handle("انا سجلت ولا لا", st)[0] == [brain.SAY_REG_CHECK] and brain.handle("طيب", st)[0] == [], st)
 print("FAILS", fails); sys.exit(bool(fails))
