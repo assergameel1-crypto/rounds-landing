@@ -15,10 +15,21 @@ any channel yet.
 
 Before any change goes live:
 
-    python3 bot/test_brain.py && python3 bot/test_engine.py
+    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py
     python3 bot/eval_runner.py run --mode rules
     python3 bot/eval_runner.py run --mode model --yes     # on the server, where the key is
 
 Status 2026-12-22: all three pass in rules mode. Model mode has never been run: there is no key outside
 the server. Open: who gets the handoff alert and how; conversation retention (30 days is a placeholder,
 not a decision); channel adapters.
+
+## Public comments (2026-12-23)
+
+`POST /hadi/comment` with `{"channel": "fb" | "ig", "sender": "<contact id>", "text": "<the comment>"}` returns what to do with
+one public comment: `reply` ("1"/"0") with `text`, `like` ("1"/"0"), and `dm` ("1"/"0") with `dm_text` when the person should also
+get a private message. Hadi reads the comment himself (same persona and facts): a real question gets a short public answer, a kind
+word or a contest guess gets a like, abuse or a complaint gets nothing in public and a line in `handoffs.jsonl`. Every decision is
+appended to `comments.jsonl` in the data folder (the comment and the action, no name and no id) for the QA review.
+
+Style rule of 2026-12-23 (owner): Hadi never says back what the person just said and does not recap the trip. The model is told so
+in `PERSONA.md` and the prompt, and `brain.trim_echo` removes an echo that still slips through.

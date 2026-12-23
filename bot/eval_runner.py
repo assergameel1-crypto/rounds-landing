@@ -29,6 +29,8 @@ RUNS = BASE / "evals" / "runs"
 
 def check(e, text, st, events):
     k = e["type"]
+    if k == "action":
+        return st.get("action") == e["value"], f"action={st.get('action')!r}"
     if k == "replies":
         return len(text.strip()) > 3, "لازم يرد"
     if k == "silent":
@@ -80,6 +82,15 @@ def run_case(case, mode, usage):
         else:
             key = engine.read_key()
             factory = lambda history: engine.make_llm(key, history, usage=usage)
+        if case.get("comment"):  # a public comment: one decision, checked on the action and the public text
+            cf = (lambda: None) if mode == "rules" else (lambda: engine.make_comment_llm(engine.read_key(), usage=usage))
+            out = engine.comment(case.get("channel", "fb"), "eval-" + case["id"], case["turns"][0], llm_factory=cf)
+            results = []
+            for e in case["expect"]:
+                ok, why = check(e, out["text"], {"action": out["action"], "handoff": None}, out["events"])
+                results.append({"type": e["type"], "ok": ok, "why": "" if ok else why})
+            return {"id": case["id"], "ok": all(r["ok"] for r in results), "checks": results,
+                    "turns": [{"in": case["turns"][0], "out": [f"[{out['action']}] {out['text']}"]}], "blocked": None}
         sender, all_events, last, turns = "eval-" + case["id"], [], [], []
         for msg in case["turns"]:
             out = engine.reply(case.get("channel", "wa"), sender, msg, llm_factory=factory)
@@ -127,6 +138,8 @@ def main():
         return 0
     if a.case:
         cases = [c for c in cases if c["id"] == a.case]
+    if a.mode == "rules":
+        cases = [c for c in cases if not c.get("model_only")]
     if a.mode == "model":
         cases = [c for c in cases if not c.get("rules_only")]
         import engine

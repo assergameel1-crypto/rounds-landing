@@ -18,7 +18,7 @@ def run(msgs, result="ok"):
     return saved, st, log
 trip = ["معنديش عربية", "من المعادي للشروق", "9 الصبح"]
 saved, st, log = run(trip)
-ok("trip known: summary then the choice, no link yet", log[-1][-1] == brain.CHOICE_Q and not any("signup=1" in x for x in log[-1]) and not saved, log[-1])
+ok("trip known: the choice with no recap of the trip, no link yet", log[-1] == ["تمام 👌 " + brain.CHOICE_Q] and "المعادي" not in log[-1][0] and not any("signup=1" in x for x in log[-1]) and not saved, log[-1])
 saved, st, log = run(trip + ["هسجل بنفسي"])
 ok("chooses the form: link + follow, nothing saved", "signup=1&src=hadi_wa" in log[-1][0] and log[-1][-1] == brain.FOLLOW and not saved and st["form_sent"], log[-1])
 full = trip + ["كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "01012345678"]

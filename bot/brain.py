@@ -98,7 +98,7 @@ BAD = re.compile(r"سواق|سائق|راكب|ركاب|ركوب|(?:^|\s)[اتي�
 MONEY = re.compile(r"\d[\d,.]*\s*(?:جنيه|ج\.م|egp|%|في الميه|دولار)", re.I)
 PEOPLE = re.compile(r"(?:^|\s)اسر(?:\s|$)|عصام|يونس|المؤسس اسمه|صاحب الشركه اسمه")
 PROMISE = re.compile(r"اضمن لك|نضمن|مضمون|اكيد هتلاقي|اول 100|3 شهور")
-LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|io|me)\b\S*", re.I)
+LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|io|me|ly|co|app|link|gl|cc|xyz|info|site|online)\b\S*|\b[\w-]+\.[a-z]{2,6}/\S*", re.I)
 
 
 def guard(text):
@@ -353,11 +353,8 @@ def finish(st, channel, register):
     """All trip details known: offer the chat or the form (owner, 2026-12-22); without a writer, the form only."""
     if not register:
         return [closing(st, channel), FOLLOW]
-    s = st["slots"]
-    to = "لل" + s["to"][2:] if s["to"].startswith("ال") else "ل" + s["to"]
-    t = s["time"]
     st["reg"], st["asked"] = {"stage": "choice"}, None
-    return [f"تمام، مشوارك من {s['from']} {to}" + (f"، و{t}." if t.startswith("مواعيد") else f" الساعة {t}."), CHOICE_Q]
+    return ["تمام 👌 " + CHOICE_Q]  # owner, 2026-12-23: no recap of what the person just said
 
 
 def reg_question(st):
@@ -379,11 +376,43 @@ def next_question(st):
 
 def closing(st, channel):
     st["form_sent"] = True
-    s = st["slots"]
-    to = "لل" + s["to"][2:] if s["to"].startswith("ال") else "ل" + s["to"]
-    t = s["time"]
-    line = f"تمام، مشوارك من {s['from']} {to}" + (f"، و{t}." if t.startswith("مواعيد") else f" الساعة {t}.")
-    return f"{line}\nفاضل خطوة واحدة: سجّل بياناتك هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"
+    return f"تمام 👌 فاضل خطوة واحدة: سجّل بياناتك هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"
+
+
+# ---- No echo (owner, 2026-12-23): «تمام انت رايح المعادي، هتروح المعادي من فين؟» is tiresome ----
+# The model is told not to repeat what the person said; this is the net under it. An opening sentence
+# that only says back a place or time we already hold is dropped (its first word stays: «تمام،»), and a
+# question that carries such a value is replaced by the plain question.
+ACK = re.compile(r"^(تمام|حلو|ماشي|جميل|اوك|أوك|عظيم|ممتاز|يبقى|يعني|كده|سجّلت|سجلت|فهمت|فاهم)(?=[\s،,.!]|$)")
+KEEP_ACK = {"تمام", "حلو", "ماشي", "جميل", "عظيم", "ممتاز"}
+
+
+def trim_echo(reply, slots, missing):
+    vals = [fold(slots[k]) for k in ("from", "to", "time") if slots.get(k) and len(fold(slots[k])) >= 2]
+    if not vals:
+        return reply
+    parts = [p.strip() for p in re.split(r"(?<=[.!؟?…])\s+|\n+", reply.strip()) if p.strip()]
+    has = lambda p: any(v in fold(p) for v in vals)
+    kept, ack, changed = [], "", False
+    for i, p in enumerate(parts):
+        asks = bool(re.search(r"[؟?]", p))
+        if asks and has(p) and missing and i == len(parts) - 1:
+            m = ACK.match(p)
+            ack = ack or (m.group(1) if m and m.group(1) in KEEP_ACK else "")
+            kept.append(ASK[missing])
+            changed = True
+        elif not asks and has(p) and ACK.match(p):
+            w = ACK.match(p).group(1)
+            ack = ack or (w if w in KEEP_ACK else "")
+            changed = True
+        else:
+            kept.append(p)
+    if not changed:
+        return reply
+    if not kept:
+        return (ack or "تمام") + " 👌"
+    out = " ".join(kept)
+    return f"{ack}، {out}" if ack and not ACK.match(out) else out
 
 
 def place(s):
@@ -527,6 +556,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             st["handoff_note"] = str(turn.get("reason") or "")[:200]
             return hand("model asked for the team", "مش عايز أقولك معلومة غلط. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
         reply = turn["reply"].strip()
+        if "؟" not in text and "?" not in text:  # an answer, not a question of theirs: never say it back to them
+            reply = trim_echo(reply, s, next((k for k in ORDER if not s.get(k)), None))
         st["misses"] = 0
         if out == [INTRO] and "هادي" in reply:
             out = []  # the model introduced itself in its own words: one introduction is enough
@@ -569,3 +600,65 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         elif not (answered and pending == st["asked"]):  # owner, 2026-12-22: do not repeat the same question after every answer
             out.append(q)
     return out, st
+
+
+# ---- Public comments on the Rounds pages (owner, 2026-12-23) ----
+# Hadi reads every comment himself: a real question gets a short public answer, a kind word gets a like,
+# anything hostile or sensitive goes to the team with no public reply (never argue in public).
+# comment(text, llm) -> {"action": "reply" | "like" | "none" | "handoff", "text": str, "dm": bool}
+NICE = rx("حلو", "حلوه", "جميل", "جميله", "ممتاز", "تحفه", "بالتوفيق", "ربنا يوفق", "موفقين", "عظيم", "برافو", "جامد", "جامده", "رائع", "رائعه",
+          "شكرا", "تسلم", "ما شاء الله", "ماشاء الله", "احسنت", "great", "nice", "good luck")
+GUESS = re.compile(r"\D{0,15}\d{1,5}\D{0,15}")  # a bare number: a guess in the price contest
+COMMENT_MAX = 280
+COMMENT_NO_DM = rx("واتس", "رقم", "اتصل", "كلمني", "كلموني")
+
+
+def comment_rules(text):
+    """The answer without a model: used first for what needs no judgement, and as the fallback."""
+    f = fold(text)
+    if not f or not re.search(r"[^\W\d_]", f):  # emoji, stickers, numbers only
+        return {"action": "like", "text": "", "dm": False}
+    if DANGER.search(f) or ANGRY.search(f) or BAD_PUBLIC.search(f):
+        return {"action": "handoff", "text": "", "dm": False}
+    if GUESS.fullmatch(f):
+        return {"action": "like", "text": "", "dm": False}
+    return None
+
+
+BAD_PUBLIC = rx("نصب", "نصاب", "حرامي", "كدب", "كداب", "فاشل", "زباله", "~(?:^|\\s)(?:scam|fake)(?:\\s|$)")
+
+
+def comment_fallback(text):
+    """Model down or its reply blocked: a known question still gets its fixed answer, a kind word its like."""
+    f = fold(text)
+    if PRICE.search(f):
+        return {"action": "reply", "text": SAY_PRICE, "dm": False}
+    if LAUNCH.search(f):
+        return {"action": "reply", "text": "التطبيق نازل قريب جداً إن شاء الله 🙌 تابعنا هنا عشان تعرف أول واحد.", "dm": False}
+    for r, a in FAQ:
+        if r.search(f) and not guard(a) and len(a) <= COMMENT_MAX:
+            return {"action": "reply", "text": a, "dm": False}
+    if NICE.search(f) and "؟" not in text and "?" not in text:
+        return {"action": "like", "text": "", "dm": False}
+    return {"action": "none", "text": "", "dm": False}
+
+
+def comment(text, llm=None):
+    text = str(text or "").strip()[:1000]
+    fixed = comment_rules(text)
+    if fixed:
+        return fixed
+    turn = None
+    if llm:
+        try:
+            turn = llm(text)
+        except Exception:
+            turn = None
+    if not isinstance(turn, dict) or turn.get("action") not in ("reply", "like", "none", "handoff"):
+        return comment_fallback(text)
+    action, reply = turn["action"], str(turn.get("reply") or "").strip()
+    if action == "reply":
+        if guard(reply) or len(reply) > COMMENT_MAX or "هادي" in reply:
+            return comment_fallback(text)
+        return {"action": "reply", "text": reply, "dm": bool(turn.get("dm"))}
+    return {"action": action, "text": "", "dm": bool(turn.get("dm")) and action == "like"}

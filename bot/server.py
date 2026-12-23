@@ -132,6 +132,44 @@ def handle(body, llm_factory=None):
                  "menu": "1" if out.get("menu") else "0"}
 
 
+_seen_comments = {}  # comment key -> when (memory only): the provider can deliver one comment twice
+
+
+def handle_comment(body, llm_factory=None):
+    """A public comment on a Rounds post. -> what the provider should do: answer in public, like, or nothing.
+
+        POST /comment   body {"channel": "fb" | "ig", "sender": "<contact id>", "text": "<the comment>"}
+        ->  {"action": "reply|like|none", "reply": "1|0", "like": "1|0", "text": "...", "dm": "1|0", "dm_text": "..."}
+
+    A reply is also liked. Flags are "1"/"0", never empty (Manychat keeps the old value for an empty one)."""
+    channel, sender, text = str(body.get("channel", "")), str(body.get("sender", "")).strip(), body.get("text")
+    if channel not in ("fb", "ig") or not sender or len(sender) > 80 or not isinstance(text, str):
+        return 400, {"error": "bad request"}
+    text = text.strip()[:1000]
+    quiet = {"action": "none", "reply": "0", "like": "0", "text": "", "dm": "0", "dm_text": ""}
+    if not text or PLACEHOLDER.fullmatch(text) or (ALLOW and channel not in OPEN and sender not in ALLOW):
+        return 200, quiet
+    key, now = hashlib.sha256(f"{channel}:{sender}:{text}".encode()).hexdigest(), time.time()
+    with chat_lock("c:" + channel + ":" + sender):
+        if now - _seen_comments.get(key, 0) < 3600:
+            return 200, quiet
+        if len(_seen_comments) > 5000:
+            _seen_comments.clear()
+        _seen_comments[key] = now
+        out = engine.comment(channel, sender, text, llm_factory=llm_factory)
+    for ev in out["events"]:
+        if ev.get("type") == "handoff":
+            log_handoff(ev)
+    action = out["action"] if out["action"] in ("reply", "like") else "none"
+    memory.DATA.mkdir(parents=True, exist_ok=True)
+    with (Path(memory.DATA) / "comments.jsonl").open("a", encoding="utf-8") as f:  # for the QA review: no name, no id
+        f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()), "channel": channel, "comment": text[:300],
+                            "action": out["action"], "reply": out["text"]}, ensure_ascii=False) + "\n")
+    return 200, {"action": action, "reply": "1" if action == "reply" else "0", "like": "1" if action in ("reply", "like") else "0",
+                 "text": out["text"], "dm": "1" if out["dm"] else "0", "dm_text": out["dm_text"],
+                 "handoff": any(ev.get("type") == "handoff" for ev in out["events"])}
+
+
 def log_handoff(ev):
     row = {"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()), "channel": ev.get("channel"),
            "reason": ev.get("reason"), "summary": ev.get("summary")}
@@ -159,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {"ok": True}) if self.path == "/health" else self.send(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path != "/reply":
+        if self.path not in ("/reply", "/comment"):
             return self.send(404, {"error": "not found"})
         given = self.headers.get("X-Hadi-Token", "")
         if not TOKEN or not hmac.compare_digest(given.encode(), TOKEN.encode()):
@@ -171,7 +209,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n).decode("utf-8"))
             if not isinstance(body, dict):
                 return self.send(400, {"error": "bad request"})
-            code, obj = handle(body)
+            code, obj = handle_comment(body) if self.path == "/comment" else handle(body)
         except (ValueError, UnicodeDecodeError):
             return self.send(400, {"error": "bad request"})
         except Exception:  # never leak details; the provider just sends nothing
