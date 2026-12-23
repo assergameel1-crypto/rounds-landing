@@ -86,14 +86,20 @@ def log_campaign(ref, text, now=None):
 _camp = {"mtime": None, "rows": {}}
 
 
+def local_phone(phone):
+    """Any way the provider writes an Egyptian mobile -> 01xxxxxxxxx, or None."""
+    d = re.sub(r"\D", "", str(phone or ""))
+    d = d[2:] if d.startswith("0020") else d
+    d = "0" + d[2:] if d.startswith("20") and len(d) == 12 else d
+    return d if re.fullmatch(r"01[0125]\d{8}", d) else None
+
+
 def campaign_lead(phone):
     """Who a phone number is in the leads campaign -> {"ref", "early", "matched"} or None.
     campaign_leads.json is written on the server by campaign_leads.sh from the registrations: one entry
     per person, keyed by the SHA-256 of their number (01xxxxxxxxx), so the file holds no names or numbers."""
-    d = re.sub(r"\D", "", str(phone or ""))
-    d = d[2:] if d.startswith("0020") else d
-    d = "0" + d[2:] if d.startswith("20") and len(d) == 12 else d
-    if not re.fullmatch(r"01[0125]\d{8}", d):
+    d = local_phone(phone)
+    if not d:
         return None
     f = DATA / "campaign_leads.json"
     try:

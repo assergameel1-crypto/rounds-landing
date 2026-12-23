@@ -67,7 +67,7 @@
       if (!r.ok) throw new Error(String(r.status));
       const today = cairoDay(new Date());
       await loadAiPlaces();
-      all = (await r.json()).map((x) => ({ ...x, day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today), fromA: areaOf(x.from_place), toA: areaOf(x.to_place) }));
+      all = (await r.json()).map((x) => ({ ...x, source: (x.source || '').replace(/^(hadi_[a-z]{2})_[a-z0-9]{8}$/, '$1'), day: cairoDay(new Date(x.created_at)), age: ageOf(x.birth_date, today), fromA: areaOf(x.from_place), toA: areaOf(x.to_place) }));
       // Who brought whom: ?src=ref_<code> points to the person whose WhatsApp link was used.
       const byCode = new Map(all.filter((x) => x.ref_code).map((x) => [x.ref_code, x.name]));
       all.forEach((x) => { const m = /^ref_([a-z0-9]{6})$/.exec(x.source || ''); x.refBy = m ? (byCode.get(m[1]) || 'حد سجّل قبل كده') : ''; x.refCodeUsed = m ? m[1] : ''; });

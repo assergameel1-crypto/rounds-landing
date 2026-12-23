@@ -129,3 +129,17 @@ grant select, insert on api.ai_reports to leads_ai;
 grant usage on sequence api.ai_reports_id_seq to leads_ai;
 grant select on api.place_ai, api.ai_reports to leads_reader;
 notify pgrst, 'reload schema';
+
+-- Hadi's follow-up (added 2026-12-23): ten minutes after he sends someone the form link he asks one yes/no
+-- question: did this chat's link, or this chat's own number, register? Each chat's link carries its own
+-- random code (?src=hadi_<channel>_<code>). The answer is only true or false, never a row. PostgREST is
+-- reachable inside the Docker network only; the landing Nginx passes nothing but the insert.
+create or replace function api.is_registered(p_code text default null, p_phone text default null)
+returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select exists (select 1 from api.leads
+                 where (p_code ~ '^[a-z0-9]{8}$' and source ~ ('^hadi_[a-z]{2}_' || p_code || '$'))
+                    or (p_phone ~ '^01[0125][0-9]{8}$' and phone = p_phone))
+$$;
+revoke all on function api.is_registered(text, text) from public;
+grant execute on function api.is_registered(text, text) to leads_anon;
+notify pgrst, 'reload schema';

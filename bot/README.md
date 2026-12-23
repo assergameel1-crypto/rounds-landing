@@ -15,7 +15,7 @@ any channel yet.
 
 Before any change goes live:
 
-    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py
+    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py
     python3 bot/eval_runner.py run --mode rules
     python3 bot/eval_runner.py run --mode model --yes     # on the server, where the key is
 
@@ -43,3 +43,15 @@ The messaging provider can post only one fixed public reply under every comment,
 posts Hadi's decision. It is off until `hadi.env` sets `HADI_COMMENTS_MODE` (`dry` decides and logs only, `live` posts)
 and a Page access token with `pages_read_engagement`, `pages_read_user_content` and `pages_manage_engagement` is saved
 in `ai-data/meta_page.token` on the server. Nothing written before its first start is answered. Not yet run against Meta.
+
+## The reminder after the form link (2026-12-23)
+
+Owner: when someone says they will register themselves and gets the link, look ten minutes later; if they did not register,
+say so once and offer to finish in the chat. How it works:
+
+1. Every form link Hadi sends carries that chat's own code: `?src=hadi_wa_<8 characters>` (shown as `hadi_wa` on the team page).
+2. `/reply` returns `"followup": "1"` while a link is out and nothing says how it ended. The provider then waits ten minutes and
+   posts `{"channel", "sender", "lead": {"phone"}}` to `/followup`, which returns `send` ("1"/"0") and `text`.
+3. `/followup` asks the database one yes/no question (`api.is_registered`: this chat's code, or on WhatsApp its own number).
+   Registered, still writing, said "later", handed to the team, asked us to stop, already reminded, or could not check: nothing is sent.
+4. A yes to the reminder starts the registration in the chat; the trip is asked first if it is not known yet.
