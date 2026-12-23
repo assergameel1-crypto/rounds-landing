@@ -14,17 +14,13 @@
   p{margin:0;color:#55707d;font-size:13px;line-height:1.7}
 </style>
 <script>
-// Short link to the Rounds WhatsApp chat. ?m= picks the ready first message (v: video posts, tt: TikTok ad).
+// Short link to the Rounds WhatsApp chat. ?m= picks the ready first message (v: video posts).
 var messages = {
-  v: 'أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري',
-  tt: 'أهلاً، شفتكم على تيك توك وبدوّر على مشوار'
+  v: 'أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري'
 };
 var text = messages[new URLSearchParams(location.search).get('m')] || 'أهلاً، عايز أسجّل مشواري في راوندز';
 var query = '201278301122?text=' + encodeURIComponent(text);
-// TikTok's in-app browser can stop a page from jumping to another app by itself, so there the page stays
-// with the button on it. Everywhere else it goes straight to the chat.
-var inTikTok = /tiktok|musical_ly|bytedance|trill/i.test(navigator.userAgent);
-if (!inTikTok) location.replace('https://wa.me/' + query);
+location.replace('https://wa.me/' + query);
 </script>
 <noscript><meta http-equiv="refresh" content="0;url=https://wa.me/201278301122"></noscript>
 </head>
@@ -35,13 +31,6 @@ if (!inTikTok) location.replace('https://wa.me/' + query);
 <p>راوندز منتج من جبريا للتكنولوجيا<br>سجل تجاري 312917 · بطاقة ضريبية 100-938-353</p>
 <script>
 document.getElementById('go').href = 'https://wa.me/' + query;
-if (inTikTok) {
-  // Try to open WhatsApp at once; if the app refuses, only this hidden frame fails and the button is still there.
-  var f = document.createElement('iframe');
-  f.style.display = 'none';
-  f.src = 'whatsapp://send?phone=201278301122&text=' + encodeURIComponent(text);
-  document.body.appendChild(f);
-}
 </script>
 </body>
 </html>
