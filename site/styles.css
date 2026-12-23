@@ -1114,6 +1114,8 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 .region--cta .region-body { display: grid; gap: 14px; justify-items: start; }
 .download-actions .btn-lg, .download-actions .btn { min-height: 56px; padding-inline: 28px; font-size: 18px; }
 .bottom-nav .bn-signup { flex: 1; min-height: 50px; justify-content: center; font-size: 16px; }
+.bottom-nav .bn-wa { min-height: 50px; padding: 0; justify-content: center; color: var(--brand-deep); }
+.bottom-nav .bn-wa .icon { width: 24px; height: 24px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.55; color: var(--navy); margin-top: 6px; cursor: pointer; }
 .check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand, #087f79); flex: none; }
 .check input[aria-invalid="true"] { outline: 2px solid #c0392b; outline-offset: 2px; }
@@ -1126,7 +1128,7 @@ html:has(#signup[open]) .bottom-nav { transform: translateY(120%); pointer-event
 .signup-sheet { position: relative; overflow-x: clip; }
 /* Arrows point the way the text reads: left in Arabic, right in English. */
 .icon:has(> use[href="#i-arrow"]) { transform: scaleX(var(--dir)); }
-.bottom-nav { grid-template-columns: 1fr; }
+.bottom-nav { grid-template-columns: 1fr 50px; }
 .download .download-actions .btn-primary { background: var(--bright, #1DBBB2); color: #0F2C47; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .download .download-actions .btn-primary:hover { background: #7FE3DC; }
 
