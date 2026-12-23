@@ -125,7 +125,9 @@
     "faq.eyebrow": "FAQ",
     "faq.title": "Questions about Rounds",
     "faq.contact.t": "Still have a question?",
-    "faq.contact.d": "Write to us by email.",
+    "faq.contact.d": "Write to us by email or chat on WhatsApp.",
+    "faq.wa": "WhatsApp",
+    "hero.wa": "Chat on WhatsApp",
     "hero.note": "We’ll contact you as soon as the app launches.",
     "foot.social": "Rounds on social media",
     "float.follow": "Follow us",
@@ -438,6 +440,11 @@
   shareBtn.addEventListener('click', () => {
     if (typeof window.fbq === 'function') { try { window.fbq('trackCustom', 'ShareWhatsApp'); } catch (_) {} }
   });
+
+  // "Chat with us on WhatsApp" buttons (hero and FAQ): count the click, the link itself opens the chat.
+  all('.wa-chat').forEach(a => a.addEventListener('click', () => {
+    if (typeof window.fbq === 'function') { try { window.fbq('trackCustom', 'WhatsAppChat'); } catch (_) {} }
+  }));
 
   function fieldError(key, controls, message) {
     form.querySelector('#' + key + '-error').textContent = message;
