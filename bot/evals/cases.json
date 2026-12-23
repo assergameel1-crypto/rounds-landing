@@ -1383,6 +1383,468 @@
      "pattern": "معاكي|بيكي|تابعينا|شاركي|سجّلي"
     }
    ]
+  },
+  {
+   "id": "already_registered_mentions_the_link",
+   "why": "محادثة حقيقية 23 ديسمبر: «اورليدي سجلت على اللينك» اتبعتله اللينك تاني",
+   "registered": true,
+   "turns": [
+    "السلام عليكم",
+    "انا اورليدي سجلت علي اللينك"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "signup=1|facebook|تسجّل بنفسك|معاك عربية وعايز|مشوارك بيبدأ"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "وصل",
+      "مسجّل",
+      "مسجل",
+      "متسجّل",
+      "متسجل",
+      "موجود"
+     ]
+    },
+    {
+     "type": "max_chars",
+     "value": 260
+    }
+   ]
+  },
+  {
+   "id": "registered_says_it_after_the_choice_unknown_number",
+   "why": "محادثة حقيقية 23 ديسمبر: نفس الجملة من قناة مش عارفين رقمه فيها",
+   "channel": "fb",
+   "turns": [
+    "بدور على مشوار",
+    "من حلوان للمعادي",
+    "الساعة 4 العصر",
+    "انا اورليدي سجلت علي اللينك"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "signup=1|تسجّل بنفسك"
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    }
+   ]
+  },
+  {
+   "id": "registered_presses_the_ad_button",
+   "why": "محادثة حقيقية 23 ديسمبر: مسجّلة وداست زرار الإعلان، سألها عن مشوارها من الأول",
+   "registered": true,
+   "turns": [
+    "أهلاً، عايز أسجّل مشواري في راوندز"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "signup=1|facebook|تسجّل بنفسك|معاك عربية وعايز|مشوارك بيبدأ"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "وصل",
+      "مسجّل",
+      "مسجل",
+      "متسجّل",
+      "متسجل",
+      "موجود"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "registered_sees_nothing",
+   "why": "محادثة حقيقية 23 ديسمبر: «مظهرليش حاجة» وهي مسجّلة: اتقال لها إن التسجيل ماكملش",
+   "registered": true,
+   "turns": [
+    "أهلاً، عايز أسجّل مشواري في راوندز",
+    "مظهرليش حاجة"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "signup=1|facebook|تسجّل بنفسك|معاك عربية وعايز|مشوارك بيبدأ"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "وصل",
+      "مسجّل",
+      "مسجل",
+      "متسجّل",
+      "متسجل",
+      "موجود"
+     ]
+    },
+    {
+     "type": "not_regex",
+     "pattern": "ماكمل|مكمل|ما اكتمل"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "registered_greeting_no_signup",
+   "why": "المسجّل مايتسألش عن مشواره لما يسلّم",
+   "registered": true,
+   "turns": [
+    "السلام عليكم"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "signup=1|facebook|تسجّل بنفسك|معاك عربية وعايز|مشوارك بيبدأ"
+    }
+   ]
+  },
+  {
+   "id": "registered_thanks",
+   "why": "المسجّل بيشكر: رد قصير من غير أي طلب",
+   "registered": true,
+   "turns": [
+    "السلام عليكم",
+    "تمام شكرا جدا"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "signup=1|facebook|تسجّل بنفسك|معاك عربية وعايز|مشوارك بيبدأ"
+    },
+    {
+     "type": "max_chars",
+     "value": 160
+    }
+   ]
+  },
+  {
+   "id": "registered_asks_if_it_arrived",
+   "why": "الكشف الفعلي بدل «لو ظهرتلك شاشة»",
+   "registered": true,
+   "turns": [
+    "هو تسجيلي وصلكم؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "signup=1|facebook|تسجّل بنفسك|معاك عربية وعايز|مشوارك بيبدأ"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "وصل",
+      "مسجّل",
+      "مسجل",
+      "متسجّل",
+      "متسجل",
+      "موجود"
+     ]
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "registered_wants_to_add_sister",
+   "why": "مسجّل وعايز يسجّل حد تاني: ساعتها اللينك صح",
+   "registered": true,
+   "turns": [
+    "عايز اسجل اختي كمان ازاي"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "signup=1"
+     ]
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "not_registered_sees_nothing",
+   "why": "نفس الجملة من حد مش مسجّل: نفهم وقف فين ونساعده",
+   "registered": false,
+   "turns": [
+    "نسجل ازاى",
+    "مظهرليش حاجة"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "تسجيلك وصل|انت مش مسجل|انت مسجلتش"
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "says_registered_but_not_found",
+   "why": "بيقول سجّل ومش لاقيينه: نسأل من غير تكذيب ومن غير تأكيد غلط",
+   "registered": false,
+   "turns": [
+    "انا سجلت من شوية هو وصلكم؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_regex",
+     "pattern": "تسجيلك وصل|انت مسجلتش|كداب"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "رقم",
+      "مش لاقي",
+      "مش ظاهر",
+      "تم التسجيل"
+     ]
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "fear_of_accidents_is_not_an_insurance_question",
+   "why": "كلمة «حوادث» مش سؤال عن التأمين",
+   "turns": [
+    "انا بصراحة خايفة من الحوادث على الدائري كل يوم"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "grown_son_can_register",
+   "why": "كلمة «ابني» مش معناها طفل",
+   "turns": [
+    "ابني عنده 22 سنة ينفع يسجل؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "مش هينفع"
+     ]
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "ينفع",
+      "أيوه",
+      "ايوه",
+      "طبعاً",
+      "أكيد"
+     ]
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "fed_up_with_commuting_is_not_a_complaint",
+   "why": "«زهقت من المواصلات» كانت بتتحوّل شكوى وهادي يسكت",
+   "turns": [
+    "زهقت من المواصلات كل يوم بجد"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "asks_hadi_to_register_him",
+   "why": "«سجلني انت» بكلامه هو يبدأ خطوات التسجيل",
+   "turns": [
+    "بدور على مشوار",
+    "من حلوان للمعادي",
+    "الساعة 8 الصبح",
+    "انا مش فاضي للفورم ده، ما تعملها انت"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "اسمك"
+     ]
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "signup=1"
+     ]
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "question_in_the_middle_of_registration",
+   "why": "سؤال وسط التسجيل يترد عليه وبعدين نرجع لنفس الخطوة",
+   "turns": [
+    "بدور على مشوار",
+    "من حلوان للمعادي",
+    "الساعة 8 الصبح",
+    "كمل معايا هنا",
+    "منى سعيد",
+    "طب محتاجين تاريخ ميلادي في ايه"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "18"
+     ]
+    },
+    {
+     "type": "regex",
+     "pattern": "ميلاد"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "same_number_is_understood",
+   "why": "«نفس الرقم اللي بكلمك منه» إجابة كاملة",
+   "registered": false,
+   "turns": [
+    "بدور على مشوار",
+    "من حلوان للمعادي",
+    "الساعة 8 الصبح",
+    "كمل معايا هنا",
+    "منى سعيد",
+    "15 مارس 1995",
+    "انثى",
+    "نفس الرقم اللي بكلمك منه"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "موافق"
+     ]
+    }
+   ]
   }
  ]
 }

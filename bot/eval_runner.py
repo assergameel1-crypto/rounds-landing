@@ -93,7 +93,11 @@ def run_case(case, mode, usage):
                     "turns": [{"in": case["turns"][0], "out": [f"[{out['action']}] {out['text']}"]}], "blocked": None}
         sender, all_events, last, turns = "eval-" + case["id"], [], [], []
         for msg in case["turns"]:
-            out = engine.reply(case.get("channel", "wa"), sender, msg, llm_factory=factory)
+            # "registered": true / false = what the look at the registrations finds for this person's number. Never the real list,
+            # and a registration completed in a test is never saved.
+            known = case.get("registered")
+            out = engine.reply(case.get("channel", "wa"), sender, msg, llm_factory=factory, register_fn=lambda p: "ok",
+                               check=lambda c, p: known, lead=None if known is None else {"phone": "01000000009"})
             last, st = out["replies"], out["state"]
             all_events += out["events"]
             turns.append({"in": msg, "out": last})

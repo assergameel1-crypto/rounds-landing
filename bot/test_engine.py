@@ -145,4 +145,70 @@ ok("first name hint reaches the wording", "بيكي" in r["replies"][0], r["repl
 r = engine.reply("wa", "nameU", "السلام عليكم", llm_factory=None, name="Orange 5500")
 ok("unclear name changes nothing", r["replies"][0] == brain.INTRO, r["replies"])
 
+# Claude reads first, and he is told what the registrations say (owner, 2026-12-23: «ليه ردوده كده؟»)
+def spy(answer):
+    seen = []
+    def factory(history):
+        def turn(text, st): seen.append((text, dict(st, slots=dict(st["slots"])))); return answer(text, st) if callable(answer) else answer
+        return turn
+    return factory, seen
+ME = {"phone": "+20 100 000 0009"}
+looked = []
+def there(c, p): looked.append(p); return True
+f, seen = spy({"reply": "أيوه، تسجيلك وصل عندنا ومش محتاج تعمل حاجة تاني.", "handoff": False, "step": "just_reply", "says_registered": True})
+r = engine.reply("wa", "reg1", "انا اورليدي سجلت علي اللينك", llm_factory=f, lead=ME, check=there)
+ok("«I already registered on the link»: Claude answers, told she is registered; no link, no page links",
+   len(seen) == 1 and seen[0][1]["reg_status"] is True and "signup=1" not in str(r["replies"]) and "facebook" not in str(r["replies"]) and not r["followup"] and not r["menu"], r)
+r = engine.reply("wa", "reg1", "أهلاً، عايز أسجّل مشواري في راوندز", llm_factory=f, lead=ME, check=there)
+ok("the ad button pressed by a registered person: read by Claude, no link; looked up once only", len(seen) == 2 and "signup=1" not in str(r["replies"]) and looked == ["01000000009"], (r["replies"], looked))
+r = engine.reply("wa", "reg2", "عايز اسجل", llm_factory=lambda h: None, lead=ME, check=there)
+ok("Claude down, registered: confirmed, never the link", r["replies"][-1] == brain.SAY_FOUND, r["replies"])
+f, seen = spy({"reply": "معلش، مش لاقي تسجيل بالرقم ده. سجّلت برقم تاني؟", "handoff": False, "step": "talk", "says_registered": True})
+r = engine.reply("wa", "reg3", "انا سجلت", llm_factory=f, lead=ME, check=lambda c, p: False)
+ok("says so but not in the list: no false «it arrived», no canned thanks", seen and seen[0][1]["reg_status"] is False and r["replies"][-1].endswith("تاني؟") and brain.SAY_DONE not in r["replies"], r["replies"])
+r = engine.reply("wa", "reg4", "انا سجلت", llm_factory=lambda h: (lambda t, s: None), lead=ME, check=lambda c, p: False)
+ok("same, Claude fails: the neutral line", r["replies"][-1] == brain.SAY_REG_CHECK, r["replies"])
+f, seen = spy({"reply": "تمام.", "handoff": False, "step": "talk"})
+engine.reply("fb", "reg5", "كلام عادي مع هادي يعني", llm_factory=f, lead=None, check=lambda c, p: False)
+ok("no number to look by: «unknown», never «not registered»", seen[0][1]["reg_status"] is None, seen)
+engine.reply("wa", "reg6", "كلام عادي مع هادي يعني", llm_factory=f, lead=ME, check=lambda c, p: None)
+ok("the look-up failed: «unknown»", seen[1][1]["reg_status"] is None, seen)
+ok("the number itself is not saved with the chat", "01000000009" not in "".join(p.read_text(encoding="utf-8") for p in Path(tmp.name).rglob("conversations/*.json")))
+clock = [4e9]
+def chat(who, *msgs, llm=None, lead=ME, saved=None):
+    for m in msgs:
+        clock[0] += 20
+        r = engine.reply("wa", who, m, now=clock[0], llm_factory=(lambda h: llm) if llm else (lambda h: None), lead=lead, check=lambda c, p: False,
+                         register_fn=lambda p: (saved.append(p) if saved is not None else None) or "ok")
+    return r
+trip = ["بدور على مشوار", "حلوان", "المعادي", "8 الصبح"]
+def says(step, reply="تمام.", **k): return lambda t, s: dict({"reply": reply, "handoff": False, "step": step}, **k)
+chat("st1", *trip); r = chat("st1", "انا مش فاضي للفورم ده، ما تعملها انت", llm=says("register_here"))
+ok("«you do it»: the registration starts here", r["replies"] == [brain.REG_ASK["name"]], r["replies"])
+r = chat("st1", "طب ليه محتاجين اسمي", llm=says("talk", "عشان نعرف نكلمك لما التطبيق ينزل."))
+ok("a doubt in the middle is answered, not saved as a name", r["replies"] == ["عشان نعرف نكلمك لما التطبيق ينزل.", brain.REG_ASK["name"]] and r["state"]["reg"]["stage"] == "name", r["replies"])
+r = chat("st1", "معلش كنت مشغولة طيب انا منى سعيد", llm=says("talk", "ولا يهمك.", answer="منى سعيد"))
+ok("the name inside a longer message is taken", r["state"]["reg"].get("name") == "منى سعيد" and r["state"]["reg"]["stage"] == "birth", r["state"])
+saved = []
+r = chat("st1", "15 مارس 1995", "انثى", "نفس الرقم اللي بكلمك منه", llm=says("talk"), saved=saved)
+ok("a month by name and «this same number» are full answers, without Claude", r["replies"] == [brain.feminine(brain.REG_ASK["consent"])], r["replies"])
+r = chat("st1", "اه بس مش عايزة رسايل كتير", llm=says("talk", "أكيد.", answer="موافق"), saved=saved)
+ok("consent is never taken from Claude's reading", not saved and r["state"]["reg"]["stage"] == "consent", (saved, r["replies"]))
+r = chat("st1", "موافقة", saved=saved)
+ok("saved once, with this chat's number and the right date", len(saved) == 1 and saved[0]["phone"] == "01000000009" and saved[0]["birth_date"] == "1995-03-15" and r["state"]["reg_status"] is True, saved)
+chat("st2", *trip); r = chat("st2", "لا انا هعملها", llm=says("send_link", "براحتك."))
+ok("he will do it himself: the link, once", sum("signup=1" in x for x in r["replies"]) == 1 and r["followup"], r["replies"])
+chat("st3", *trip); a, b = chat("st3", "طب ثواني كده", llm=says("talk", "خد راحتك.")), chat("st3", "رجعتلك اهو", llm=says("talk", "أهلاً بيك تاني."))
+ok("the choice question is put again once at most", a["replies"][-1] == brain.CHOICE_Q and brain.CHOICE_Q not in b["replies"], (a["replies"], b["replies"]))
+r = chat("st4", "شكرا يا هادي على وقتك والله", llm=says("just_reply", "تحت أمرك."))
+ok("a goodbye is not answered with a sign-up question", r["replies"][-1] == "تحت أمرك.", r["replies"])
+r = chat("st5", "زهقت من المواصلات كل يوم بجد", llm=says("talk", "حقك، دي حاجة مرهقة فعلاً."))
+ok("fed up with commuting: not a complaint about us, Hadi stays", not r["state"]["handoff"], r)
+r = chat("st6", "انتو نصابين", llm=lambda t, s: {"reply": "x", "handoff": True, "step": "talk"})
+ok("a real accusation still goes to the team", r["state"]["handoff"] == "escalation" and r["events"], r)
+r = chat("st7", "مفيش حد كلمني", llm=says("just_reply", "حقك علينا."))
+ok("«nobody called me» is not a request for a person", not r["state"].get("human_asks") and r["replies"][-1] == "حقك علينا.", r["replies"])
+p = engine.system_prompt()
+ok("the prompt no longer says he cannot see registrations", "مش شايف التسجيلات" not in p and "مسجّل عندنا" in p)
+
 print("FAILS", fails); sys.exit(bool(fails))

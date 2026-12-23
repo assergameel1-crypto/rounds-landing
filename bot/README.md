@@ -55,3 +55,18 @@ say so once and offer to finish in the chat. How it works:
 3. `/followup` asks the database one yes/no question (`api.is_registered`: this chat's code, or on WhatsApp its own number).
    Registered, still writing, said "later", handed to the team, asked us to stop, already reminded, or could not check: nothing is sent.
 4. A yes to the reminder starts the registration in the chat; the trip is asked first if it is not known yet.
+
+## Claude reads first (2026-12-23, evening)
+
+Owner: "Claude understands me in a chat, so why does Hadi not?" The cause was ours, in two places. A layer of keyword rules
+answered many messages before Claude saw them («انا اورليدي سجلت علي اللينك» got the link again because of the word «اللينك»), and
+Claude was never told whether the person is registered. Now:
+
+1. Every message starts with a look at the registrations (`api.is_registered`: this chat's code, or its own number), until the
+   answer is yes. The result is in Claude's context as «مسجّل عندنا»: yes, no, or unknown. A registered person is never asked about
+   the trip and never sent the link.
+2. When Claude is available he decides what the message means and what happens next, through `step` in `hadi_reply` (`talk`,
+   `just_reply`, `send_link`, `register_here`, `not_now`) and `says_registered`. The code only carries it out.
+3. Still fixed, before Claude: danger, opt-out, under 18, a second request for a person, one plain price / launch / insurance / company
+   question, the strict registration answers, and consent, which is only ever the person's own clear «موافق».
+4. The older keyword answers remain as the fallback when Claude is down or a chat is over its daily limit.

@@ -47,9 +47,19 @@ TOOL = {
             "handoff": {"type": "boolean", "description": "true بس في التصعيد: شكوى حقيقية، حد متضايق بجد، أو كلام عن خطر. مش عشان المعلومة مش عندك."},
             "unknown": {"type": "boolean", "description": "true لو سأل عن معلومة مش في المعلومات المعتمدة (بترد عليه عادي، والسؤال بيتسجّل لصاحب راوندز)"},
             "reason": {"type": ["string", "null"], "description": "سبب التحويل للفريق في جملة"},
-            "send_link": {"type": "boolean", "description": "true لو العميل محتاج لينك التسجيل دلوقتي (طلبه، أو اللينك مافتحش معاه). النظام بيضيفه بعد ردك. false لو قال إنه سجّل."},
+            "step": {"type": "string", "enum": ["talk", "just_reply", "send_link", "register_here", "not_now"],
+                     "description": "اللي يحصل بعد ردك. "
+                     "talk: الطبيعي، ترد وتكمل بالسؤال الجاي لو موجود. "
+                     "just_reply: ترد وبس من غير سؤال (بيشكر، بيودّع، متضايق، مسجّل خلاص، أو السؤال مش وقته). "
+                     "send_link: هو نفسه محتاج لينك التسجيل دلوقتي: طلبه، أو عايز يسجّل بنفسه، أو اللينك مافتحش معاه. النظام بيضيف اللينك بعد ردك. "
+                     "إنه يذكر كلمة «اللينك» مش معناها إنه عايزه: «سجلت على اللينك» يعني خلّص. "
+                     "register_here: عايزك انت تسجّله هنا في المحادثة، أو قالك اختار انت. النظام بيبدأ خطوات التسجيل. "
+                     "not_now: قال بعدين أو مش مهتم."},
+            "says_registered": {"type": "boolean", "description": "true لو بيقول بأي صيغة إنه سجّل قبل كده (سجلت، اورليدي مسجل، عملتها من اللينك...)"},
+            "answer": {"type": ["string", "null"], "description": "بس لو «واقفين في التسجيل عند» موجودة ورسالته فيها إجابة الخطوة دي وسط كلام تاني: اكتب الإجابة لوحدها "
+                       "(الاسم / التاريخ يوم/شهر/سنة / ذكر أو أنثى / الرقم). من كلامه هو بس، من غير تخمين. غير كده null."},
         },
-        "required": ["reply", "handoff"],
+        "required": ["reply", "handoff", "step", "says_registered"],
     },
 }
 
@@ -87,10 +97,22 @@ def system_prompt():
         "قول «تمام، ومنين؟» أو السؤال الجاي لوحده. كلمة واحدة قبل السؤال بالكتير (تمام / حلو)، أو من غيرها. "
         "اكتب زي واحد بيرد على صاحبه على الواتساب: قصير وطبيعي، من غير مقدمات ومن غير شرح محدش طلبه. "
         "لو سأل سؤال، جاوب عليه هو بس في جملة، ومتزوّدش معلومات تانية. "
-        "لينك التسجيل بيتضاف لوحده بعد ردك، متكتبوش ومتقولش «هبعتلك اللينك». "
+        "\n\n# مسجّل ولا لأ\n\n"
+        "خانة «مسجّل عندنا» في الحالة طالعة من قايمة التسجيلات نفسها قبل ردك بثانية، وهي أصدق من أي كلام فات في المحادثة، حتى كلامك انت.\n"
+        "- أيوه: هو مسجّل فعلاً وخلّص كل اللي عليه. متطلبش منه يسجّل، ومتسألوش عن مشواره، ومتبعتلوش لينك. لو كلامه عن التسجيل أو شاكك فيه، "
+        "قوله بوضوح إن تسجيله وصل عندنا. لو كنا سألناه أو بعتناله لينك بالغلط، اعتذر بكلمة. وبعدها رد على اللي عايزه. "
+        "لو عايز يسجّل حد تاني: step = send_link.\n"
+        "- لأ: مفيش تسجيل بالرقم اللي بيكلمنا منه. لو قال إنه سجّل: صدّقه ومتقولش «انت مسجلتش». قوله إنك مش لاقي تسجيل بالرقم ده، "
+        "واسأله سجّل برقم تاني ولا الصفحة ماكملتش لحد «تم التسجيل». لو رقم تاني: تمام كده ومش محتاج يعمل حاجة. لو ماكملتش: اعرض تسجّله انت هنا.\n"
+        "- مش معروف: منعرفش. متأكدش ومتنفيش. لو سأل: لو ظهرتله شاشة «تم التسجيل» يبقى وصل.\n\n"
+        "# إزاي تختار step\n\n"
+        "افهم قصده من الكلام كله، مش من كلمة. اللينك بيتضاف لوحده بعد ردك لما تختار send_link: متكتبوش بنفسك. "
+        "متبعتش اللينك تاني لحد أخده قبل كده، إلا لو طلبه أو مافتحش معاه. "
+        "لو «واقفين في التسجيل عند» موجودة: رد على اللي قاله في جملة، والنظام هيعيد سؤال الخطوة بعدك، فمتسألوش انت. لو مش عايز يكمّل هنا: send_link أو not_now.\n\n"
+        "# حدود\n\n"
         "انت بترد على كل حاجة بنفسك ومتحوّلش. لو المعلومة مش في المعلومات المعتمدة: قول بصراحة إنها مش عندك دلوقتي، وقول أقرب حاجة تعرفها وتفيده لو فيه، و unknown = true. "
         "متخترعش، ومتقولش إن الفريق هيرد عليه أو إنك بلّغت حد، ومتحددش يوم أو مدة للتواصل. "
-        "اللي مسموح تقوله للي سجّل: أول ما التطبيق ينزل هنتواصل معاه. متأكدش إن تسجيله وصل، لأنك مش شايف التسجيلات. "
+        "اللي مسموح تقوله للي سجّل: أول ما التطبيق ينزل هنتواصل معاه. "
         "handoff = true بس لو اشتكى بجد أو صعّد أو اتكلم عن خطر.",
     ] if x)
 
@@ -108,15 +130,23 @@ def make_llm(key, history, model=MODEL, usage=None):
 
     def turn(text, st):
         s = st["slots"]
-        ask = next((brain.ASK[k] for k in brain.ORDER if not s.get(k)), "") if not st["form_sent"] else ""
+        stage, known = (st.get("reg") or {}).get("stage"), st.get("reg_status")
+        ask = next((brain.ASK[k] for k in brain.ORDER if not s.get(k)), "") if not (st["form_sent"] or st.get("registered") or stage) else ""
         context = {
+            "مسجّل عندنا": {True: "أيوه، اتأكدنا دلوقتي إن تسجيله موجود", False: "لأ، مفيش تسجيل بالرقم اللي بيكلمنا منه"}.get(known, "مش معروف"),
             "اللي نعرفه عن مشواره": {"الدور": s.get("role"), "من": s.get("from"), "إلى": s.get("to"), "الميعاد": s.get("time")},
             "السؤال الجاي": ask,
             "بتكلّم": {"f": "واحدة ست", "m": "راجل"}.get(st.get("gender"), "مش معروف"),
             "الترحيب اتبعت قبل ردك": True,
             "لينك التسجيل اتبعت قبل كده": bool(st["form_sent"]) and not st.get("registered"),
-            "قال إنه سجّل قبل كده": bool(st.get("registered")),
+            "قال إنه سجّل قبل كده": bool(st.get("registered") or st.get("claimed")),
         }
+        if stage == "choice":
+            context["مستنيين يختار"] = "سألناه: يسجّل بنفسه من اللينك (send_link) ولا نسجّله هنا (register_here)؟ لو كلامه مش اختيار، رد على كلامه"
+        elif stage:
+            context["واقفين في التسجيل عند"] = brain.REG_ASK[stage]
+        if brain.fold(text) in brain.READY_MADE:
+            context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
         if st.get("approved"):
             context["المعلومة المعتمدة اللي تخص رسالته (قول معناها بكلامك، على قد اللي قاله، ومن غير ما تزوّد عليها حقايق)"] = st["approved"]
         if st.get("repeat"):
@@ -310,7 +340,7 @@ FOLLOW_MIN, FOLLOW_MAX = 8 * 60, 20 * 3600  # the provider waits 10 minutes; pas
 
 def wants_followup(st):
     """The link went out and nothing yet says how it ended: worth one look in ten minutes."""
-    return bool(st.get("link_at") and not (st.get("followed") or st.get("registered") or st.get("handoff") or st.get("stopped") or st.get("muted") or st.get("reg")))
+    return bool(st.get("link_at") and not (st.get("followed") or st.get("claimed") or st.get("registered") or st.get("handoff") or st.get("stopped") or st.get("muted") or st.get("reg")))
 
 
 def followup(channel, sender, lead=None, now=None, check=None):
@@ -432,8 +462,18 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
                 return inner(text_, st_)
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
-    if brain.REG_CHECK.search(f) and (check or is_registered)(st.get("code"), own_phone(lead)):
-        st["reg_found"] = True  # "did my registration go through?": we looked, and it did
+    own = own_phone(lead)
+    if st.get("reg_status") is not True and not st["handoff"] and not st["stopped"]:
+        # Owner, 2026-12-23: someone who had registered seven minutes earlier was walked through sign-up again.
+        # So every message starts with a look at the registrations, until the answer is yes. A "no" counts only when
+        # we looked by their own number; by this chat's link code alone it means "we do not know".
+        found = (check or is_registered)(st.get("code"), own)
+        st["reg_status"] = True if found else False if found is False and own else None
+        if found:
+            st["registered"] = st["form_sent"] = True
+            st["asked"] = None
+            if (st.get("reg") or {}).get("stage") == "choice":
+                st["reg"] = None
     lead = clean_lead(lead)
     if lead and lead.get("g") and not st.get("gender_sure"):
         st["gender"], st["gender_sure"] = lead["g"], True  # what they chose in their own registration
@@ -455,9 +495,10 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         conv["cap_told"] = day
         st["human_asks"] = max(1, st.get("human_asks", 0))  # the message above offers a person: one request is enough
     else:
+        st["own_phone"] = own  # for «نفس الرقم ده» in the registration; never saved
         private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
         replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
-    st.pop("reg_found", None)
+    st.pop("own_phone", None)
     replies = tag_links(replies, channel, st, now)
     if called["n"]:
         conv["model_turns"] += called["n"]
