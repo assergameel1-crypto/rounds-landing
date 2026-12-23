@@ -68,5 +68,53 @@ ok("http: whatsapp is not a comment channel", H({"channel": "wa", "sender": "s4"
 ok("http: placeholder text ignored", H({"channel": "fb", "sender": "s5", "text": "{{last_input}}"})[1]["like"] == "0")
 rows = [json.loads(x) for x in open(memory.DATA / "comments.jsonl", encoding="utf-8")]
 ok("comments log has no sender id", rows and all("sender" not in x for x in rows), rows[:1])
+
+# the poller: reads comments from Meta, acts once on each new one
+import comments_poller as P
+P.PAGE, P.IG = "PG", ""
+tmp2 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp2.name)
+T0 = 1_800_000_000
+iso = lambda t: __import__("time").strftime("%Y-%m-%dT%H:%M:%S+0000", __import__("time").gmtime(t))
+def world(comments):
+    calls = []
+    def call(method, path, params=None, tok=None):
+        calls.append((method, path, dict(params or {})))
+        if method == "GET" and path.endswith("/published_posts"): return {"data": [{"id": "PG_1"}]}
+        if method == "GET" and path.endswith("/comments"): return {"data": comments}
+        return {"success": True}
+    return call, calls
+old = {"id": "c0", "message": "تفاصيل؟", "created_time": iso(T0 - 500), "from": {"id": "u0"}}
+call, calls = world([old])
+ok("off by default: nothing read", P.run_once(call, now=T0, mode="off") == [] and not calls)
+ok("first run answers nothing old", P.run_once(call, now=T0, mode="live", llm_factory=fake({"action": "reply", "reply": "x", "dm": False})) == [] and not [c for c in calls if c[0] == "POST"])
+new = [{"id": "c1", "message": "هل متوفر في المنصورة", "created_time": iso(T0 + 60), "from": {"id": "u1"}},
+       {"id": "c2", "message": "حلوه الفكره", "created_time": iso(T0 + 61), "from": {"id": "u2"}},
+       {"id": "c3", "message": "سجّل من rounds-eg.com", "created_time": iso(T0 + 62), "from": {"id": "PG"}},
+       {"id": "c4", "message": "رد جوه ثريد", "created_time": iso(T0 + 63), "from": {"id": "u4"}, "parent": {"id": "c1"}},
+       {"id": "c5", "message": "انتو نصابين", "created_time": iso(T0 + 64), "from": {"id": "u5"}}, old]
+answer = lambda: (lambda text: {"action": "reply", "reply": "أيوه، راوندز لأي مكان في مصر.", "dm": True} if "المنصورة" in text else {"action": "like", "dm": False})
+call, calls = world(new)
+rows = P.run_once(call, now=T0 + 120, mode="dry", llm_factory=answer)
+ok("dry run decides and posts nothing", [r["action"] for r in rows] == ["reply", "like", "handoff"] and not [c for c in calls if c[0] == "POST"], rows)
+tmp3 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp3.name)
+P.run_once(world([])[0], now=T0, mode="live")
+call, calls = world(new)
+rows = P.run_once(call, now=T0 + 120, mode="live", llm_factory=answer)
+posts = [(c[1], c[2].get("message")) for c in calls if c[0] == "POST"]
+ok("live: question answered and liked, kind word liked, abuse untouched", posts == [("c1/comments", "أيوه، راوندز لأي مكان في مصر."), ("c1/likes", None), ("c2/likes", None)], posts)
+ok("the Page's own comment and thread replies are skipped", not any("c3" in p or "c4" in p for p, _ in posts))
+ok("abuse goes to the team file", "تعليق" in (memory.DATA / "handoffs.jsonl").read_text(encoding="utf-8"))
+call, calls = world(new)
+ok("second pass does nothing twice", P.run_once(call, now=T0 + 240, mode="live", llm_factory=answer) == [] and not [c for c in calls if c[0] == "POST"])
+def broken(method, path, params=None, tok=None):
+    if method == "POST": raise RuntimeError("Graph 400 code=200")
+    return world([{"id": "c9", "message": "بكام؟", "created_time": iso(T0 + 300), "from": {"id": "u9"}}])[0](method, path, params)
+rows = P.run_once(broken, now=T0 + 360, mode="live", llm_factory=lambda: None)
+ok("a refused post is logged, not raised, and not retried", rows and rows[0].get("error") and P.run_once(broken, now=T0 + 480, mode="live") == [], rows)
+P.MAX_ACTIONS_PER_RUN = 2
+many = [{"id": f"m{i}", "message": "حلوه الفكره", "created_time": iso(T0 + 600 + i), "from": {"id": f"x{i}"}} for i in range(5)]
+call, calls = world(many)
+ok("at most the set number of actions a pass, the rest next pass", len(P.run_once(call, now=T0 + 700, mode="live")) == 2 and len(P.run_once(call, now=T0 + 820, mode="live")) == 2)
+ok("the token never appears in a URL", "access_token" not in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comments_poller.py"), encoding="utf-8").read())
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

@@ -61,6 +61,25 @@ services:
       - ./ai-data:/keys:ro
     mem_limit: 128m
 
+  # Hadi on public comments (see bot/comments_poller.py). Does nothing until hadi.env sets
+  # HADI_COMMENTS_MODE=dry or live and a Page access token is saved in ai-data/meta_page.token.
+  hadi-comments:
+    image: python:3.12-alpine
+    container_name: rounds-landing-hadi-comments
+    restart: unless-stopped
+    command: ["python", "-u", "/bot/comments_poller.py"]
+    env_file: /opt/rounds-landing/hadi.env
+    environment:
+      HADI_DATA_DIR: /data/hadi
+      HADI_KEY_FILE: /keys/anthropic.key
+      HADI_META_TOKEN_FILE: /keys/meta_page.token
+      HADI_FB_PAGE_ID: "1462754193595025"
+    volumes:
+      - ./bot:/bot:ro
+      - ./hadi-data:/data/hadi
+      - ./ai-data:/keys:ro
+    mem_limit: 128m
+
 networks:
   default:
     name: rounds_default

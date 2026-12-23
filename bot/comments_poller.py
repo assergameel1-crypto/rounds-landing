@@ -1,0 +1,200 @@
+"""Hadi on public comments (container rounds-landing-hadi-comments).
+
+The messaging provider can only post one fixed public reply under every comment, so the comments are read
+straight from Meta instead: every two minutes this looks at the newest comments on the Rounds Facebook Page
+(and Instagram account, when its id is set), asks engine.comment() what to do with each new one, and does
+it: a short public answer, a like, or nothing. Abuse and complaints are never answered in public; they are
+written to handoffs.jsonl for the team.
+
+    HADI_COMMENTS_MODE   off (default) | dry | live      dry decides and logs but posts nothing
+    HADI_FB_PAGE_ID      the Page id
+    HADI_IG_USER_ID      the Instagram professional account id (optional)
+    HADI_META_TOKEN_FILE a Page access token, read from a file and never logged (/keys/meta_page.token)
+
+Only comments written after this first started are handled: nothing old is answered in bulk. Standard
+library only. Limits: at most MAX_ACTIONS_PER_RUN public actions a run and MAX_REPLIES_PER_DAY replies a day.
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import engine  # noqa: E402
+import memory  # noqa: E402
+
+GRAPH = os.environ.get("HADI_GRAPH_URL", "https://graph.facebook.com/v24.0").rstrip("/")
+MODE = os.environ.get("HADI_COMMENTS_MODE", "off").strip().lower()
+PAGE = os.environ.get("HADI_FB_PAGE_ID", "").strip()
+IG = os.environ.get("HADI_IG_USER_ID", "").strip()
+TOKEN_FILE = os.environ.get("HADI_META_TOKEN_FILE", "/keys/meta_page.token")
+EVERY = int(os.environ.get("HADI_COMMENTS_EVERY", "120"))
+POSTS = int(os.environ.get("HADI_COMMENTS_POSTS", "15"))  # how many of the newest posts are watched
+MAX_ACTIONS_PER_RUN = int(os.environ.get("HADI_COMMENTS_MAX_PER_RUN", "10"))
+MAX_REPLIES_PER_DAY = int(os.environ.get("HADI_COMMENTS_MAX_REPLIES_PER_DAY", "150"))
+OWN_MARKS = ("rounds-eg.com", "جبريا للتكنولوجيا")  # our own link and credit comments are never answered
+
+
+def token():
+    try:
+        return Path(TOKEN_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def graph(method, path, params=None, tok=None):
+    """One Graph API call. Returns the decoded JSON. The token goes in the header, never in a URL or a log."""
+    q = urllib.parse.urlencode(params or {})
+    url = f"{GRAPH}/{path.lstrip('/')}" + (f"?{q}" if method == "GET" and q else "")
+    req = urllib.request.Request(url, data=q.encode() if method == "POST" else None, method=method,
+                                 headers={"Authorization": f"Bearer {tok or token()}"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as res:
+            return json.loads(res.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            err = json.loads(e.read()).get("error", {})
+        except Exception:
+            err = {}
+        raise RuntimeError(f"Graph {e.code} code={err.get('code')} subcode={err.get('error_subcode')} type={err.get('type')}") from None
+
+
+def state_file():
+    return Path(memory.DATA) / "comments_state.json"
+
+
+def load_state(now):
+    try:
+        st = json.loads(state_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st = {}
+    st.setdefault("since", int(now))  # first start: only comments from now on
+    st.setdefault("seen", {})
+    st.setdefault("day", "")
+    st.setdefault("replies_today", 0)
+    return st
+
+
+def save_state(st, now):
+    st["seen"] = {k: v for k, v in st["seen"].items() if now - v < 14 * 86400}
+    memory.DATA.mkdir(parents=True, exist_ok=True)
+    tmp = state_file().with_suffix(".tmp")
+    tmp.write_text(json.dumps(st), encoding="utf-8")
+    tmp.replace(state_file())
+
+
+def stamp(s):
+    """Meta's time text -> seconds. Unknown -> 0 (treated as old, so never answered by mistake)."""
+    try:
+        s = str(s).replace("+0000", "+00:00").replace("Z", "+00:00")
+        import datetime
+        return int(datetime.datetime.fromisoformat(s).timestamp())
+    except Exception:
+        return 0
+
+
+def fb_comments(call):
+    """Newest first-level comments on the newest Page posts: [{"id","text","at","author","channel"}]."""
+    out = []
+    posts = call("GET", f"{PAGE}/published_posts", {"fields": "id", "limit": POSTS}).get("data", [])
+    for p in posts:
+        rows = call("GET", f"{p['id']}/comments", {"fields": "id,message,created_time,from{id},parent{id}", "filter": "stream",
+                                                   "order": "reverse_chronological", "limit": 50}).get("data", [])
+        for c in rows:
+            if c.get("parent") or (c.get("from") or {}).get("id") == PAGE:
+                continue  # a reply inside a thread, or the Page's own comment
+            out.append({"id": c["id"], "text": c.get("message") or "", "at": stamp(c.get("created_time")),
+                        "author": (c.get("from") or {}).get("id") or c["id"], "channel": "fb"})
+    return out
+
+
+def ig_comments(call):
+    out = []
+    media = call("GET", f"{IG}/media", {"fields": "id", "limit": POSTS}).get("data", [])
+    for m in media:
+        rows = call("GET", f"{m['id']}/comments", {"fields": "id,text,timestamp,from{id},parent_id", "limit": 50}).get("data", [])
+        for c in rows:
+            if c.get("parent_id") or (c.get("from") or {}).get("id") == IG:
+                continue
+            out.append({"id": c["id"], "text": c.get("text") or "", "at": stamp(c.get("timestamp")),
+                        "author": (c.get("from") or {}).get("id") or c["id"], "channel": "ig"})
+    return out
+
+
+def act(call, c, decision):
+    """Carry out one decision. Instagram has no like for comments through the API: a like there is skipped."""
+    if decision["action"] == "reply":
+        call("POST", f"{c['id']}/comments" if c["channel"] == "fb" else f"{c['id']}/replies", {"message": decision["text"]})
+    if decision["action"] in ("reply", "like") and c["channel"] == "fb":
+        call("POST", f"{c['id']}/likes")
+
+
+def log(row):
+    memory.DATA.mkdir(parents=True, exist_ok=True)
+    with (Path(memory.DATA) / "comments.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def run_once(call=graph, now=None, mode=None, llm_factory=None):
+    """One pass. Returns the list of what was decided, for the tests and the log."""
+    now, mode = now or time.time(), mode or MODE
+    if mode not in ("dry", "live") or memory.switched_off():
+        return []
+    st = load_state(now)
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if st["day"] != day:
+        st["day"], st["replies_today"] = day, 0
+    found = (fb_comments(call) if PAGE else []) + (ig_comments(call) if IG else [])
+    fresh = sorted((c for c in found if c["id"] not in st["seen"] and c["at"] >= st["since"]), key=lambda c: c["at"])
+    done, actions = [], 0
+    for c in fresh:
+        if actions >= MAX_ACTIONS_PER_RUN:
+            break  # the rest wait for the next pass
+        st["seen"][c["id"]] = now
+        text = c["text"].strip()
+        if not text or any(m in text for m in OWN_MARKS):
+            continue
+        d = engine.comment(c["channel"], "c-" + str(c["author"])[:60], text, llm_factory=llm_factory, now=now)
+        d = dict(d, dm=False, dm_text="")  # the private follow-up belongs to the messaging provider, not to this
+        if d["action"] == "reply" and st["replies_today"] >= MAX_REPLIES_PER_DAY:
+            d = dict(d, action="none", text="", capped=True)
+        error = ""
+        if mode == "live" and d["action"] in ("reply", "like"):
+            try:
+                act(call, c, d)
+            except Exception as e:  # one failed comment must not stop the rest
+                error = str(e)[:120]
+        if d["action"] in ("reply", "like"):
+            actions += 1
+            st["replies_today"] += d["action"] == "reply" and not error
+        for ev in d.get("events", []):
+            if ev.get("type") == "handoff":
+                with (Path(memory.DATA) / "handoffs.jsonl").open("a", encoding="utf-8") as f:
+                    f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now)), "channel": c["channel"],
+                                        "reason": "comment", "summary": ev.get("summary")}, ensure_ascii=False) + "\n")
+        row = {"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now)), "channel": c["channel"], "mode": mode,
+               "comment": text[:300], "action": d["action"], "reply": d["text"]}
+        if error:
+            row["error"] = error
+        log(row)
+        done.append(row)
+    save_state(st, now)
+    return done
+
+
+if __name__ == "__main__":
+    print(f"hadi comments: mode={MODE} page={'set' if PAGE else 'missing'} instagram={'set' if IG else 'off'} "
+          f"token={'set' if token() else 'missing'}", flush=True)
+    while True:
+        if MODE in ("dry", "live") and token() and (PAGE or IG):
+            try:
+                n = run_once()
+                if n:
+                    print(f"hadi comments: {len(n)} handled", flush=True)
+            except Exception as e:
+                print("hadi comments error:", str(e)[:160], flush=True)
+        time.sleep(EVERY)

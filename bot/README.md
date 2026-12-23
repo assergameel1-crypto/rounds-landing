@@ -33,3 +33,9 @@ appended to `comments.jsonl` in the data folder (the comment and the action, no 
 
 Style rule of 2026-12-23 (owner): Hadi never says back what the person just said and does not recap the trip. The model is told so
 in `PERSONA.md` and the prompt, and `brain.trim_echo` removes an echo that still slips through.
+
+The messaging provider can post only one fixed public reply under every comment, so the public side runs from
+`comments_poller.py` (container `rounds-landing-hadi-comments`): it reads new comments from Meta every two minutes and
+posts Hadi's decision. It is off until `hadi.env` sets `HADI_COMMENTS_MODE` (`dry` decides and logs only, `live` posts)
+and a Page access token with `pages_read_engagement`, `pages_read_user_content` and `pages_manage_engagement` is saved
+in `ai-data/meta_page.token` on the server. Nothing written before its first start is answered. Not yet run against Meta.
