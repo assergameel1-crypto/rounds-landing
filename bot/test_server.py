@@ -48,10 +48,10 @@ call(short); ok("the same short text seconds later (the app's greeting echo): si
 k = "wa:own3"; server._last_text[k] = (server._last_text[k][0], server._last_text[k][1] - 300)
 ok("the same short text minutes later is a real message: answered", call(short)[1]["text"] != "")
 st = "https://manybot-files.s3.eu-central-1.amazonaws.com/1/wa/2026/12/22/original_ab12.webp"
-ok("a sticker (bare .webp link): silent, no handoff", call({**m, "sender": "med1", "text": st})[1] == {"text": "", "replies": [], "handoff": False, "menu": "0"})
+ok("a sticker (bare .webp link): silent, no handoff", call({**m, "sender": "med1", "text": st})[1] == {"text": "", "replies": [], "handoff": False, "menu": "0", "followup": "0"})
 ok("emoji only: silent", call({**m, "sender": "med1", "text": "👍🙏"})[1]["text"] == "")
 ph = st.replace(".webp", ".jpg")
-ok("a photo or voice note: one fixed line, no handoff", call({**m, "sender": "med2", "text": ph})[1] == {"text": server.NO_MEDIA, "replies": [server.NO_MEDIA], "handoff": False, "menu": "0"})
+ok("a photo or voice note: one fixed line, no handoff", call({**m, "sender": "med2", "text": ph})[1] == {"text": server.NO_MEDIA, "replies": [server.NO_MEDIA], "handoff": False, "menu": "0", "followup": "0"})
 ok("more files right after: silent", call({**m, "sender": "med2", "text": ph.replace("ab12", "cd34")})[1]["text"] == "")
 ok("a link inside a sentence still goes to Hadi", call({**m, "sender": "med3", "text": "ده اللينك " + ph + " شوفه"})[1]["text"] != "")
 gr = call({**m, "sender": "menu1", "text": "السلام عليكم"})[1]

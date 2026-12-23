@@ -80,7 +80,7 @@ def handle(body, llm_factory=None):
     if channel not in CHANNELS or not sender or len(sender) > 80 or not isinstance(text, str):
         return 400, {"error": "bad request"}
     text = text.strip()
-    silent = {"text": "", "replies": [], "handoff": False, "menu": "0"}
+    silent = {"text": "", "replies": [], "handoff": False, "menu": "0", "followup": "0"}
     if not text:
         return 200, silent
     if PAIR and len(PAIR) >= 8 and text.lower() == PAIR:
@@ -93,7 +93,7 @@ def handle(body, llm_factory=None):
         with chat_lock(channel + ":" + sender):
             memory._conv_file(channel, sender).unlink(missing_ok=True)
             _last_text.pop(channel + ":" + sender, None)
-        return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False, "menu": "0"}
+        return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False, "menu": "0", "followup": "0"}
     if ALLOW and channel not in OPEN and sender not in ALLOW:
         return 200, silent
     if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
@@ -107,7 +107,7 @@ def handle(body, llm_factory=None):
         if len(_last_media) > 5000:
             _last_media.clear()
         _last_media[key] = now
-        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False, "menu": "0"}
+        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False, "menu": "0", "followup": "0"}
     with chat_lock(channel + ":" + sender):
         # A message the team sends from the WhatsApp app also fires the automation, carrying the customer's
         # previous text again. Long texts are not repeated word for word by accident; short answers can be.
@@ -129,7 +129,22 @@ def handle(body, llm_factory=None):
     # "menu" is "1" or "0", never empty: Manychat does not overwrite a field with an empty value, so an
     # empty "no" left the last "1" in place and the buttons came back under the next reply (22 Dec).
     return 200, {"text": "\n\n".join(out["replies"]), "replies": out["replies"], "handoff": handoff,
-                 "menu": "1" if out.get("menu") else "0"}
+                 "menu": "1" if out.get("menu") else "0", "followup": "1" if out.get("followup") else "0"}
+
+
+def handle_followup(body):
+    """Ten minutes after Hadi sent the form link: one reminder if no registration came from it.
+
+        POST /followup   body {"channel": "wa|fb|ig", "sender": "<contact id>", "lead": {"phone": "..."}}
+        ->  {"send": "1|0", "text": "..."}"""
+    channel, sender = str(body.get("channel", "")), str(body.get("sender", "")).strip()
+    if channel not in CHANNELS or not sender or len(sender) > 80:
+        return 400, {"error": "bad request"}
+    if ALLOW and channel not in OPEN and sender not in ALLOW:
+        return 200, {"send": "0", "text": ""}
+    with chat_lock(channel + ":" + sender):
+        text = engine.followup(channel, sender, lead=body.get("lead"))
+    return 200, {"send": "1" if text else "0", "text": text}
 
 
 _seen_comments = {}  # comment key -> when (memory only): the provider can deliver one comment twice
@@ -197,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {"ok": True}) if self.path == "/health" else self.send(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path not in ("/reply", "/comment"):
+        if self.path not in ("/reply", "/comment", "/followup"):
             return self.send(404, {"error": "not found"})
         given = self.headers.get("X-Hadi-Token", "")
         if not TOKEN or not hmac.compare_digest(given.encode(), TOKEN.encode()):
@@ -209,12 +224,12 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n).decode("utf-8"))
             if not isinstance(body, dict):
                 return self.send(400, {"error": "bad request"})
-            code, obj = handle_comment(body) if self.path == "/comment" else handle(body)
+            code, obj = {"/comment": handle_comment, "/followup": handle_followup}.get(self.path, handle)(body)
         except (ValueError, UnicodeDecodeError):
             return self.send(400, {"error": "bad request"})
         except Exception:  # never leak details; the provider just sends nothing
             print("hadi error:", traceback.format_exc().splitlines()[-1], flush=True)
-            return self.send(200, {"text": "", "replies": [], "handoff": False})
+            return self.send(200, {"text": "", "replies": [], "handoff": False, "menu": "0", "followup": "0", "send": "0"})
         self.send(code, obj)
 
 

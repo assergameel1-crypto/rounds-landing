@@ -275,6 +275,76 @@ def register(payload):
         return "fail"
 
 
+def is_registered(code=None, phone=None):
+    """Did this chat's own link, or this chat's own number, register? -> True / False, or None when we cannot tell."""
+    url = os.environ.get("HADI_LEADS_URL", "")
+    if not url or not (code or phone):
+        return None
+    req = urllib.request.Request(url.rsplit("/", 1)[0] + "/rpc/is_registered", data=json.dumps({"p_code": code, "p_phone": phone}).encode(),
+                                 method="POST", headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as res:
+            answer = json.loads(res.read())
+            return answer if isinstance(answer, bool) else None
+    except Exception:
+        return None
+
+
+def own_phone(lead):
+    """The chat's own number as the provider sent it -> 01xxxxxxxxx or None."""
+    return memory.local_phone(lead.get("phone")) if isinstance(lead, dict) else None
+
+
+def tag_links(replies, channel, st, now):
+    """Give the form link this chat's own code, and remember when it went out."""
+    plain = f"src=hadi_{channel}"
+    if not any("signup=1" in r and plain in r for r in replies):
+        return replies
+    import random
+    code = st.setdefault("code", "".join(random.SystemRandom().choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(8)))
+    st["link_at"] = now
+    return [re.sub(re.escape(plain) + r"(?![\w])", f"{plain}_{code}", r) if "signup=1" in r else r for r in replies]
+
+
+FOLLOW_MIN, FOLLOW_MAX = 8 * 60, 20 * 3600  # the provider waits 10 minutes; past 20 hours the free reply window is closing
+
+
+def wants_followup(st):
+    """The link went out and nothing yet says how it ended: worth one look in ten minutes."""
+    return bool(st.get("link_at") and not (st.get("followed") or st.get("registered") or st.get("handoff") or st.get("stopped") or st.get("muted") or st.get("reg")))
+
+
+def followup(channel, sender, lead=None, now=None, check=None):
+    """Ten minutes after a message in a chat that has the form link. -> the one reminder, or "" when there is nothing to say.
+
+    Every message in such a chat starts a wait, so the last one decides: nothing is sent while they are still writing.
+    One reminder per conversation, never after «not now», and never when we could not check."""
+    import time
+    now = now or time.time()
+    if memory.switched_off():
+        return ""
+    conv = memory.load(channel, sender, now=now)
+    st, history = conv["state"], conv["history"]
+    if not wants_followup(st) or now - conv.get("updated", 0) < FOLLOW_MIN or not FOLLOW_MIN <= now - st["link_at"] <= FOLLOW_MAX:
+        return ""
+    sent = max((i for i, (who, t) in enumerate(history) if who == "h" and "signup=1" in t), default=0)
+    asked = next((t for who, t in reversed(history[:sent]) if who == "c"), "")  # "I will do it myself, later" is a no for today
+    if brain.NOT_NOW.search(brain.fold(asked)) or any(brain.LATER.search(brain.fold(t)) for who, t in history[sent:] if who == "c"):
+        return ""
+    found = (check or is_registered)(st.get("code"), own_phone(lead))
+    if found is None:
+        return ""
+    if found:
+        st["registered"] = True
+        text = ""
+    else:
+        text = brain.address([brain.SAY_NOT_YET], st)[0]
+        st["followed"] = st["offer"] = True
+        conv["history"] = (history + [("h", text)])[-2 * HISTORY_TURNS:]
+    memory.save(channel, sender, conv, now=now)
+    return text
+
+
 REASONS = {"safety": "بلاغ خطر أو سلامة", "complaint": "شكوى أو عميل متضايق", "asked for a person": "طلب يكلم حد من الفريق",
            "escalation": "تصعيد أو عميل متضايق", "comment": "تعليق عام حساس أو شكوى"}
 CHANNELS = {"wa": "واتساب", "fb": "ماسنجر", "ig": "إنستجرام", "tt": "تيك توك"}
@@ -328,7 +398,7 @@ def campaign_replies(lead):
     return [CAMP_NOTED, CAMP_MATCHED if lead["matched"] else CAMP_ALONE]
 
 
-def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None):
+def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None, check=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
     now = now or time.time()
@@ -363,6 +433,8 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
                 return inner(text_, st_)
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
+    if brain.REG_CHECK.search(f) and (check or is_registered)(st.get("code"), own_phone(lead)):
+        st["reg_found"] = True  # "did my registration go through?": we looked, and it did
     lead = clean_lead(lead)
     if lead and lead.get("g") and not st.get("gender_said"):
         st["gender"] = lead["g"]  # from their own registration: stronger than a name, weaker than their own words now
@@ -388,6 +460,8 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     else:
         private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
         replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
+    st.pop("reg_found", None)
+    replies = tag_links(replies, channel, st, now)
     if called["n"]:
         conv["model_turns"] += called["n"]
         memory.count_call(now, called["n"])
@@ -405,4 +479,4 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     # what the person wants. Channels that cannot show buttons simply ignore the flag.
     menu = brain.INTRO in replies and not st["slots"].get("role") and not st["handoff"] and not st["stopped"] \
         and not st["form_sent"] and not st.get("reg")
-    return {"replies": replies, "events": events, "state": st, "menu": menu}
+    return {"replies": replies, "events": events, "state": st, "menu": menu, "followup": wants_followup(st)}

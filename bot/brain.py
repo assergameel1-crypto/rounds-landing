@@ -149,7 +149,7 @@ def said_gender(f):
 
 FEMININE = [(re.compile(a), b) for a, b in [
     (r"أهلاً بيك(?!ي)", "أهلاً بيكي"), (r"معاك عربية وعايز تشارك", "معاكي عربية وعايزة تشاركي"), (r"بتدوّر(?!ي)", "بتدوّري"), (r"ورايح فين", "ورايحة فين"),
-    (r"بتتحرك(?!ي)", "بتتحركي"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
+    (r"بتتحرك(?!ي)", "بتتحركي"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تحب نكمّل", "تحبي نكمّل"), (r"قولّي", "قوليلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
     (r"اكتبلي", "اكتبيلي"), (r"اكتبه", "اكتبيه"), (r"اكتب(?= )", "اكتبي"), (r"اتفضل، اسأل", "اتفضلي، اسألي"),
     (r"تابعنا وشارك(?= )", "تابعينا وشاركي"), (r"استنانا وتابعنا", "استنينا وتابعينا"), (r"تابعنا هناك", "تابعينا هناك"),
     (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"متقلقش", "متقلقيش"), (r"تقدر(?= )", "تقدري"),
@@ -374,8 +374,21 @@ def finish(st, channel, register):
     """All trip details known: offer the chat or the form (owner, 2026-12-22); without a writer, the form only."""
     if not register:
         return [closing(st, channel), FOLLOW]
+    if st.pop("chat_ok", None):  # they already said yes to registering here
+        st["reg"], st["asked"] = {"stage": "name"}, None
+        return [REG_ASK["name"]]
     st["reg"], st["asked"] = {"stage": "choice"}, None
     return ["تمام 👌 " + CHOICE_Q]  # owner, 2026-12-23: no recap of what the person just said
+
+
+# Owner, 2026-12-23: ten minutes after the form link, if no registration came from it, Hadi asks once.
+SAY_NOT_YET = "خد بالك، تسجيلك لسه ماوصلناش. تحب نكمّل هنا وأسجّلك أنا؟ ولو في حاجة وقفتك قولّي."
+SAY_FOUND = "أيوه، تسجيلك وصل ✅ هنتواصل معاك أول ما التطبيق ينزل."
+OFFER_YES = rx("~^(?:اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|يلا|نعم|ياريت|اكيد|احب|حابب|حابه)(?: (?:يا هادي|شكرا|ماشي|يلا))?$",
+               "نكمل", "كمل معايا", "اكمل معاك", "سجلني", "سجلي انت", "سجلهالي")
+_NOT_NOW = ("بعدين", "مش دلوقتي", "بكره", "وقت تاني", "لما افضي", "مش مهتم", "هفكر")
+NOT_NOW = rx(*_NOT_NOW)
+LATER = rx(*_NOT_NOW, "مش عايز", "مش عاوز", "مش محتاج", "لا شكرا", "مش هسجل")
 
 
 def reg_question(st):
@@ -536,10 +549,19 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     if (checking or done_reg) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
         tail = [] if st["form_sent"] or checking else [FOLLOW]  # the page links go out once, and never under a worried message
         st["reg"], st["form_sent"], st["asked"], st["registered"], st["misses"] = None, True, None, True, 0
-        approved.append(SAY_REG_CHECK if checking else SAY_WAITING if WAITING.search(f) else SAY_DONE)
+        approved.append(SAY_FOUND if st.pop("reg_found", None) else SAY_REG_CHECK if checking else SAY_WAITING if WAITING.search(f) else SAY_DONE)
         if not checking and JUST_DONE.search(f) and SAY_DONE not in st.get("said", []):
             st["said"] = st.get("said", []) + [SAY_DONE]
             return out + [SAY_DONE] + tail, st
+    if st.get("offer") and not checking and not done_reg and "؟" not in text and "?" not in text and OFFER_YES.search(f):
+        st["offer"], missing = None, next((k for k in ORDER if not st["slots"].get(k)), None)
+        if not register:
+            return out + [link_line(channel)], st
+        if not missing:
+            st["reg"], st["asked"] = {"stage": "name"}, None
+            return out + [REG_ASK["name"]], st
+        st["form_sent"], st["chat_ok"], st["asked"] = False, True, missing
+        return out + ["تمام 👌 " + ASK[missing]], st
     if BOT.search(f):
         approved.append("أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد».")
         st["human_asks"] = max(1, st.get("human_asks", 0))  # already offered: one request is enough now
