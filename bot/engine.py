@@ -321,8 +321,13 @@ def is_registered(code=None, phone=None):
 
 
 def own_phone(lead):
-    """The chat's own number as the provider sent it -> 01xxxxxxxxx or None."""
-    return memory.local_phone(lead.get("phone")) if isinstance(lead, dict) else None
+    """The chat's own number as the provider sent it -> 01xxxxxxxxx or None.
+
+    "wa" is the WhatsApp number the person is writing from. "phone" is Manychat's own Phone field, which stays
+    empty for anyone who simply wrote to us (found 2026-12-23: every check by number was skipped because of it)."""
+    if not isinstance(lead, dict):
+        return None
+    return memory.local_phone(lead.get("wa")) or memory.local_phone(lead.get("phone"))
 
 
 def tag_links(replies, channel, st, now):
@@ -361,11 +366,12 @@ def followup(channel, sender, lead=None, now=None, check=None):
     asked = next((t for who, t in reversed(history[:sent]) if who == "c"), "")  # "I will do it myself, later" is a no for today
     if brain.NOT_NOW.search(brain.fold(asked)) or any(brain.LATER.search(brain.fold(t)) for who, t in history[sent:] if who == "c"):
         return ""
-    found = (check or is_registered)(st.get("code"), own_phone(lead))
-    if found is None:
-        return ""
+    phone = own_phone(lead)
+    found = (check or is_registered)(st.get("code"), phone)
+    if found is None or (channel == "wa" and not found and not phone):
+        return ""  # on WhatsApp the number decides: without it we do not know, so nothing is said
     if found:
-        st["registered"] = True
+        st["registered"] = st["reg_status"] = True
         text = ""
     else:
         text = brain.address([brain.SAY_NOT_YET], st)[0]
@@ -412,6 +418,7 @@ def clean_lead(lead):
     """What the provider sent about a registered person -> {"ref", "early", "matched"} or None."""
     if not isinstance(lead, dict):
         return None
+    # Manychat's Phone field only, not "wa": it is set for the contacts we imported and wrote to, so nobody else gets a campaign answer
     if lead.get("phone") and not lead.get("ref"):  # the provider sends only the number; the rest is looked up here
         lead = memory.campaign_lead(lead["phone"]) or {}
     ref = str(lead.get("ref") or "").strip().lower()

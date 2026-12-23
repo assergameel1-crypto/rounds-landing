@@ -4,7 +4,7 @@ message and sends back whatever text it returns.
     POST /reply   header X-Hadi-Token: <secret>   body {"channel": "wa", "sender": "<contact id>", "text": "..."}
     ->  {"text": "<replies joined by a blank line, or empty>", "replies": [...], "handoff": false}
 
-Optional "lead": {"phone": "<the contact's number>"} lets Hadi recognise a registered person we wrote to
+Optional "lead": {"phone": "<the provider's phone field>", "wa": "<the WhatsApp number they write from>"} lets Hadi recognise a registered person we wrote to
 first (the leads campaign); see engine.campaign_replies. An unknown or empty number changes nothing.
 Optional "name": the contact's first name as the provider knows it; used only as a hint for masculine or
 feminine wording (brain.name_gender), never stored and never sent to the model.
@@ -135,7 +135,7 @@ def handle(body, llm_factory=None):
 def handle_followup(body):
     """Ten minutes after Hadi sent the form link: one reminder if no registration came from it.
 
-        POST /followup   body {"channel": "wa|fb|ig", "sender": "<contact id>", "lead": {"phone": "..."}}
+        POST /followup   body {"channel": "wa|fb|ig", "sender": "<contact id>", "lead": {"phone": "...", "wa": "..."}}
         ->  {"send": "1|0", "text": "...", "menu": "0", "followup": "0"}"""
     channel, sender = str(body.get("channel", "")), str(body.get("sender", "")).strip()
     if channel not in CHANNELS or not sender or len(sender) > 80:

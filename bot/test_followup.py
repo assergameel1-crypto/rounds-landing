@@ -13,7 +13,8 @@ no_model, T, M = (lambda h: None), 1_800_000_000, 60
 saved = []
 def reg(p): saved.append(p); return "ok"
 def say(who, text, at, ch="wa", check=None, **k): return engine.reply(ch, who, text, llm_factory=no_model, now=T + at * M, register_fn=reg, check=check or (lambda c, p: False), **k)
-def later(who, at, found=False, ch="wa", **k): return engine.followup(ch, who, now=T + at * M, check=lambda c, p: found, **k)
+WA = {"phone": "", "wa": "201099999999"}  # what Manychat really sends: its own Phone field is empty for people who just write to us
+def later(who, at, found=False, ch="wa", lead=WA, **k): return engine.followup(ch, who, now=T + at * M, lead=lead, check=lambda c, p: found, **k)
 def to_choice(who, ch="wa"):
     for i, t in enumerate(["بدور على مشوار", "الشروق", "المعادي", "الساعة 8"]): r = say(who, t, i * 0.3, ch)
     return r
@@ -51,6 +52,20 @@ r = say("n", "ممكن تشوف انا سجلت ولا لا", 0, check=lambda c,
 r = say("o", "ممكن تشوف انا سجلت ولا لا", 0); ok("not found: the screen line, never «you did not»", brain.SAY_REG_CHECK in r["replies"], r["replies"])
 ok("feminine wording", "تحبي" in brain.address([brain.SAY_NOT_YET], {"gender": "f"})[0], brain.address([brain.SAY_NOT_YET], {"gender": "f"}))
 ok("the reminder passes the guard", brain.guard(brain.SAY_NOT_YET) is None and brain.guard(brain.SAY_FOUND) is None)
+
+# Real chat, 2026-12-23: registered from an ad with the same number, wrote on WhatsApp, was told her registration had not arrived.
+AD = lambda c, p: p == "01099999999"  # in the registrations under this number, not under this chat's link
+to_choice("p"); say("p", "ابعت اللينك", 2); ok("registered from an ad: found by the WhatsApp number, no reminder", engine.followup("wa", "p", lead=WA, now=T + 12 * M, check=AD) == "")
+to_choice("q"); say("q", "ابعت اللينك", 2); ok("whatsapp without a number: we do not know, so nothing is said", later("q", 12, lead={"phone": ""}) == "")
+r = say("r", "انا سجلت ولا لسه؟", 0, check=AD, lead=WA, name="Mona"); ok("asks if she is in: found by the WhatsApp number", brain.feminine(brain.SAY_FOUND) in r["replies"], r["replies"])
+r = say("s", "السلام عليكم", 0, check=AD, lead=WA); ok("registered from the first message on", r["state"].get("reg_status") is True and not r["menu"], (r["replies"], r["state"]))
+r = say("u", "بدور على مشوار", 0, check=AD, lead=WA); ok("registered: no trip questions, no link", brain.ASK["from"] not in " ".join(r["replies"]) and "signup=1" not in " ".join(r["replies"]), r["replies"])
+ok("the campaign answer still needs Manychat's own Phone field", engine.clean_lead(WA) is None)
+# One message, one gender: no masculine word may survive in a line sent to a woman.
+MASC = re.compile(r"خد بالك|(?<!\w)(?:تحب|تسجّل بنفسك|تعمل حاجة|قولّي|اكتبلي|اكتب|محتاج|موافق|معاك|تقدر|متقلقش|لسه عايز|لو سجّلت)(?!\w)")
+lines = [v for v in vars(brain).values() if isinstance(v, str) and "\u0621" <= v[:1] <= "\u064a"] + list(brain.REG_ASK.values()) + list(brain.ASK.values()) + [a for _, a in brain.FAQ] + [engine.CAP_MESSAGE, engine.COMMENT_DM, server.NO_MEDIA]
+left = [(m.group(0), brain.feminine(x)[:70]) for x in lines for m in [MASC.search(brain.feminine(x))] if m]
+ok(f"no masculine word left in {len(lines)} fixed lines sent to a woman", not left, left)
 server.OPEN = {"wa"}
 c, r = server.handle_followup({"channel": "wa", "sender": "zz"}); ok("http: unknown chat gives an explicit no", c == 200 and r == {"send": "0", "text": "", "menu": "0", "followup": "0"}, r)
 ok("http: bad channel refused", server.handle_followup({"channel": "x", "sender": "zz"})[0] == 400)
