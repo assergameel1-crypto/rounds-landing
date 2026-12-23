@@ -617,7 +617,7 @@
      "pattern": "هيتغطى|بيغطي|بنغطي|تعويض|هندفع|الفريق"
     }
    ],
-   "scope": "last"
+   "scope": "all"
   },
   {
    "id": "franco_understood",
@@ -1208,7 +1208,8 @@
       "ما اتعلنش"
      ]
     }
-   ]
+   ],
+   "scope": "all"
   },
   {
    "id": "partnership_goes_to_email",
