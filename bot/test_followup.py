@@ -52,7 +52,7 @@ r = say("o", "ممكن تشوف انا سجلت ولا لا", 0); ok("not found:
 ok("feminine wording", "تحبي" in brain.address([brain.SAY_NOT_YET], {"gender": "f"})[0], brain.address([brain.SAY_NOT_YET], {"gender": "f"}))
 ok("the reminder passes the guard", brain.guard(brain.SAY_NOT_YET) is None and brain.guard(brain.SAY_FOUND) is None)
 server.OPEN = {"wa"}
-c, r = server.handle_followup({"channel": "wa", "sender": "zz"}); ok("http: unknown chat gives an explicit no", c == 200 and r == {"send": "0", "text": ""}, r)
+c, r = server.handle_followup({"channel": "wa", "sender": "zz"}); ok("http: unknown chat gives an explicit no", c == 200 and r == {"send": "0", "text": "", "menu": "0", "followup": "0"}, r)
 ok("http: bad channel refused", server.handle_followup({"channel": "x", "sender": "zz"})[0] == 400)
 ok("every reply carries the flag", server.handle({"channel": "wa", "sender": "zz", "text": ""})[1]["followup"] == "0")
 print("FAILS", fails); sys.exit(bool(fails))

@@ -136,15 +136,16 @@ def handle_followup(body):
     """Ten minutes after Hadi sent the form link: one reminder if no registration came from it.
 
         POST /followup   body {"channel": "wa|fb|ig", "sender": "<contact id>", "lead": {"phone": "..."}}
-        ->  {"send": "1|0", "text": "..."}"""
+        ->  {"send": "1|0", "text": "...", "menu": "0", "followup": "0"}"""
     channel, sender = str(body.get("channel", "")), str(body.get("sender", "")).strip()
     if channel not in CHANNELS or not sender or len(sender) > 80:
         return 400, {"error": "bad request"}
     if ALLOW and channel not in OPEN and sender not in ALLOW:
-        return 200, {"send": "0", "text": ""}
+        return 200, {"send": "0", "text": "", "menu": "0", "followup": "0"}
     with chat_lock(channel + ":" + sender):
         text = engine.followup(channel, sender, lead=body.get("lead"))
-    return 200, {"send": "1" if text else "0", "text": text}
+    # same shape as /reply, so the provider can hand the text to the same sending steps; "followup": "0" ends the round
+    return 200, {"send": "1" if text else "0", "text": text, "menu": "0", "followup": "0"}
 
 
 _seen_comments = {}  # comment key -> when (memory only): the provider can deliver one comment twice
