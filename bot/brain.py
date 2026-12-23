@@ -191,6 +191,12 @@ def address(out, st):
 # The same fields the website form saves. Nothing is saved before the person writes «موافق».
 POLICY_VERSION = "2026-12-15"
 DONE_REG = rx("~^(?:انا |خلاص |تم )*(?:سجلت|اتسجلت|مسجل|مسجله)(?: |$)", "انا سجلت", "انا اتسجلت", "انا مسجل", "خلصت التسجيل", "مليت الفورم")
+# "Did my registration go through?" (real chat, 2026-12-23: sent to the team, then silence). Hadi cannot look a person up,
+# but the site itself says it: the success screen is titled «تم التسجيل».
+_REG = r"(?:سجلت|اتسجلت|مسجل|مسجله)"
+REG_CHECK = re.compile(rf"\b{_REG}(?: كده)? (?:صح|ولا لا|ولا لسه|ولا ايه)\b|\b(?:كده|هل) (?:انا )?{_REG}\b"
+                       rf"|(?:تتاكد|تشوف|تاكد|اتاكد)\w*(?: \S+){{0,3}} (?:{_REG}|تسجيلي)\b|\b(?:التسجيل|تسجيلي) (?:تم|وصل|نجح|اتقبل)\b")
+SAY_REG_CHECK = "لو ظهرتلك شاشة «تم التسجيل» يبقى تسجيلك وصل. هنتواصل معاك أول ما التطبيق ينزل."
 CHOICE_Q = "تحب تكمّل معايا هنا وأسجّلك أنا، ولا تسجّل بنفسك من اللينك؟"
 CONSENT_SHOWN = "موافق إن راوندز يتواصل معاك على الرقم ده بخصوص الإطلاق، وموافق على سياسة الخصوصية والشروط والأحكام؟"
 REG_ASK = {
@@ -469,6 +475,8 @@ def handle(text, st, channel="wa", llm=None, register=None, name=None):
 def _handle(text, st, channel="wa", llm=None, register=None):
     text = str(text or "").strip()[:1000]
     f, out = fold(text), []
+    if st["handoff"] in ("not understood twice", "model asked for the team") and not st["stopped"] and REG_CHECK.search(f):
+        return [SAY_REG_CHECK], st  # we do know this one: do not leave them waiting for a person
     if st["stopped"] or st["handoff"]:
         return [], st  # a person has taken over, or they asked us to stop
     if not st["greeted"]:
@@ -491,6 +499,9 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     if HAS_QUESTION.search(f):
         st["misses"] = 0
         return out + ["اتفضل، اسأل وأنا معاك."], st
+    if REG_CHECK.search(f) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
+        st["reg"], st["form_sent"], st["asked"], st["misses"] = None, True, None, 0
+        return out + [SAY_REG_CHECK], st
     if DONE_REG.search(f) and (not st.get("reg") or st["reg"].get("stage") == "choice"):
         tail = [] if st["form_sent"] else [FOLLOW]  # the page links go out once
         st["reg"], st["form_sent"], st["asked"] = None, True, None
