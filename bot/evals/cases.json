@@ -1873,6 +1873,29 @@
     }
    ],
    "model_only": true
+  },
+  {
+   "id": "ad_button_offers_both_ways",
+   "why": "محادثة حقيقية 24 ديسمبر: زرار الإعلان جاله اللينك لوحده. آسر: «ليه مش بيخيّره يسجّل معاه؟»",
+   "turns": [
+    "أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "contains_all",
+     "values": [
+      "signup=1",
+      "أسجّلك أنا هنا"
+     ]
+    }
+   ]
   }
  ]
 }

@@ -108,4 +108,32 @@ for x in [brain.INTRO, *brain.ASK.values(), brain.CHOICE_Q, *brain.REG_ASK.value
 ok("links are never changed by the feminine wording", "https://rounds-eg.com/?signup=1&src=hadi_wa" in brain.feminine(brain.link_line("wa")))
 ok("feminine lines never use the banned words", not any(brain.BAD.search(brain.fold(brain.feminine(x))) for x in [brain.INTRO, *brain.ASK.values(), brain.CHOICE_Q, brain.FOLLOW]))
 
+# Owner, 2026-12-24, on a real chat: the ad button got the link alone, «ليه مش بيخيّره يسجّل معاه؟»
+AD = "أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري"
+says = lambda **k: (lambda t, st: {"handoff": False, "says_registered": False, "step": "talk", "reply": "تمام.", **k})
+def adrun(msgs, llm):
+    st, log, saved = brain.new_state(), [], []
+    for m in msgs:
+        out, st = brain.handle(m, st, "wa", llm, lambda p: saved.append(p) or "ok")
+        log.append(out)
+    return st, log, saved
+st, log, _ = adrun([AD], says())
+ok("the ad button: the link and the offer to sign up here, in one message", len(log[0]) == 2 and "signup=1&src=hadi_wa" in log[0][1] and log[0][1].endswith(brain.OFFER_HERE) and st["form_sent"], log[0])
+for yes in ["اه", "سجلني", "هنا", "نبدأ", "ياريت", "معاك"]:
+    st, log, _ = adrun([AD, yes], says())
+    ok(f"«{yes}»: signs up here, first question", log[1] == ["تمام 👌 " + brain.ASK["role"]] and not st.get("link_at"), log[1])
+st, log, saved = adrun([AD, "اه", "معنديش عربية", "من المعادي للشروق", "9 الصبح", "أحمد علي", "15/3/1995", "ذكر", "01012345678", "موافق"], None)
+ok("then all the way to a saved registration, never asked «chat or link?» again", len(saved) == 1 and not any(brain.CHOICE_Q in x for l in log for x in l) and "تم تسجيلك" in log[-1][0], (saved, log[-1]))
+st, log, _ = adrun([AD, "تمام"], says(step="just_reply", reply="بالتوفيق 👌"))
+ok("«تمام» after the link is left for Claude to read", log[1] == ["بالتوفيق 👌"], log[1])
+st, log, _ = adrun([AD, "هسجل من اللينك", "اه"], says(step="just_reply", reply="تمام 👌"))
+ok("chose the link: a later «اه» does not start a sign-up", log[2] == ["تمام 👌"], log[2])
+st, log, _ = adrun([AD, "من الشروق للمعادي 8 الصبح"], says(step="register_here", **{"from": "الشروق", "to": "المعادي", "time": "8 الصبح"}))
+ok("gives the trip instead: signed up here, only what is missing is asked", log[1] == ["تمام 👌 " + brain.ASK["role"]], log[1])
+st, log, _ = adrun(["ابعتلي اللينك"], says(step="send_link", reply="اتفضل."))
+ok("asked for the link itself: the link alone", brain.OFFER_HERE not in log[0][-1] and "signup=1" in log[0][-1], log[0])
+st, log, _ = adrun(["عايز اسجل"], says(step="send_link", reply="أكيد."))
+ok("wants to sign up, in their own words: both ways", log[0][-1].endswith(brain.OFFER_HERE), log[0])
+ok("the offer reads the same to a man and a woman", brain.feminine(brain.OFFER_HERE) == brain.OFFER_HERE)
+
 print("FAILS", fails)
