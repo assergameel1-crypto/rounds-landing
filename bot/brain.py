@@ -115,6 +115,7 @@ CURRENCY = re.compile(r"(?:^|\s)(?:ب|ال)?(?:جنيه|جنيهات|قرش|دو
 NUMBERS = re.compile(r"\d|(?:^|\s)ب?(?:عشره|عشرين|تلاتين|اربعين|خمسين|ستين|سبعين|تمانين|تسعين|ميه|ميتين|(?:تلت|ربع|خمس|ست|سبع|تمن|تسع)ميه)(?:\s|$)")
 DATES = re.compile(r"\d|يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر|بكره|النهارده"
                    r"|(?:الاسبوع|الشهر|السنه|الايام) (?:ده|دي|الجاي|الجايه|اللي جاي|اللي جايه)|(?:خلال|بعد) (?:يوم|اسبوع|شهر|ايام|كام)")
+COVER = re.compile(r"غطي|تغطيه|تعويض|تعوض|يعوض|هندفع|هيدفع|بيدفع|مومن علي|وثيق|وثاق")
 PEOPLE = re.compile(r"(?:^|\s)اسر(?:\s|$)|عصام|يونس|المؤسس اسمه|صاحب الشركه اسمه")
 PROMISE = re.compile(r"اضمن لك|نضمن|مضمون|اكيد هتلاقي|اول 100|3 شهور"
                      r"|(?:بلغت|هبلغ|كلمت|هكلم) (?:فريق|الفريق|حد)"  # nobody was told anything: only hand() does that
@@ -153,12 +154,14 @@ def guard(text):
 
 
 def topic_guard(text, approved):
-    """The extra rail when the message is about something not announced yet: no number after a price question, no date after a launch one."""
+    """The extra rail when the message is about something not announced yet: no number after a price question, no date after a launch one, no word on who is covered or who pays after an insurance one."""
     f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(text))  # the company papers and the age rule are not prices or dates
     if SAY_PRICE in approved and NUMBERS.search(f):
         return "price or number"
     if SAY_LAUNCH in approved and DATES.search(f):
         return "date"
+    if SAY_INSURANCE in approved and COVER.search(f):
+        return "cover claim"
     return None
 
 

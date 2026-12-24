@@ -70,7 +70,7 @@ l, s = talk("أنا سجلت"); ok("just «I registered», Claude down: the shor
 # owner, 2026-12-24: «مش عايز ردود جاهزة». With Claude there, no approved line goes out by itself, however short the question.
 for t in ["بكام؟", "التطبيق هينزل امتى؟", "في تأمين؟", "انتو مين؟", "في عروض؟", "عايز اكلم حد", "انت بوت؟", "أنا سجلت", "عندي سؤال", "سجلت ولا لا؟"]:
     got.clear(); l, s = talk(t, llm=reader); ok("Claude writes it: " + t, got and "متقلقش خالص" in " ".join(l[0][1]) and not any(x in l[0][1] for x in (SAY_PRICE, SAY_LAUNCH, SAY_INSURANCE, SAY_COMPANY, SAY_OFFERS, SAY_HERE, SAY_DONE, SAY_REG_CHECK)), l)
-for q, a in [("بكام؟", "حوالي 99 في الشهر"), ("بكام؟", "تقريباً ميه وخمسين"), ("هينزل امتى؟", "الشهر الجاي إن شاء الله"), ("هينزل امتى؟", "يوم 5 يناير"), ("كلام عام كده", "بخمسين جنيه بس")]:
+for q, a in [("بكام؟", "حوالي 99 في الشهر"), ("بكام؟", "تقريباً ميه وخمسين"), ("هينزل امتى؟", "الشهر الجاي إن شاء الله"), ("هينزل امتى؟", "يوم 5 يناير"), ("كلام عام كده", "بخمسين جنيه بس"), ("لو حصلت حادثة مين يدفع؟", "اللي بيغطي هنا تأمين العربية")]:
     l, s = talk(q, llm=lambda t, st: a); ok("the rail stops: " + a, a not in str(l) and s.get("blocked"), l)
 calls = []
 def busy_once(t, st):

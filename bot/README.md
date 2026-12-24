@@ -156,7 +156,7 @@ Two steps on the website send people here, because about 80 people a day registe
 Owner: Hadi has information, goals and rules, but he is a language model and can answer anyone about anything, with guard rails. So:
 - Claude reads and writes the answer to every message, the one short question («بكام؟») included. The approved lines are his source only.
 - The rails: `guard()` (forbidden words, any currency, promises, names, links other than ours, phones) and `topic_guard()` (no number after a
-  price question, no date after a launch question). A refused reply is written again once with the reason; a busy Claude is asked again at once.
+  price question, no date after a launch question, no word on cover or who pays after an insurance question). A refused reply is written again once with the reason; a busy Claude is asked again at once.
 - Fixed text is left only for: danger (122), opt-out, under 18, a handover, the sign-up steps and the consent, the ad button's link, and Claude being down.
 - Facts he lacked are added to `BUSINESS.md`, never as a reply to copy. Added: rounds are recurring, any days of the week; one-off trips are not in
   the first version (BUS-038 / PRD-025).
