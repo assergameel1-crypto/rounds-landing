@@ -924,7 +924,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             return out + ([told] if told else []) + finish(st, channel, register), st
         if step == "just_reply":
             return out + [reply], st
-        return out + ([reply] if re.search(r"[؟?]", reply) else [reply, ASK[missing]]), st
+        return out + [reply], st  # he knows what is still missing and asks when it fits: no question is glued on (owner, 2026-12-24)
 
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
         learned = fill(text, st, is_question=bool(approved), loose=True)

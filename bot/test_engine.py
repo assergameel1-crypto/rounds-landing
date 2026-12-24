@@ -18,7 +18,7 @@ def fake(answer):
 # the model writes the reply; code adds the next question only if the model asked none
 f, seen = fake({"reply": "أهلاً بيك، منوّر.", "handoff": False})
 r = engine.reply("wa", "a1", "ازيك يا هادي عامل ايه", llm_factory=f)
-ok("model reply used + code asks next", r["replies"] == [brain.INTRO, "أهلاً بيك، منوّر.", brain.ASK["role"]], r["replies"])
+ok("model reply goes out as he wrote it, no question glued on", r["replies"] == [brain.INTRO, "أهلاً بيك، منوّر."], r["replies"])
 f, _ = fake({"reply": "تمام يا فندم. مشوارك بيبدأ منين؟", "role": "car_owner", "handoff": False})
 r = engine.reply("wa", "a1", "انا اللي بسوق كل يوم لوحدي", llm_factory=f)
 ok("model fills role, asks itself, no double question", r["state"]["slots"]["role"] == "car_owner" and len(r["replies"]) == 1, r["replies"])

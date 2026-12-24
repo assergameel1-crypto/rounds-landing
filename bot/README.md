@@ -160,3 +160,4 @@ Owner: Hadi has information, goals and rules, but he is a language model and can
 - Fixed text is left only for: danger (122), opt-out, under 18, a handover, the sign-up steps and the consent, the ad button's link, and Claude being down.
 - Facts he lacked are added to `BUSINESS.md`, never as a reply to copy. Added: rounds are recurring, any days of the week; one-off trips are not in
   the first version (BUS-038 / PRD-025).
+- No question is glued to the end of his answers: he is told what is still missing and asks for it when it fits.
