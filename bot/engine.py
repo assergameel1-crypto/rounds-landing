@@ -423,6 +423,39 @@ def followup(channel, sender, lead=None, now=None, check=None):
     return text
 
 
+# Owner, 2026-12-24: a customer pressed an ad and her first message reached the provider with no text in it, so Hadi stayed
+# silent and she waited. Now Hadi opens the chat himself, with the owner's own words.
+LOST_HELLO = ("أهلاً بيك في راوندز.\n\nراوندز تطبيق بيجمع الناس اللي رايحة نفس الطريق كل يوم، يتشاركوا المشوار ومصاريفه.\n\n"
+              "قولّي رايح منين لفين والساعة كام، وأنا أسجّلك من هنا.")
+
+
+def is_new(channel, sender, now=None):
+    """Nobody has said anything in this chat yet, neither the person nor Hadi."""
+    conv = memory.load(channel, sender, now=now)
+    return not conv["history"] and not any(conv["state"].get(k) for k in ("greeted", "handoff", "stopped", "muted"))
+
+
+def last_said(channel, sender, now=None):
+    """The person's own last message in this chat, as kept."""
+    return next((t for who, t in reversed(memory.load(channel, sender, now=now)["history"]) if who == "c"), None)
+
+
+def lost_message(channel, sender, name="", now=None, found=None):
+    """The hello for a first message that arrived empty. -> the text, or "" when the chat has started meanwhile."""
+    if memory.switched_off() or not is_new(channel, sender, now=now):
+        return ""
+    conv = memory.load(channel, sender, now=now)
+    st = conv["state"]
+    brain.hear_name(st, name)
+    st["greeted"] = True
+    if found:  # already registered: no sign-up questions
+        st["registered"] = st["form_sent"] = st["reg_status"] = True
+    text = brain.address([SITE_HELLO + "\n" + SITE_FULL if found else LOST_HELLO], st)[0]
+    conv["history"] = [("h", text)]
+    memory.save(channel, sender, conv, now=now)
+    return text
+
+
 REASONS = {"safety": "بلاغ خطر أو سلامة", "complaint": "شكوى أو عميل متضايق", "asked for a person": "طلب يكلم حد من الفريق",
            "escalation": "تصعيد أو عميل متضايق", "comment": "تعليق عام حساس أو شكوى"}
 CHANNELS = {"wa": "واتساب", "fb": "ماسنجر", "ig": "إنستجرام", "tt": "تيك توك"}

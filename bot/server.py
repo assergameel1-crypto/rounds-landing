@@ -56,6 +56,7 @@ ATTACHMENT = re.compile(r"https?://\S+")
 NO_MEDIA = "معلش، مش بقدر أشوف صور ولا أسمع ريكوردات هنا. اكتبلي اللي محتاجه وأنا معاك."
 MEDIA_SECONDS = 600
 _last_media = {}  # chat -> when NO_MEDIA was last said (memory only)
+LOST_WAIT = 6  # seconds
 
 
 def allow_file():
@@ -78,6 +79,29 @@ def chat_lock(key):
         return _locks.setdefault(key, Lock())
 
 
+def lost(channel, sender, body):
+    """An event with no text in a WhatsApp chat where nothing was ever said. -> the hello to send, or None for silence.
+
+    The text usually follows within seconds (the app's own greeting fires first), so we wait a little before speaking;
+    the provider gives up after 10 seconds. When we wrote first to someone who has not written to us, WhatsApp itself
+    refuses the free message, so this hello reaches only people who did write."""
+    if channel != "wa" or (ALLOW and channel not in OPEN and sender not in ALLOW) or memory.switched_off() or not engine.is_new(channel, sender):
+        return None
+    key, now = "lost:" + sender, time.time()
+    if now - _last_media.get(key, 0) < MEDIA_SECONDS:  # one wait per chat, not one per event
+        return None
+    _last_media[key] = now
+    phone = engine.own_phone(body.get("lead"))
+    found = engine.is_registered(None, phone) if phone else None
+    time.sleep(max(0, LOST_WAIT - (time.time() - now)))
+    with chat_lock(channel + ":" + sender):
+        text = engine.lost_message(channel, sender, name=str(body.get("name") or "")[:60], found=found)
+    if not text:
+        return None
+    print("hadi: a first message arrived empty, answered", flush=True)
+    return {"text": text, "replies": [text], "handoff": False, "menu": "0", "followup": "0"}
+
+
 def handle(body, llm_factory=None):
     """The whole request as a function, so the tests can call it without a socket."""
     channel, sender, text = str(body.get("channel", "")), str(body.get("sender", "")).strip(), body.get("text")
@@ -87,8 +111,8 @@ def handle(body, llm_factory=None):
         return 400, {"error": "bad request"}
     text = text.strip()
     silent = {"text": "", "replies": [], "handoff": False, "menu": "0", "followup": "0"}
-    if not text:
-        return 200, silent
+    if not text or PLACEHOLDER.fullmatch(text):  # no customer text: a message we sent ourselves, or a first message whose text was lost
+        return 200, lost(channel, sender, body) or silent
     if PAIR and len(PAIR) >= 8 and text.lower() == PAIR:
         # The pairing code lets a tester in, and sent again it starts that tester's chat from zero
         # (so the first-greeting buttons can be tried more than once). Only that one chat is cleared.
@@ -101,8 +125,6 @@ def handle(body, llm_factory=None):
             _last_text.pop(channel + ":" + sender, None)
         return 200, {"text": PAIRED, "replies": [PAIRED], "handoff": False, "menu": "0", "followup": "0"}
     if ALLOW and channel not in OPEN and sender not in ALLOW:
-        return 200, silent
-    if PLACEHOLDER.fullmatch(text):  # Manychat has no customer text: the event was a message we sent ourselves
         return 200, silent
     if not re.search(r"[\w?؟]", text):  # emoji only
         return 200, silent
@@ -121,6 +143,8 @@ def handle(body, llm_factory=None):
         # ECHO_SECONDS is treated as that echo too (22 Dec: «مساء الخير» was answered twice).
         key, digest, now = channel + ":" + sender, hashlib.sha256(text.encode()).hexdigest(), time.time()
         last = _last_text.get(key)
+        if not last and len(text) >= 12 and engine.last_said(channel, sender) == text[:500]:
+            last = (digest, 0)  # after a restart the memory above is empty: the saved chat says what was answered last
         if last and last[0] == digest and (len(text) >= 12 or now - last[1] < ECHO_SECONDS):
             return 200, silent
         if len(_last_text) > 5000:
