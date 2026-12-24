@@ -529,6 +529,15 @@ def campaign_replies(lead):
     return [CAMP_NOTED, CAMP_MATCHED if lead["matched"] else CAMP_ALONE]
 
 
+ROLE_ASKED = re.compile(r"عربي[ةه][^؟?]*[؟?]")
+
+
+def show_buttons(st, replies, first):
+    if not replies or st["slots"].get("role") or st["handoff"] or st["stopped"] or st["form_sent"] or st.get("reg") or st.get("registered"):
+        return False
+    return first or bool(ROLE_ASKED.search(replies[-1]))
+
+
 def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None, check=None, trip_of=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
@@ -676,8 +685,11 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     history.extend(("h", r) for r in replies)
     conv["history"] = history[-2 * HISTORY_TURNS:]
     memory.save(channel, sender, conv, now=now)
-    # The opening buttons go with the very first greeting only, and only while we still do not know
-    # what the person wants. Channels that cannot show buttons simply ignore the flag.
-    menu = brain.INTRO in replies and not st["slots"].get("role") and not st["handoff"] and not st["stopped"] \
-        and not st["form_sent"] and not st.get("reg")
+    # The choice buttons go once per chat, while we still do not know what the person wants: with the first answer,
+    # or later with the first answer that asks «معاك عربية ولا بتدوّر على مشوار؟». The greeting is not compared word for
+    # word: «أهلاً بيكي» (a woman) or Hadi greeting in his own words used to lose the buttons (24 Dec).
+    menu = not conv.get("buttons") and show_buttons(st, replies, first=len(history) <= 1 + len(replies))
+    if menu:
+        conv["buttons"] = True
+        memory.save(channel, sender, conv, now=now)
     return {"replies": replies, "events": events, "state": st, "menu": menu, "followup": wants_followup(st)}

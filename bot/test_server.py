@@ -89,6 +89,8 @@ ok("first greeting: the opening buttons are asked for", gr["menu"] == "1" and "�
 b = call({**m, "sender": "menu1", "text": "معايا عربية"})[1]
 ok("a button's text is understood and the buttons are not shown again", b["menu"] == "0" and "منين" in b["text"], b)
 call({**m, "sender": "menu2", "text": "السلام عليكم"})
+fw = call({**m, "sender": "menu4", "text": "السلام عليكم، انا محتاجة اعرف التفاصيل"})[1]
+ok("a woman gets the opening buttons too", fw["menu"] == "1" and "بيكي" in fw["text"], fw)
 q = call({**m, "sender": "menu2", "text": "عندي سؤال"})[1]
 ok("the question button: invites the question, no handoff, no buttons", q["text"] == "اتفضل، اسأل وأنا معاك." and not q["handoff"] and q["menu"] == "0", q)
 said = call({**m, "sender": "menu3", "text": "انا معايا عربية ورايح من مدينة نصر للتجمع"})[1]
