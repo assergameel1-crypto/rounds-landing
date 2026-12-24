@@ -142,6 +142,9 @@ def make_llm(key, history, model=MODEL, usage=None):
             "لينك التسجيل اتبعت قبل كده": bool(st["form_sent"]) and not st.get("registered"),
             "قال إنه سجّل قبل كده": bool(st.get("registered") or st.get("claimed")),
         }
+        if st.get("hidden") and known is None and not stage:
+            context["رقمه مش ظاهر"] = ("مخبي رقمه في واتساب، فمش قادرين نعرف هو مسجّل ولا لأ. لو قال إنه مسجّل، أو شكله بيرد على رسالة بعتناها "
+                                       "(بيقول مواعيد مشواره من غير ما نسأله): اسأله مرة واحدة سجّل برقم موبايل كام، ومتسألوش عن مشواره.")
         if stage == "choice":
             context["مستنيين يختار"] = "سألناه: يسجّل بنفسه من اللينك (send_link) ولا نسجّله هنا (register_here)؟ لو كلامه مش اختيار، رد على كلامه"
         elif stage:
@@ -332,6 +335,23 @@ def own_phone(lead):
     return memory.local_phone(lead.get("wa")) or memory.local_phone(lead.get("phone"))
 
 
+WRITTEN_PHONE = re.compile(r"(?<!\d)(?:(?:\+|00)?20|0)[ -]?1[0125](?:[ -]?\d){8}(?!\d)")
+ASK_NUMBER = "تمام. رقمك مش ظاهر عندي، سجّلت معانا برقم موبايل كام؟"
+NEW_TRIP = re.compile(r"(?:^|\s)(?:عايز\w*|عاوز\w*|بدور|محتاج\w*|عربيه|معايا|من|الي|لحد|مشوار\w*|اسجل)(?:\s|$)")  # someone new telling us about a trip
+MAX_NUMBERS_PER_CHAT = 3  # how many written numbers one chat may have looked up
+
+
+def written_phone(f):
+    """A mobile number inside a longer message (already folded) -> 01xxxxxxxxx or None."""
+    m = WRITTEN_PHONE.search(f)
+    return memory.local_phone(m.group(0)) if m else None
+
+
+def without_phone(text):
+    """What is kept of a message in the saved chat: the words, never a mobile number."""
+    return WRITTEN_PHONE.sub("[رقم موبايل]", text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")))[:500]
+
+
 def tag_links(replies, channel, st, now):
     """Give the form link this chat's own code, and remember when it went out."""
     plain = f"src=hadi_{channel}"
@@ -475,18 +495,44 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
     own = own_phone(lead)
-    if st.get("reg_status") is not True and not st["handoff"] and not st["stopped"]:
+    # Since WhatsApp usernames, some people write to us with no number at all: a new chat to the provider, even for
+    # someone registered whom we had just written to (24 Dec). For them the number they write is what we look by.
+    st["hidden"] = channel == "wa" and isinstance(lead, dict) and "wa" in lead and not own and not clean_lead(lead)
+    open_chat = not st["handoff"] and not st["stopped"]
+    given = written_phone(f) if open_chat and st.get("reg_status") is not True and (st.get("reg") or {}).get("stage") != "phone" \
+        and st.get("numbers", 0) < MAX_NUMBERS_PER_CHAT else None
+    if given:
+        st["numbers"] = st.get("numbers", 0) + 1
+    if st.get("reg_status") is not True and open_chat:
         # Owner, 2026-12-23: someone who had registered seven minutes earlier was walked through sign-up again.
         # So every message starts with a look at the registrations, until the answer is yes. A "no" counts only when
         # we looked by their own number; by this chat's link code alone it means "we do not know".
-        found = (check or is_registered)(st.get("code"), own)
-        st["reg_status"] = True if found else False if found is False and own else None
+        found = (check or is_registered)(st.get("code"), given or own)
+        st["reg_status"] = True if found else False if found is False and (given or own) else None
         if found:
             st["registered"] = st["form_sent"] = True
             st["asked"] = None
             if (st.get("reg") or {}).get("stage") == "choice":
                 st["reg"] = None
     lead = clean_lead(lead)
+    if st["hidden"] and open_chat and not urgent:
+        first = not history and not st.get("registered") and not st.get("reg") and "?" not in text and "؟" not in text
+        known = clean_lead({"phone": given}) if given and st.get("reg_status") is True else None
+        said = None
+        if first and not given and CAMP_TIME.search(f) and not NEW_TRIP.search(f):  # opens with the times: an answer to our message, from someone we cannot see
+            st["time_said"], said = text[:500], [ASK_NUMBER]
+        elif known and (st.get("time_said") or CAMP_TIME.search(WRITTEN_PHONE.sub(" ", f))):
+            memory.log_campaign(known["ref"], st.pop("time_said", None) or WRITTEN_PHONE.sub(" ", f).strip(), now=now)
+            if known["g"]:
+                st["gender"], st["gender_sure"] = known["g"], True
+            st["camp"], said = "answered", brain.address(campaign_replies(known), st)
+        if said:
+            st["greeted"], st["asked"], st["misses"] = True, None, 0
+            history.append(("c", without_phone(text)))
+            history.extend(("h", r) for r in said)
+            conv["history"] = history[-2 * HISTORY_TURNS:]
+            memory.save(channel, sender, conv, now=now)
+            return {"replies": said, "events": [{"type": "campaign_answer" if known else "asked_number"}], "state": st, "menu": False}
     if lead and lead.get("g") and not st.get("gender_sure"):
         st["gender"], st["gender_sure"] = lead["g"], True  # what they chose in their own registration
     if lead and not st["handoff"] and not st["stopped"]:
@@ -526,7 +572,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     unknown = st.pop("unknown", None)
     if unknown:  # a question Hadi had no approved answer for: kept (text only) for the owner, the chat goes on
         memory.log_miss(unknown, channel, now=now)
-    history.append(("c", "[بيانات تسجيل]" if private and "؟" not in text and "?" not in text else text[:500]))
+    history.append(("c", "[بيانات تسجيل]" if private and "؟" not in text and "?" not in text else without_phone(text)))
     history.extend(("h", r) for r in replies)
     conv["history"] = history[-2 * HISTORY_TURNS:]
     memory.save(channel, sender, conv, now=now)

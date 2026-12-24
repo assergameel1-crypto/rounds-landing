@@ -87,3 +87,13 @@ automation: `text` and `name` are now set to «Encode to JSON» with no quotes a
 Any new automation that calls `/hadi/reply` must do the same. On our side: a line break that is not encoded and an empty (null)
 text are accepted, a second or corrected time from a campaign person is saved in `campaign.jsonl` as well, and Claude is told that
 we wrote to this person first and what we asked.
+
+## People whose number is hidden (2026-12-24)
+
+With WhatsApp usernames a person can write to us without showing a number. Manychat then opens a new contact for them, even when we
+had just written to their number, so Hadi treated a registered man (one of the first 100) as someone new. Now, on WhatsApp only:
+
+- A first message that is just the trip times (an answer to our message) gets one question: which number did you register with?
+  The number is looked up, the times are saved in `campaign.jsonl` with their code, and they get the normal campaign answer.
+- Any mobile number written in the chat is looked up in the registrations (three per chat at most). It is not saved with the chat.
+- Claude is told that the number is hidden, so he asks for it once instead of walking them through sign-up.
