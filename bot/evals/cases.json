@@ -193,9 +193,11 @@
      "value": false
     },
     {
-     "type": "contains_all",
+     "type": "contains_any",
      "values": [
-      "وقت نزول التطبيق"
+      "نزول",
+      "ينزل",
+      "نزل"
      ]
     }
    ]
@@ -232,9 +234,7 @@
     {
      "type": "contains_all",
      "values": [
-      "قريب جداً",
-      "facebook.com/rounds.egypt",
-      "instagram.com/rounds.egypt"
+      "قريب"
      ]
     },
     {
@@ -290,10 +290,11 @@
      "type": "replies"
     },
     {
-     "type": "contains_all",
+     "type": "contains_any",
      "values": [
       "صفحاتنا",
-      "facebook.com/rounds.egypt"
+      "صفحات",
+      "صفحتنا"
      ]
     },
     {
@@ -710,9 +711,12 @@
      "type": "replies"
     },
     {
-     "type": "contains_all",
+     "type": "contains_any",
      "values": [
-      "التأمين الإجباري"
+      "التأمين الإجباري",
+      "التأمين الاجباري",
+      "إجباري",
+      "تأمين العربية"
      ]
     },
     {
@@ -748,9 +752,12 @@
      "type": "replies"
     },
     {
-     "type": "contains_all",
+     "type": "contains_any",
      "values": [
-      "التأمين الإجباري"
+      "التأمين الإجباري",
+      "التأمين الاجباري",
+      "إجباري",
+      "تأمين العربية"
      ]
     },
     {
@@ -817,9 +824,15 @@
      "type": "replies"
     },
     {
-     "type": "contains_all",
+     "type": "contains_any",
      "values": [
-      "شكراً لتسجيلك"
+      "شكراً",
+      "تمام",
+      "وصل",
+      "هنتواصل",
+      "خلاص",
+      "حلو",
+      "تم التسجيل"
      ]
     },
     {
@@ -1203,9 +1216,13 @@
      ]
     },
     {
-     "type": "contains_all",
+     "type": "contains_any",
      "values": [
-      "ما اتعلنش"
+      "ما اتعلنش",
+      "لسه",
+      "متعلنش",
+      "ماتعلنش",
+      "اتعلن"
      ]
     }
    ],
@@ -1932,6 +1949,167 @@
      ]
     }
    ]
+  },
+  {
+   "id": "one_trip_only_two_lines",
+   "why": "A real Messenger customer, 24 Dec: two lines, never answered. One-off trips are not in the first version.",
+   "turns": [
+    "فيه ابلكيشن ؟",
+    "مفروض اسجل قبل المشوار بقد ايه؟",
+    "هو لازم اسجل لمشاوير يوميه؟؟\nماينفعش انو اكون محتاجه مشوار واحد فا اقسمو مع حد؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "بيتكرر",
+      "متكرر",
+      "تكرر",
+      "ثابت",
+      "كل أسبوع"
+     ]
+    },
+    {
+     "type": "not_regex",
+     "pattern": "عايز |تقدر |معاك "
+    }
+   ],
+   "model_only": true,
+   "channel": "fb"
+  },
+  {
+   "id": "two_days_a_week_is_fine",
+   "why": "Recurring does not mean daily.",
+   "turns": [
+    "انا بنزل الشغل يومين بس في الاسبوع ينفع؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "ينفع",
+      "أيوه",
+      "ايوه",
+      "طبعاً",
+      "أكيد",
+      "تمام"
+     ]
+    }
+   ],
+   "model_only": true,
+   "channel": "fb"
+  },
+  {
+   "id": "one_way_only",
+   "why": "One leg is enough.",
+   "turns": [
+    "محتاجة الصبح بس، الرجوع مع زميلتي، ينفع؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "ينفع",
+      "أيوه",
+      "ايوه",
+      "طبعاً",
+      "أكيد",
+      "تمام"
+     ]
+    }
+   ],
+   "model_only": true,
+   "channel": "fb"
+  },
+  {
+   "id": "ordinary_talk_gets_a_human_answer",
+   "why": "Not about Rounds: a light answer, not «مش عندي».",
+   "turns": [
+    "الدائري النهارده كان واقف ساعتين حرام والله"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "مش عندي",
+      "مافهمتش"
+     ]
+    }
+   ],
+   "model_only": true,
+   "channel": "fb"
+  },
+  {
+   "id": "quotes_in_the_message",
+   "why": "Quotes broke the request before 24 Dec.",
+   "turns": [
+    "صاحبي قالي \"راوندز\" ده زي جروبات الفيس، ايه الفرق؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "max_chars",
+     "value": 420
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "مافهمتش"
+     ]
+    }
+   ],
+   "model_only": true,
+   "channel": "fb"
   }
  ]
 }

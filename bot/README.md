@@ -115,7 +115,8 @@ automation: `text` and `name` are now set to «Encode to JSON» with no quotes a
 
     {"channel":"wa","sender":"{{user_id}}","text":<Last Text Input, encoded>,"lead":{"phone":"{{phone}}","wa":"{{wa_id}}"},"name":<First Name, encoded>}
 
-Any new automation that calls `/hadi/reply` must do the same. On our side: a line break that is not encoded and an empty (null)
+Any new automation that calls `/hadi/reply` must do the same. The fix was first made on WhatsApp only, and on 24 Dec 18:28 an Instagram
+customer writing on two lines was lost the same way: Instagram and Facebook (the reply and the 10-minute follow-up of each) were fixed that evening. On our side: a line break that is not encoded and an empty (null)
 text are accepted, a second or corrected time from a campaign person is saved in `campaign.jsonl` as well, and Claude is told that
 we wrote to this person first and what we asked.
 
@@ -149,3 +150,13 @@ Two steps on the website send people here, because about 80 people a day registe
 - Closing the form without registering shows one offer to sign up on WhatsApp. The next close closes.
 - The code is also part of the person's invite link, so Hadi never reads the trip back to whoever sends it.
 - Counted in Meta as `WhatsAppAfterSignup` and `WhatsAppInsteadOfForm`; in Hadi's events as `site_signup`.
+
+## No ready-made replies (owner, 2026-12-24)
+
+Owner: Hadi has information, goals and rules, but he is a language model and can answer anyone about anything, with guard rails. So:
+- Claude reads and writes the answer to every message, the one short question («بكام؟») included. The approved lines are his source only.
+- The rails: `guard()` (forbidden words, any currency, promises, names, links other than ours, phones) and `topic_guard()` (no number after a
+  price question, no date after a launch question). A refused reply is written again once with the reason; a busy Claude is asked again at once.
+- Fixed text is left only for: danger (122), opt-out, under 18, a handover, the sign-up steps and the consent, the ad button's link, and Claude being down.
+- Facts he lacked are added to `BUSINESS.md`, never as a reply to copy. Added: rounds are recurring, any days of the week; one-off trips are not in
+  the first version (BUS-038 / PRD-025).

@@ -43,9 +43,9 @@ r = engine.reply("wa", "g9", "كلام", llm_factory=f)
 ok("bad slot values from the model dropped", not r["state"]["slots"], r["state"]["slots"])
 # hard rules never reach the model
 f, seen = fake({"reply": "السعر 50", "handoff": False})
-for m in ["بكام الاشتراك", "واحد بيهددني"]:
+for m in ["واحد بيهددني", "وقف الرسايل"]:
     engine.reply("wa", "h" + m[:3], m, llm_factory=f)
-ok("price and safety never go to the model", not seen, seen)
+ok("safety and opt-out never go to the model", not seen, seen)
 # handoff event + lesson logged, without the sender
 f, _ = fake({"reply": "مش متأكد", "handoff": True, "reason": "سؤال عن الشراكات"})
 r = engine.reply("wa", "01012345678", "هل ينفع شركتنا تعمل شراكة معاكم؟", llm_factory=f)
