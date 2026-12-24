@@ -148,6 +148,8 @@ def make_llm(key, history, model=MODEL, usage=None):
             context["واقفين في التسجيل عند"] = brain.REG_ASK[stage]
         if brain.fold(text) in brain.READY_MADE:
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
+        if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history
+            context["إحنا اللي بعتنا الأول"] = CAMP_CONTEXT + (" ميعاده وصلنا واتسجّل خلاص، متسألوش عنه تاني." if st.get("camp") else "")
         if st.get("approved"):
             context["المعلومة المعتمدة اللي تخص رسالته (قول معناها بكلامك، على قد اللي قاله، ومن غير ما تزوّد عليها حقايق)"] = st["approved"]
         if st.get("repeat"):
@@ -406,6 +408,8 @@ def handoff_summary(channel, st, history, text):
 CAMP_REF = re.compile(r"[a-z0-9]{6}")
 CAMP_TIME = re.compile(r"(?<![\d:])\d{1,2}(?::\d{2})?(?![\d:])|(?:^|\s)(?:واحده|اتنين|تلاته|اربعه|خمسه|سته|سبعه|تمانيه|تسعه|عشره|حداشر|اتناشر)(?:\s|$)|الصبح|الفجر|الضهر|العصر|المغرب|بالليل")
 CAMP_NOTED = "تمام، سجّلت ميعادك."
+CAMP_CONTEXT = ("بعتناله رسالة على الواتساب إن مشواره متسجّل وبندوّرله على ناس رايحين نفس سكته، وسألناه عن ميعاد خروجه وميعاد رجوعه، "
+                "ومعاها لينك الدعوة بتاعه. افهم رسالته على إنها رد على ده. لو بيكمّل ميعاد أو بيصلّحه: قوله إنك سجّلته، من غير ما تعيد المواعيد.")
 CAMP_MATCHED = "فيه ناس مسجلين على نفس سكتك. أول ما التطبيق ينزل هتلاقيهم جواه وتقدروا تتفقوا."
 CAMP_ALONE = "لسه مفيش حد مسجل على نفس سكتك بالظبط. أول ما حد يسجل عليها هتبقى من أول الناس اللي نوفقهم."
 CAMP_EARLY = "ومبروك 🎉 إنت من أول 100 سجّلوا، وليك 3 شهور اشتراك ببلاش لما التطبيق ينزل."
@@ -486,8 +490,11 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     if lead and lead.get("g") and not st.get("gender_sure"):
         st["gender"], st["gender_sure"] = lead["g"], True  # what they chose in their own registration
     if lead and not st["handoff"] and not st["stopped"]:
-        st["form_sent"] = st["registered"] = True  # already registered: Hadi never walks them through sign-up again
-        if not st.get("camp") and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
+        st["form_sent"] = st["registered"] = st["camp_lead"] = True  # already registered: Hadi never walks them through sign-up again
+        gives_time = not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f)
+        if st.get("camp") and gives_time:  # the way back in a second message, or a correction: kept too, and Claude answers it
+            memory.log_campaign(lead["ref"], text, now=now)
+        if not st.get("camp") and gives_time:
             replies = brain.address(campaign_replies(lead), st)
             st["camp"], st["greeted"], st["asked"], st["misses"] = "answered", True, None, 0
             memory.log_campaign(lead["ref"], text, now=now)
@@ -506,6 +513,8 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         st["own_phone"] = own  # for «نفس الرقم ده» in the registration; never saved
         private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
         replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
+        if lead and len(replies) > 1 and replies[0] in (brain.INTRO, brain.address([brain.INTRO], st)[0]):
+            replies = replies[1:]  # our message already said «معاك هادي من راوندز»
     st.pop("own_phone", None)
     replies = tag_links(replies, channel, st, now)
     if called["n"]:

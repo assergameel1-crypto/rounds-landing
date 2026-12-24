@@ -38,6 +38,16 @@ c, r = call({"channel": "wa", "sender": "lead1", "text": "بخرج 7 وبرجع 
 ok("campaign answer over HTTP: noted, no link and no repeated congratulation, no buttons", c == 200 and "سجّلت ميعادك" in r["text"] and "مبروك" not in r["text"] and "http" not in r["text"] and r["menu"] == "0" and r["handoff"] is False, r)
 c, r = call({"channel": "wa", "sender": "lead2", "text": "بخرج 7 وبرجع 5", "lead": {"ref": "", "early": "", "matched": ""}})
 ok("empty lead fields (a contact we did not import): normal Hadi", c == 200 and "سجّلت ميعادك" not in r["text"], r)
+two = {"channel": "wa", "sender": "lead3", "text": "ميعاد الخروج: 8:00 ص\nميعاد الرجوع: 4:00 م", "lead": {"ref": "abd234", "early": "0", "matched": "1"}, "name": "كابتن \"تجربة\""}
+c, r = call(two)
+ok("campaign answer on two lines (24 Dec): noted, no link, no sign-up question", c == 200 and "سجّلت ميعادك" in r["text"] and "http" not in r["text"] and "؟" not in r["text"], r)
+kept = [json.loads(x) for x in open(d + "/campaign.jsonl", encoding="utf-8")][-1]
+ok("both times are saved with the person's code", kept["ref"] == "abd234" and "8:00" in kept["text"] and "4:00" in kept["text"], kept)
+raw = json.dumps({**two, "sender": "lead4", "name": ""}, ensure_ascii=False).replace("\\n", "\n").encode()
+c, r = call(None, raw=raw)
+ok("the same message with its line break not encoded is understood too", b"\n" in raw and c == 200 and "سجّلت ميعادك" in r["text"], r)
+c, r = call({**m, "sender": "nul1", "text": None})
+ok("nothing typed (null): silent, not an error", c == 200 and r["text"] == "", (c, r))
 c, r = call({**m, "sender": "own1", "text": "{{last_input_text}}"})
 ok("our own outgoing message (no customer text): silent", c == 200 and r["text"] == "")
 long = {**m, "sender": "own2", "text": "التطبيق بيشتغل ازاي بالظبط"}

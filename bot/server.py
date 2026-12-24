@@ -6,6 +6,9 @@ message and sends back whatever text it returns.
 
 Optional "lead": {"phone": "<the provider's phone field>", "wa": "<the WhatsApp number they write from>"} lets Hadi recognise a registered person we wrote to
 first (the leads campaign); see engine.campaign_replies. An unknown or empty number changes nothing.
+The provider's request body must encode "text" and "name" itself (Manychat: click the variable, «Encode to JSON», and no
+quotes around it). With plain quotes, a message holding a line break or a quote made the body invalid, Manychat refused to
+send it at all, and the person got silence (24 Dec: a campaign answer with the two times on two lines).
 Optional "name": the contact's first name as the provider knows it; used only as a hint for masculine or
 feminine wording (brain.name_gender), never stored and never sent to the model.
 
@@ -77,6 +80,8 @@ def chat_lock(key):
 def handle(body, llm_factory=None):
     """The whole request as a function, so the tests can call it without a socket."""
     channel, sender, text = str(body.get("channel", "")), str(body.get("sender", "")).strip(), body.get("text")
+    if text is None or isinstance(text, (int, float)):  # the provider encodes the text itself now: nothing typed can come as null
+        text = "" if text is None else str(text)
     if channel not in CHANNELS or not sender or len(sender) > 80 or not isinstance(text, str):
         return 400, {"error": "bad request"}
     text = text.strip()
@@ -222,7 +227,8 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
             if n <= 0 or n > MAX_BODY:
                 return self.send(400, {"error": "bad request"})
-            body = json.loads(self.rfile.read(n).decode("utf-8"))
+            # strict=False: a message written on several lines may arrive with its line breaks as they are
+            body = json.loads(self.rfile.read(n).decode("utf-8"), strict=False)
             if not isinstance(body, dict):
                 return self.send(400, {"error": "bad request"})
             code, obj = {"/comment": handle_comment, "/followup": handle_followup}.get(self.path, handle)(body)

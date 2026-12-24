@@ -74,3 +74,16 @@ Claude was never told whether the person is registered. Now:
 
 Result on the real model (Claude Opus 5.6, 23 Dec): 69/71, then 71/72 after the two fixes; the one left was a correct reply
 («تسجيلك واصل عندنا») the check did not know, so the word was added to it. The live bot's look-up of a real registration is checked at deploy.
+
+## A reply on several lines (2026-12-24)
+
+Someone answered the campaign message with the two times on two lines and heard nothing. Manychat puts the customer's words into
+the request body itself; with plain quotes around the variable, a line break or a quote made the body invalid, so Manychat refused to
+send it («Invalid payload json» in its Logs, 12 times since 22 Dec) and our server never saw it. Fixed in the WhatsApp Default Reply
+automation: `text` and `name` are now set to «Encode to JSON» with no quotes around them:
+
+    {"channel":"wa","sender":"{{user_id}}","text":<Last Text Input, encoded>,"lead":{"phone":"{{phone}}","wa":"{{wa_id}}"},"name":<First Name, encoded>}
+
+Any new automation that calls `/hadi/reply` must do the same. On our side: a line break that is not encoded and an empty (null)
+text are accepted, a second or corrected time from a campaign person is saved in `campaign.jsonl` as well, and Claude is told that
+we wrote to this person first and what we asked.
