@@ -12,6 +12,10 @@ handle(text, state, channel, llm=None) -> (replies, state)
      was read as a choice before Claude saw the message. So when Claude is available, no keyword decides what a
      person MEANS: he reads the message and says what happens next (`step`); the code only carries it out. The
      keyword rules below decide only danger, opt-out, age, the fixed facts, and when Claude is down)
+     (owner, 2026-12-24: «مش عايز ردود جاهزة». So with Claude there, no approved line goes out by itself any more,
+     not even for the one short question: every message is read and answered by Claude, the approved line is only his
+     source, and guard() is the rail. Fixed text is left for danger, opt-out, age, a handover, the sign-up steps and
+     Claude being down)
   2. public questions come from FAQ (same facts as the website)
   3. three short questions (role, from/to, time), then the sign-up form link. Consent, birth date and
      gender are taken by the form only, so nothing is registered from the chat
@@ -22,6 +26,7 @@ handle(text, state, channel, llm=None) -> (replies, state)
 """
 import random
 import re
+import time
 
 FORM = "https://rounds-eg.com/?signup=1&src=hadi_{channel}"
 INTRO = "أهلاً بيك 👋 أنا هادي."  # owner, 2026-12-22: just the name. Asked directly, he still says he is automated.
@@ -106,11 +111,19 @@ GREET = rx("~^(السلام عليكم.*|سلام.*|هاي|اهلا.*|مرحبا
 
 BAD = re.compile(r"سواق|سائق|راكب|ركاب|ركوب|(?:^|\s)[اتيهن]?[تي]?ركب|نقل ذكي|كاربول|carpool|اوبر|uber|كريم|careem|اندرايف|in ?drive|ديدي|didi", re.I)
 MONEY = re.compile(r"\d[\d,.]*\s*(?:جنيه|ج\.م|egp|%|في الميه|دولار)", re.I)
+CURRENCY = re.compile(r"(?:^|\s)(?:ب|ال)?(?:جنيه|جنيهات|قرش|دولار|ريال)(?:\s|$)")  # Hadi has no amount to say, in digits or in words
+NUMBERS = re.compile(r"\d|(?:^|\s)ب?(?:عشره|عشرين|تلاتين|اربعين|خمسين|ستين|سبعين|تمانين|تسعين|ميه|ميتين|(?:تلت|ربع|خمس|ست|سبع|تمن|تسع)ميه)(?:\s|$)")
+DATES = re.compile(r"\d|يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر|بكره|النهارده"
+                   r"|(?:الاسبوع|الشهر|السنه|الايام) (?:ده|دي|الجاي|الجايه|اللي جاي|اللي جايه)|(?:خلال|بعد) (?:يوم|اسبوع|شهر|ايام|كام)")
+COVER = re.compile(r"غطي|تغطيه|تعويض|تعوض|يعوض|هندفع|هيدفع|بيدفع|مومن علي|وثيق|وثاق")
 PEOPLE = re.compile(r"(?:^|\s)اسر(?:\s|$)|عصام|يونس|المؤسس اسمه|صاحب الشركه اسمه")
 PROMISE = re.compile(r"اضمن لك|نضمن|مضمون|اكيد هتلاقي|اول 100|3 شهور"
                      r"|(?:بلغت|هبلغ|كلمت|هكلم) (?:فريق|الفريق|حد)"  # nobody was told anything: only hand() does that
                      r"|(?:هنكلمك|هنتواصل معاكي?|هيكلمك|هيكلموك) (?:النهارده|بكره|خلال|بعد|الاسبوع|في خلال)")
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|io|me|ly|co|app|link|gl|cc|xyz|info|site|online)\b\S*|\b[\w-]+\.[a-z]{2,6}/\S*", re.I)
+
+
+OUR_PAGES = re.compile(r"(?:https?://)?(?:www\.)?(?:facebook\.com/rounds\.egypt|instagram\.com/rounds\.egypt|tiktok\.com/@rounds\.egypt)/?", re.I)
 
 
 def guard(text):
@@ -123,7 +136,7 @@ def guard(text):
         return "too long"
     if BAD.search(f):
         return "forbidden word"
-    if MONEY.search(t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))):
+    if CURRENCY.search(f) or MONEY.search(t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))):
         return "price or number"
     if PROMISE.search(f):
         return "promise"
@@ -131,10 +144,24 @@ def guard(text):
         return "personal detail"
     for u in LINK.findall(t.replace("info@rounds-eg.com", "")):
         u = u.rstrip(".,،؛!؟?)»\"'")
+        if OUR_PAGES.fullmatch(u):
+            continue
         if not re.match(r"^(?:https?://)?(?:www\.)?rounds-eg\.com(?:[/?#]|$)", u, re.I):
             return "foreign link"
     if re.search(r"01[0125]\d{8}", t):
         return "phone number"
+    return None
+
+
+def topic_guard(text, approved):
+    """The extra rail when the message is about something not announced yet: no number after a price question, no date after a launch one, no word on who is covered or who pays after an insurance one."""
+    f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(text))  # the company papers and the age rule are not prices or dates
+    if SAY_PRICE in approved and NUMBERS.search(f):
+        return "price or number"
+    if SAY_LAUNCH in approved and DATES.search(f):
+        return "date"
+    if SAY_INSURANCE in approved and COVER.search(f):
+        return "cover claim"
     return None
 
 
@@ -294,8 +321,7 @@ EITHER = rx("اي حاجه", "اي واحده", "اي طريقه", "اي حل", 
             "مش فارقه", "مش هتفرق", "مش مهم", "الاسهل", "اللي اسهل", "الاسرع", "اللي اسرع", "~^(?:عادي|الاتنين|اي حاجه)$")
 YES = rx("~^(?:انا )?(?:موافق|موافقه|اوافق|اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|نعم)(?: .*)?$")
 TROUBLE = rx("مش راضي", "مش بيفتح", "مبيفتحش", "مش شغال", "مش عارف", "مشكله", "بيعلق", "واقف", "ايرور", "error", "مش بيكمل", "مش قادر")
-ASKING = rx(r"~(?:^|\s)(?:و|طب |طيب )?(?:كام|بكام|امتي|ازاي|هل|ايه|مين|فين|منين|ليه|ممكن|في|فيه|عايز اعرف|عايزه اعرف|عايز اكلم|عايزه اكلم|محتاج اكلم|محتاجه اكلم)(?:\s|$)")
-SHORT = 7  # words: up to here a message can be just the one question a fixed line answers
+RETRY_WITHIN = 2  # seconds: the channel gives up on us after 10, so only a quick refusal is worth a second try
 NO = rx("مش موافق", "غير موافق", "~^(?:لا|لأ|no)(?: .*)?$")
 MALE = rx("~^(?:ذكر|راجل|رجل|ولد|male|m)$")
 FEMALE = rx("~^(?:انثي|انثى|بنت|ست|سيده|انسه|female|f)$")
@@ -738,15 +764,14 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     if m and int(m.group(1) or m.group(2)) < 18:
         st["stopped"] = True
         return out + ["شكراً لاهتمامك. راوندز لسن 18 سنة أو أكتر بس."], st
-    # Every approved answer this message touches. One short, first-time question gets its line as is; anything
-    # richer is read and answered by Claude, with these lines as his source (and as the fallback if he is down).
+    # Every approved answer this message touches: Claude's source, and the fallback if he is down.
     approved, neutral = [], None
     if HUMAN.search(f) and not (llm and WAITING.search(f)):  # «مفيش حد كلمني» is worry, not a request for a person
         st["human_asks"] = st.get("human_asks", 0) + 1
         if st["human_asks"] >= 2:
             return hand("asked for a person", "حاضر، بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
         approved.append(SAY_HERE)
-    if HAS_QUESTION.search(f):
+    if HAS_QUESTION.search(f) and not llm:
         st["misses"] = 0
         return out + ["اتفضل، اسأل وأنا معاك."], st
     checking, done_reg = REG_CHECK.search(f), DONE_REG.search(f)
@@ -760,7 +785,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             approved.append(SAY_WAITING if WAITING.search(f) else SAY_FOUND if found else SAY_REG_CHECK if checking else SAY_DONE)
         if absent:
             neutral = SAY_WAITING if WAITING.search(f) else SAY_REG_CHECK  # said only if Claude is down
-        if not absent and not checking and JUST_DONE.search(f) and SAY_DONE not in st.get("said", []):
+        if not llm and not absent and not checking and JUST_DONE.search(f) and SAY_DONE not in st.get("said", []):
             st["said"] = st.get("said", []) + [SAY_DONE]
             return out + [SAY_DONE] + tail, st
     if st.get("offer") and not checking and not done_reg and "؟" not in text and "?" not in text and OFFER_YES.search(f) and (not llm or len(f.split()) <= 2) \
@@ -791,10 +816,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         approved.append(SAY_OFFERS)
     st["price_asked"] = SAY_PRICE in approved  # a follow-up ("كام تقريبا؟") counts only right after the price answer
     said = st.get("said", [])
-    simple = len(approved) == 1 and len(f.split()) <= SHORT and approved[0] not in said and not (done_reg and not checking)
-    if llm and simple:  # a fixed line goes out by itself only when the message is plainly that question and nothing else
-        simple = approved[0] != SAY_KIDS and ("؟" in text or "?" in text or len(f.split()) <= 3 or bool(ASKING.search(f)))
-    reads = bool(llm and approved and not simple)  # Claude reads the whole message instead of a line going out
+    reads = bool(llm and approved)  # Claude reads and answers; a line never goes out by itself
     fixed = answered = None if reads or not approved else approved[0]
     fallback = approved[0] if reads else neutral
     st["approved"] = [x.split("\nفيسبوك")[0] for x in approved] if reads else []
@@ -823,15 +845,19 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     if llm and not fixed:
         st.pop("blocked", None)
         for _ in range(2):  # a reply the guard refuses gets one more try, with the reason shown to the model
+            began = time.time()
             try:
                 turn = llm(text, st)
             except Exception:  # the model being down must never leave a person without an answer
                 turn = None
+                if time.time() - began < RETRY_WITHIN:  # refused at once (busy): ask once more before falling back to a fixed line
+                    continue
             if isinstance(turn, str):
                 turn = {"reply": turn}
-            if not turn or turn.get("handoff") or not guard(turn.get("reply")):
+            why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved))
+            if not why:
                 break
-            st["blocked"] = guard(turn.get("reply"))
+            st["blocked"] = why
             turn = None
     if turn:
         s = st["slots"]
@@ -898,7 +924,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             return out + ([told] if told else []) + finish(st, channel, register), st
         if step == "just_reply":
             return out + [reply], st
-        return out + ([reply] if re.search(r"[؟?]", reply) else [reply, ASK[missing]]), st
+        return out + [reply], st  # he knows what is still missing and asks when it fits: no question is glued on (owner, 2026-12-24)
 
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
         learned = fill(text, st, is_question=bool(approved), loose=True)

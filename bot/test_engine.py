@@ -18,7 +18,7 @@ def fake(answer):
 # the model writes the reply; code adds the next question only if the model asked none
 f, seen = fake({"reply": "أهلاً بيك، منوّر.", "handoff": False})
 r = engine.reply("wa", "a1", "ازيك يا هادي عامل ايه", llm_factory=f)
-ok("model reply used + code asks next", r["replies"] == [brain.INTRO, "أهلاً بيك، منوّر.", brain.ASK["role"]], r["replies"])
+ok("model reply goes out as he wrote it, no question glued on", r["replies"] == [brain.INTRO, "أهلاً بيك، منوّر."], r["replies"])
 f, _ = fake({"reply": "تمام يا فندم. مشوارك بيبدأ منين؟", "role": "car_owner", "handoff": False})
 r = engine.reply("wa", "a1", "انا اللي بسوق كل يوم لوحدي", llm_factory=f)
 ok("model fills role, asks itself, no double question", r["state"]["slots"]["role"] == "car_owner" and len(r["replies"]) == 1, r["replies"])
@@ -43,9 +43,9 @@ r = engine.reply("wa", "g9", "كلام", llm_factory=f)
 ok("bad slot values from the model dropped", not r["state"]["slots"], r["state"]["slots"])
 # hard rules never reach the model
 f, seen = fake({"reply": "السعر 50", "handoff": False})
-for m in ["بكام الاشتراك", "واحد بيهددني"]:
+for m in ["واحد بيهددني", "وقف الرسايل"]:
     engine.reply("wa", "h" + m[:3], m, llm_factory=f)
-ok("price and safety never go to the model", not seen, seen)
+ok("safety and opt-out never go to the model", not seen, seen)
 # handoff event + lesson logged, without the sender
 f, _ = fake({"reply": "مش متأكد", "handoff": True, "reason": "سؤال عن الشراكات"})
 r = engine.reply("wa", "01012345678", "هل ينفع شركتنا تعمل شراكة معاكم؟", llm_factory=f)
