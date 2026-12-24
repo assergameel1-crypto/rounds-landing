@@ -513,6 +513,8 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         st["own_phone"] = own  # for «نفس الرقم ده» in the registration; never saved
         private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
         replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
+        if lead and len(replies) > 1 and replies[0] in (brain.INTRO, brain.address([brain.INTRO], st)[0]):
+            replies = replies[1:]  # our message already said «معاك هادي من راوندز»
     st.pop("own_phone", None)
     replies = tag_links(replies, channel, st, now)
     if called["n"]:
