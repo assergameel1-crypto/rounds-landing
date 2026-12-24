@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const API = '/leads/api/leads';
-  const COLS = 'id,created_at,name,phone,birth_date,gender,role,from_place,to_place,depart_time,return_time,ref_code,language,source,contacted_at,notes';
+  const COLS = 'id,created_at,name,phone,birth_date,gender,role,from_place,to_place,depart_time,return_time,times_said,ref_code,language,source,contacted_at,notes';
   const ROLE = { car_owner: 'صاحب عربية', partner: 'شريك مشوار' };
   const GENDER = { male: 'ذكر', female: 'أنثى' };
   const AGE_BANDS = [[18, 24], [25, 34], [35, 44], [45, 54], [55, 200]];
@@ -25,11 +25,11 @@
     const [y, m, d] = onDay.split('-').map(Number);
     return y - by - ((m < bm || (m === bm && d < bd)) ? 1 : 0);
   };
-  // "07:00" -> "7 الصبح"
+  // "07:00" -> "7 الصبح", "07:50" -> "7:50 الصبح"
   const hourAr = (t) => {
     if (!t) return '';
     const h = Number(t.slice(0, 2));
-    return (h % 12 || 12) + ' ' + (h < 12 ? 'الصبح' : h < 15 ? 'الضهر' : h < 18 ? 'العصر' : 'بالليل');
+    return (h % 12 || 12) + (t.slice(3, 5) === '00' ? '' : ':' + t.slice(3, 5)) + ' ' + (h < 12 ? 'الصبح' : h < 15 ? 'الضهر' : h < 18 ? 'العصر' : 'بالليل');
   };
   const timesAr = (x) => (x.depart_time || x.return_time) ? `${hourAr(x.depart_time) || '—'} ← ${hourAr(x.return_time) || '—'}` : '—';
   const addDays = (day, n) => { const t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -209,7 +209,7 @@
         <td class="td-role" data-l="الدور"><span class="pill ${x.role === 'car_owner' ? 'pill-owner' : ''}">${ROLE[x.role] || esc(x.role)}</span></td>
         <td data-l="من">${esc(x.from_place)}${x.fromA !== x.from_place ? `<small class="area">${esc(x.fromA)}</small>` : ''}</td>
         <td data-l="إلى">${esc(x.to_place)}${x.toA !== x.to_place ? `<small class="area">${esc(x.toA)}</small>` : ''}</td>
-        <td class="num" data-l="المواعيد">${timesAr(x)}</td>
+        <td class="num" data-l="المواعيد">${timesAr(x)}${x.times_said ? `<small class="area">قال: ${esc(x.times_said)}</small>` : ''}</td>
         <td data-l="المصدر">${x.refBy ? `واتساب من ${esc(x.refBy)}` : esc(x.source || '—')}</td>
         <td class="td-check" data-l="اتكلمنا"><input type="checkbox" aria-label="اتكلمنا مع ${esc(x.name)}" ${x.contacted_at ? 'checked' : ''} data-act="contacted"></td>
         <td class="td-note" data-l="ملاحظات"><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></td>

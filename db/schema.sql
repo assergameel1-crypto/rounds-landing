@@ -143,3 +143,49 @@ $$;
 revoke all on function api.is_registered(text, text) from public;
 grant execute on function api.is_registered(text, text) to leads_anon;
 notify pgrst, 'reload schema';
+
+-- Times told to Hadi on WhatsApp land in the registration itself (added 2026-12-24). Until now they stayed in
+-- campaign.jsonl in his data folder. Minutes are allowed («7:50»); the website form still offers whole hours.
+-- times_said keeps the person's own words («من ٧ ل ٧ ونص»), for a range or an answer nobody could read.
+alter table api.leads add column if not exists times_said text;
+alter table api.leads add column if not exists times_at timestamptz;
+do $$ begin
+  if exists (select 1 from pg_constraint where conname = 'leads_depart_time_fmt') then
+    alter table api.leads drop constraint leads_depart_time_fmt;
+  end if;
+  if exists (select 1 from pg_constraint where conname = 'leads_return_time_fmt') then
+    alter table api.leads drop constraint leads_return_time_fmt;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'leads_depart_time_hhmm') then
+    alter table api.leads add constraint leads_depart_time_hhmm check (depart_time is null or depart_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'leads_return_time_hhmm') then
+    alter table api.leads add constraint leads_return_time_hhmm check (return_time is null or return_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'leads_times_said_len') then
+    alter table api.leads add constraint leads_times_said_len check (times_said is null or char_length(times_said) <= 300);
+  end if;
+end $$;
+
+-- The two doors Hadi uses, by the person's registration code. Like is_registered they are reachable inside the
+-- Docker network only. The first gives the trip and nothing about who the person is; the second changes the two
+-- times and nothing else, and a part the person did not mention keeps its old value.
+create or replace function api.lead_trip(p_ref text)
+returns json language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select json_build_object('from', from_place, 'to', to_place, 'depart', depart_time, 'return', return_time)
+  from api.leads where p_ref ~ '^[a-z0-9]{6}$' and ref_code = p_ref
+$$;
+create or replace function api.set_trip_times(p_ref text, p_depart text, p_return text, p_said text)
+returns boolean language plpgsql volatile security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if p_ref is null or p_ref !~ '^[a-z0-9]{6}$' then return false; end if;
+  update api.leads set depart_time = coalesce(p_depart, depart_time), return_time = coalesce(p_return, return_time),
+                       times_said = left(p_said, 300), times_at = now()
+  where ref_code = p_ref;
+  return found;
+end $$;
+revoke all on function api.lead_trip(text) from public;
+revoke all on function api.set_trip_times(text, text, text, text) from public;
+grant execute on function api.lead_trip(text) to leads_anon;
+grant execute on function api.set_trip_times(text, text, text, text) to leads_anon;
+notify pgrst, 'reload schema';

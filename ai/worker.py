@@ -332,7 +332,7 @@ def classify(key, places):
 
 # ---------------- numbers ----------------
 def hour_of(t):
-    m = re.match(r"^(\d{2}):00$", str(t or ""))
+    m = re.match(r"^(\d{2}):\d{2}$", str(t or ""))
     return int(m.group(1)) if m else None
 
 

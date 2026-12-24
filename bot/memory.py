@@ -77,7 +77,7 @@ def log_miss(text, channel, now=None):
 
 def log_campaign(ref, text, now=None):
     """A registered person's answer to "when do you leave and come back?": invite code + their words.
-    Kept in the data folder; applied to the registrations by hand (the bot cannot change a registration)."""
+    times.py turns each line into two clock times and saves them on the registration."""
     DATA.mkdir(parents=True, exist_ok=True)
     with (DATA / "campaign.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": int(now or time.time()), "ref": ref, "text": " ".join(str(text or "").split())[:300]}, ensure_ascii=False) + "\n")
