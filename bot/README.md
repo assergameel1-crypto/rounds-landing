@@ -51,6 +51,20 @@ Now the first link in a chat ends with «أو أسجّلك أنا هنا في ا
 only for what is missing, and drops the ten-minute reminder. «تمام» can also mean "I will use the link", so Claude reads it.
 The link goes alone when they asked for the link itself, and the offer is made once per chat.
 
+## Only what is missing is asked (2026-12-24)
+
+A woman named Rehab was asked «ذكر ولا أنثى؟» twice by a Hadi already using the feminine with her, and would then have been asked
+for the number she was writing from. Owner: "we don't want stupidity". Now, once the name is typed:
+
+- A clear first name answers the gender question. The two name lists in `brain.py` are checked against the registrations (first
+  names and counts only); names both men and women carry (نور، رضا...) are left out and still asked, and so is a name that
+  disagrees with how the person speaks.
+- On WhatsApp the number they write from is used. Hidden numbers, Facebook and Instagram are still asked.
+- The last step says what was filled in («هسجّلك «أنثى» برقم الواتساب ده. لو حاجة غلط اكتبلي الصح.») above the unchanged consent
+  wording. «لا، ذكر», another number, or «رقم تاني» puts it right there. The name and the number are never written in that line,
+  because Hadi's lines are kept in the chat history.
+- Someone who said there are no fixed times («مفيش مواعيد منتظمة») is not asked «وبترجع الساعة كام؟» after signing up.
+
 ## The reminder after the form link (2026-12-23)
 
 Owner: when someone says they will register themselves and gets the link, look ten minutes later; if they did not register,

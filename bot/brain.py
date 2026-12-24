@@ -200,25 +200,46 @@ FEMININE = [(re.compile(a), b) for a, b in [
     (r"وتبلّغ عن أي مستخدم أو تحظره", "وتبلّغي عن أي مستخدم أو تحظريه"), (r"ممكن تكتبهالي", "ممكن تكتبيهالي"),
 ]]
 
-# A first name is only a hint, used when the person has not shown it themselves. Clear, common names only;
+# A first name is used when the person has not shown it themselves. Clear, common names only;
 # a name that both men and women carry (نور، رضا، آلاء...) is left out on purpose.
-FEM_NAMES = set("""مريم مريام ساره اسراء منه منة ندي ندى هبه دينا رنا ريم سلمي سلمى ياسمين نورهان فاطمه زينب مها ميرا ميار هدي هدى اميره شيماء دعاء
+FEM_NAMES = set(fold("""مريم مريام ساره اسراء منه منة ندي ندى هبه دينا رنا ريم سلمي سلمى ياسمين نورهان فاطمه زينب مها ميرا ميار هدي هدى اميره شيماء دعاء
 ايمان نهي نهى رحاب غاده هاله مني منى سماح رضوي رضوى روان جني جنى ملك حبيبه شهد بسمه نسمه مروه ولاء اسماء خلود سهي نادين لمياء رانيا داليا نهال يارا
 سلوي عبير امل هاجر ريهام نرمين كريمه ليلي لينا فرح جميله سمر نجلاء وفاء حنان هند عزه نعمه بسنت ايه
 mariam maryam sara sarah esraa israa aya menna nada heba dina rana reem salma yasmin yasmine nourhan fatma fatima zeinab maha mira mayar hoda amira
 shaimaa doaa eman iman noha rehab ghada hala mona radwa rawan jana malak habiba shahd basma marwa walaa asmaa nadine rania dalia yara hagar reham
-nermeen nermin karima laila lina farah samar hanan hend neama passant""".split())
-MASC_NAMES = set("""محمد احمد محمود مصطفي مصطفى علي عمر عمرو خالد حسن حسين ابراهيم يوسف كريم طارق هشام حسام اسلام عبدالله عبدالرحمن مينا بيشوي ابانوب
+nermeen nermin karima laila lina farah samar hanan hend neama passant
+سحر هيام هدير نوران ناديه ميرفت ناريمان كنزي كارولين سوسن سميه شيرين هناء هايدي غدير جيهان بسمله علياء عليا مي امنيه اماني ابتسام ابتهال الهام امال امينه انجي ايناس بثينه بشري
+تسنيم تغريد تهاني جودي جومانا حنين خديجه دنيا ديما رحمه رزان رقيه رغد روضه ريماس ريتاج زهره زهراء زينه سالي سجده سعاد سعديه سميره سناء سندس سهير سهيله سوزان شاهندا شروق شهيره
+صابرين صفيه عاليه عائشه عايده فاتن فايزه فاديه فيروز فريده كاميليا كوثر لبني لطيفه ليليان ماجده مادونا مارتينا مارينا ماري مشيره منار مهره مياده ميرنا ميريهان ناهد نبيله نجوي نرجس
+نسرين نشوي نعيمه نوال نيره نيفين هانيا هويدا وداد ياسمينا يسرا يسريه رويدا رؤي
+zainab veronia veronica somaya sohaila soha shereen sherin sherine sahar mirna mennatuallah menatallah menna menan hanaa haidy hadeer ghadeer gehan jehan jihan basmala asma alyaa alya aliaa
+amal amany amina omnia may mai nadia nahed nevine neveen nivine inji engy ingy enas inas ebtesam tasneem tasnim rahma salwa abeer hayam marina martina mary maria merna mirette lobna loubna
+nagwa naglaa nagla nesma nesreen nourhane nouran noran nada sally suzan shahenda shorouk yomna youmna manar randa rasha roqaya rokaya hanin haneen fayrouz feryal dalal donia dunia carol
+caroline karoline christina christine sandra yasmeen yasmina kenzy farida heidi huda soad samira samia sanaa wafaa""").split())
+MASC_NAMES = set(fold("""محمد احمد محمود مصطفي مصطفى علي عمر عمرو خالد حسن حسين ابراهيم يوسف كريم طارق هشام حسام اسلام عبدالله عبدالرحمن مينا بيشوي ابانوب
 رامي هاني وليد ايهاب امجد سامح شريف تامر ياسر اشرف عادل ماجد مجدي سيد بدر حازم زياد مازن مروان سيف ادهم باسم معتز عصام اسر جورج مايكل كيرلس
 فادي نادر وايل ايمن صلاح جمال سعيد فتحي عبد
 mohamed mohammed muhammad ahmed mahmoud mostafa mustafa ali aly omar amr khaled hassan hussein ibrahim youssef yousef karim kareem tarek hesham
 hossam eslam islam abdullah abdallah abdelrahman mina bishoy abanoub ramy rami hany walid ehab amgad sameh sherif tamer yasser ashraf adel maged
-magdy badr hazem ziad mazen marwan seif adham bassem moataz essam asser george michael kirollos fady nader wael ayman salah gamal said saeed""".split())
+magdy badr hazem ziad mazen marwan seif adham bassem moataz essam asser george michael kirollos fady nader wael ayman salah gamal said saeed
+انس اندرو بيتر جون ديفيد مارك ماركو كيرو اسامه نبيل مراد مؤمن مومن عامر عمار حمزه حمدي حماده حامد جابر جرجس رامز روماني رافت رجب رشاد رشدي رمضان ريمون زكريا سالم سامي سعد سلامه سلطان
+سليم سليمان سمير شادي شعبان شوقي صابر صالح صبحي صبري طه طلال عاصم عاطف عباس عثمان عزالدين علاء عوض عيد عيسي غريب فارس فاروق فايز فرج فؤاد فواد فهد فهمي فوزي فيصل قاسم كامل كمال
+لؤي لوي لطفي مالك ماهر محسن مختار مدحت مسعد معاذ ممدوح منتصر منصور منير مهاب مهند موسي ناجي ناصر هيثم وحيد وسيم ياسين يحيي يونس السيد اياد اكرم انور ايوب بسام بلال بهاء بهجت توفيق
+ثروت جلال جوزيف حاتم حسني خليل خيري داود درويش راضي زاهر زهير شاكر شهاب صفوت طاهر عبده عدنان عزت عماد غسان غالب مصعب معتصم مهدي نصر وجدي عبدالحميد عبدالعزيز عبدالقادر عبدالسلام
+عبدالمجيد عبدالمنعم عبدالفتاح عبدالناصر عبدالهادي عبدالوهاب عبدالحليم عبدالباسط عبدالخالق عبدالرحيم عبدالغني عبدالكريم عبدالمحسن امير ادم
+beshoy andrew anas abdelrhman abdulrahman abdo zeyad zyad ziyad sayed elsayed osama usama nabil mourad murad momen moamen amer ammar yousif yusuf yehia yahia yahya yasir waleed shady
+samy sami samir saad remon ramadan ramez raafat poula bola mustapha moustafa muhammed mohsen mohanad mohanned mohammad magid loay khalid kero karem kamal hussam hussain hosam hamza hamdi
+hamdy hamada hamed fawzy fares faris fahmy ezz eyad emad emam ebrahim david bassel atef amir adam abdelzaher abdelsalam abdelmoneim abdelhamid abdelaziz abdallah abdalla abanob peter john
+mark marco nasser medhat mamdouh taha tawfik safwat sobhy sabry salem saleh selim soliman shawky noureldin haitham hatem ihab ismail ismael khalil maher mansour mohab moussa nagy othman
+omer radwan romany shehab tony younis younes zakaria mohamad mouhamed eissa""").split())
+# Names that both carry, or that are written the same for both, stay out: نور، رضا، آلاء / علاء in Latin letters (alaa)، احسان، وسام، نهاد، جهاد.
+TITLES = set("د م دكتور دكتوره مهندس مهندسه استاذ استاذه dr eng mr mrs ms".split())  # «د احمد»: the name is the next word
 
 
 def name_gender(name):
     """"f" / "m" from a clear first name, else None. Only a hint: what the person says about themselves wins."""
-    first = (fold(name).split() or [""])[0]
+    words = [w.strip(".") for w in fold(name).split()]
+    first = next((w for w in words[:2] if w not in TITLES), "")
     return "f" if first in FEM_NAMES else "m" if first in MASC_NAMES else None
 
 
@@ -346,6 +367,15 @@ def says_back(said):
     return len(re.findall(r"(?<![\d:])\d{1,2}(?::\d{2})?(?![\d:])", f)) >= 2 or bool(re.search(r"راجع|رجوع|ارجع|برجع|بروح", f) and re.search(r"\d", f))
 
 
+NO_TIMES = re.compile(r"(?:مفيش|مافيش|ماليش|مليش|معنديش|مش|غير|ملهاش|مالهاش) (?:ليا |ليها |في |فيه )?(?:مواعيد|ميعاد|منتظم|ثابت|محدد)|مختلف|متغير|حسب")
+
+
+def no_fixed_times(said):
+    """«لا مفيش مواعيد منتظمة»: asking when she comes back would only show we did not listen (real chat, 2026-12-24)."""
+    f = fold(said or "")
+    return bool(NO_TIMES.search(f)) and not re.search(r"\d", f)
+
+
 def new_ref():
     return "".join(random.SystemRandom().choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(6))
 
@@ -385,11 +415,51 @@ def plain_answer(stage, text, f):
         return bool(read_name(text)) and not NOT_NAME.search(f)
     if stage == "gender":
         return bool(MALE.search(f) or FEMALE.search(f))
+    if stage in ("phone", "consent") and (FIX_GENDER.search(f) or (stage == "consent" and (OTHER_PHONE.search(f) or read_phone(f)))):
+        return True
     if stage == "consent":  # consent is only ever a clear, short yes or no in their own words
         return len(f.split()) <= 3 and bool(YES.search(f) or NO.search(f)) and not re.search(r"(?:^|\s)(?:بس|لحظه|ثواني|استني|ليه|لو|لما)(?:\s|$)", f)
     if stage == "birth":
         return bool(read_birth(f))
     return len(re.sub(r"\D", "", f)) >= 8 or bool(SAME_PHONE.search(f))  # phone: a wrong one is answered by the step itself
+
+
+# Owner, 2026-12-24, on a real chat: «رحاب» was asked «ذكر ولا أنثى؟», twice, by a Hadi already saying «اكتبيه» to her,
+# and then for the number she was writing from: «مش عاوزين غباوة». What is already clear is not asked. It is said back in
+# the last step instead, where one word puts it right. The names list agreed with all 591 registrations it covers.
+FIX_GENDER = re.compile(r"^(?:(?:لا|لأ|انا|غلط|مش صح) )*(ذكر|راجل|رجل|ولد|انثي|بنت|ست|سيده|انسه)$")
+OTHER_PHONE = rx("رقم تاني", "رقم غير", "غير الرقم", "غيرلي الرقم", "مش الرقم ده", "مش ده الرقم", "الرقم غلط", "الرقم ده غلط", "مش رقمي")
+
+
+def already_known(st, r, key, channel):
+    if key == "gender":
+        named, heard = r.get("name_g"), st.get("gender")
+        if named and heard and named != heard:
+            return None  # the name and their own words disagree: asked, never guessed
+        g = named or (heard if st.get("gender_said") else None)
+        return {"f": "female", "m": "male"}.get(g)
+    if key == "phone" and channel == "wa" and not st.get("registered"):
+        return st.get("own_phone")
+    return None
+
+
+def set_gender(st, r, f):
+    """They corrected it themselves («لا، ذكر»)."""
+    r["gender"] = "male" if MALE.search(FIX_GENDER.search(f).group(1)) else "female"
+    r["filled"] = [k for k in r.get("filled") or [] if k != "gender"]
+    st["gender"], st["gender_said"], st["gender_sure"] = r["gender"][0], True, True
+
+
+def reg_ask(st):
+    """The question for the step we are at; the last one first says what was filled in without asking."""
+    r = st["reg"]
+    if r["stage"] != "consent":
+        return REG_ASK[r["stage"]]
+    filled = r.get("filled") or []
+    said = " ".join(([{"female": "«أنثى»", "male": "«ذكر»"}[r["gender"]]] if "gender" in filled else []) + (["برقم الواتساب ده"] if "phone" in filled else []))
+    if not said:
+        return REG_ASK["consent"]
+    return f"آخر خطوة، هسجّلك {said}. لو حاجة غلط اكتبلي الصح.\n\n" + REG_ASK["consent"].split(": ", 1)[1]
 
 
 def reg_step(text, f, st, channel, register):
@@ -410,10 +480,15 @@ def reg_step(text, f, st, channel, register):
     def advance(key, value):
         r[key], r["tries"] = value, 0
         r["stage"] = REG_ORDER[REG_ORDER.index(stage) + 1]
-        if r["stage"] == "gender" and st.get("gender_said"):  # they already showed it in their own words: not asked again
-            r["gender"] = "female" if st["gender"] == "f" else "male"
-            r["stage"] = REG_ORDER[REG_ORDER.index("gender") + 1]
-        return [REG_ASK[r["stage"]]]
+        while r["stage"] in ("gender", "phone"):
+            known = already_known(st, r, r["stage"], channel)
+            if not known:
+                break
+            if r["stage"] == "phone" or not st.get("gender_said"):  # their own words need no saying back
+                r.setdefault("filled", []).append(r["stage"])
+            r[r["stage"]] = known
+            r["stage"] = REG_ORDER[REG_ORDER.index(r["stage"]) + 1]
+        return [reg_ask(st)]
 
     if stage == "choice":
         if WANT_LINK.search(f):
@@ -433,6 +508,7 @@ def reg_step(text, f, st, channel, register):
     if stage == "name":
         n = read_name(text)
         hear_name(st, n, typed=True)
+        r["name_g"] = name_gender(n)
         return advance("name", n) if n else retry("اكتبلي اسمك بس، من غير أرقام.")
     if stage == "birth":
         b = read_birth(f)
@@ -448,9 +524,24 @@ def reg_step(text, f, st, channel, register):
             st["gender"], st["gender_said"], st["gender_sure"] = g[0], True, True
         return advance("gender", g) if g else retry("اكتب «ذكر» أو «أنثى».")
     if stage == "phone":
+        if FIX_GENDER.search(f):
+            set_gender(st, r, f)
+            return [REG_ASK["phone"]]
         p = read_phone(f) or (st.get("own_phone") if SAME_PHONE.search(f) else None)
         return advance("phone", p) if p else retry("الرقم مش واضح. اكتبه 11 رقم يبدأ بـ 01.")
     if stage == "consent":
+        fix, digits = FIX_GENDER.search(f), len(re.sub(r"\D", "", f)) >= 8
+        if fix or digits or OTHER_PHONE.search(f):  # what we filled in ourselves is put right here
+            key = "gender" if fix else "phone"
+            r["filled"] = [k for k in r.get("filled") or [] if k != key]
+            if fix:
+                set_gender(st, r, f)
+            elif read_phone(f):
+                r["phone"] = read_phone(f)
+            else:
+                r["stage"] = "phone"
+                return [REG_ASK["phone"]]
+            return ["تمام، صلّحتها 👌", reg_ask(st)]
         if NO.search(f):
             return done("تمام، من غير موافقتك مش هسجّلك. لو غيّرت رأيك، " + link_line(channel))
         if not YES.search(f):
@@ -463,11 +554,12 @@ def reg_step(text, f, st, channel, register):
             result = "fail"
         if result in ("ok", "dup"):
             st["registered"] = st["reg_status"] = True  # maybe with another number than this chat's: never asked again
+            st["gender"], st["gender_sure"] = row["gender"][0], True  # confirmed by them: no later word changes it
         if result == "ok":
             said = st.pop("times_raw", None)
             if said:
                 st["times_out"] = [row["ref_code"], said]  # engine.py hands it to times.py, which reads both times from it
-            if says_back(said):
+            if says_back(said) or no_fixed_times(said or st["slots"].get("time")):
                 return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
             st["back_ref"] = row["ref_code"]
             return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW, ASK_BACK)
@@ -502,7 +594,7 @@ LATER = rx(*_NOT_NOW, "مش عايز", "مش عاوز", "مش محتاج", "لا
 
 
 def reg_question(st):
-    return CHOICE_Q if st["reg"]["stage"] == "choice" else REG_ASK[st["reg"]["stage"]]
+    return CHOICE_Q if st["reg"]["stage"] == "choice" else reg_ask(st)
 
 
 def new_state():
