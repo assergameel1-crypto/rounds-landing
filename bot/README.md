@@ -164,3 +164,5 @@ Owner: Hadi has information, goals and rules, but he is a language model and can
 - Public comments (owner, 24 Dec 19:37: «وقفها طبعا»): the two Manychat automations that sent everyone the same private message after a keyword
   comment («Facebook comments - Hadi», «Auto-DM links from comments») are STOPPED, not deleted. Hadi's public answer is the only one, and he
   invites the person to write to the Page; `comment_guard()` refuses a promise that we will write to them. A refused answer is written again once.
+- The ten-minute reminder is his too: he reads the chat and either writes one line of his own or stays quiet when the person closed it. The choice
+  buttons (معايا عربية / بدور على مشوار / عندي سؤال) go once per chat with the first answer; they no longer depend on the greeting's exact words.

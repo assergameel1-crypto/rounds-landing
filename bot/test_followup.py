@@ -66,6 +66,15 @@ MASC = re.compile(r"خد بالك|(?<!\w)(?:تحب|تسجّل بنفسك|تعم�
 lines = [v for v in vars(brain).values() if isinstance(v, str) and "\u0621" <= v[:1] <= "\u064a"] + list(brain.REG_ASK.values()) + list(brain.ASK.values()) + [a for _, a in brain.FAQ] + [engine.CAP_MESSAGE, engine.COMMENT_DM, server.NO_MEDIA]
 left = [(m.group(0), brain.feminine(x)[:70]) for x in lines for m in [MASC.search(brain.feminine(x))] if m]
 ok(f"no masculine word left in {len(lines)} fixed lines sent to a woman", not left, left)
+# Owner, 2026-12-24: no ready-made replies. A father who had just said he would ask his daughter first got the fixed line ten minutes later.
+def quiet_chat(who, last, turn):
+    to_choice(who); say(who, "ابعت اللينك", 2); say(who, last, 3)
+    return later(who, 14, llm_factory=lambda h: (lambda: turn) if not isinstance(turn, Exception) else (lambda: (_ for _ in ()).throw(turn)))
+ok("the chat is closed: Hadi says nothing", quiet_chat("v", "هعرض الموضوع على بنتي الأول", {"send": False, "text": None}) == "" and later("v", 40) == "")
+ok("his own words go out", quiet_chat("w", "بحاول افتحه", {"send": True, "text": "اللينك فتح معاك؟ لو لأ أسجّلك أنا هنا."}) == "اللينك فتح معاك؟ لو لأ أسجّلك أنا هنا.")
+r = say("w", "اه", 15); ok("yes to his own words starts the sign-up", r["replies"] == [brain.REG_ASK["name"]], r["replies"])
+ok("a price in it is refused: the fixed line", quiet_chat("x", "طيب", {"send": True, "text": "سجّل، الاشتراك 50 جنيه"}) == brain.SAY_NOT_YET)
+ok("Claude down: the fixed line", quiet_chat("y", "طيب", RuntimeError("Claude 529")) == brain.SAY_NOT_YET)
 server.OPEN = {"wa"}
 c, r = server.handle_followup({"channel": "wa", "sender": "zz"}); ok("http: unknown chat gives an explicit no", c == 200 and r == {"send": "0", "text": "", "menu": "0", "followup": "0"}, r)
 ok("http: bad channel refused", server.handle_followup({"channel": "x", "sender": "zz"})[0] == 400)
