@@ -46,13 +46,33 @@ ok("both times are saved with the person's code", kept["ref"] == "abd234" and "8
 raw = json.dumps({**two, "sender": "lead4", "name": ""}, ensure_ascii=False).replace("\\n", "\n").encode()
 c, r = call(None, raw=raw)
 ok("the same message with its line break not encoded is understood too", b"\n" in raw and c == 200 and "سجّلت ميعادك" in r["text"], r)
-c, r = call({**m, "sender": "nul1", "text": None})
-ok("nothing typed (null): silent, not an error", c == 200 and r["text"] == "", (c, r))
-c, r = call({**m, "sender": "own1", "text": "{{last_input_text}}"})
-ok("our own outgoing message (no customer text): silent", c == 200 and r["text"] == "")
+# 24 Dec, a real customer: the first message from an ad reached the provider with no text, and nobody answered her.
+import time
+server.LOST_WAIT = 0.3
+HELLO = server.engine.LOST_HELLO
+for i, empty in enumerate((None, "", "{{last_input_text}}")):
+    c, r = call({**m, "sender": f"nul{i}", "text": empty})
+    ok(f"a first message that arrives empty ({empty!r}): Hadi opens the chat", c == 200 and r["text"] == HELLO and r["menu"] == "0" and not r["handoff"], r)
+ok("a second empty event in that chat: silent", call({**m, "sender": "nul0", "text": None})[1]["text"] == "")
+r = call({**m, "sender": "nul0", "text": "من الشروق للمعادي الساعة 8"})[1]
+ok("the answer to that hello is understood, and he does not introduce himself again", r["text"] and "أنا هادي" not in r["text"] and "منين" not in r["text"], r)
+ok("a woman's name: the hello speaks to a woman", "قوليلي رايحة منين" in call({**m, "sender": "nul5", "text": None, "name": "Mona"})[1]["text"])
+box = {}
+th = threading.Thread(target=lambda: box.update(call({**m, "sender": "nul6", "text": None})[1])); th.start(); time.sleep(0.1)
+r = call({**m, "sender": "nul6"})[1]; th.join()
+ok("the text follows a moment later: answered once, by the normal greeting only", "أنا هادي" in r["text"] and box["text"] == "", (r, box))
+call({**m, "sender": "old1"}); ok("a message we send in a running chat (no customer text): silent", call({**m, "sender": "old1", "text": "{{last_input_text}}"})[1]["text"] == "")
+ok("Messenger and Instagram: an empty event stays silent", call({**m, "channel": "ig", "sender": "nul7", "text": None})[1]["text"] == "")
+keep, server.engine.is_registered = server.engine.is_registered, lambda c, p: p == "01099999999"
+r = call({**m, "sender": "nul8", "text": None, "lead": {"phone": "", "wa": "201099999999"}})[1]
+ok("already registered: told so, not asked for the trip", "تسجيلك وصل" in r["text"] and "منين" not in r["text"], r)
+server.engine.is_registered = keep
+server.ALLOW = {"me"}; ok("test mode: an empty first message from others stays silent", call({**m, "sender": "nul9", "text": None})[1]["text"] == ""); server.ALLOW = set()
 long = {**m, "sender": "own2", "text": "التطبيق بيشتغل ازاي بالظبط"}
 ok("first time answered", call(long)[1]["text"] != "")
 ok("same long text again (we replied from the app): silent", call(long)[1]["text"] == "")
+server._last_text.clear()
+ok("the same long text after a restart: still silent", call(long)[1]["text"] == "")
 short = {**m, "sender": "own3", "text": "تمام"}
 call(short); ok("the same short text seconds later (the app's greeting echo): silent", call(short)[1]["text"] == "")
 k = "wa:own3"; server._last_text[k] = (server._last_text[k][0], server._last_text[k][1] - 300)

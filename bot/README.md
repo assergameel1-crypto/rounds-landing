@@ -65,6 +65,16 @@ for the number she was writing from. Owner: "we don't want stupidity". Now, once
   because Hadi's lines are kept in the chat history.
 - Someone who said there are no fixed times («مفيش مواعيد منتظمة») is not asked «وبترجع الساعة كام؟» after signing up.
 
+## A first message that arrives with no text (2026-12-24)
+
+A customer wrote from an ad and Manychat got the event without her words, so Hadi stayed silent. Now, on WhatsApp only and only
+in a chat where nothing was ever said, the server waits 6 seconds for the real text (Manychat gives up at 10), then sends
+`engine.LOST_HELLO` (the owner's words) once. A registered number gets «تسجيلك وصل» instead. An event with no text in a running
+chat is still our own message and stays silent. If the team writes first to someone new, WhatsApp refuses a free message to a
+person who has not written, so the hello does not reach them.
+
+After a restart, a long text repeated by a message we sent from the app is recognised from the saved chat (no double answer).
+
 ## The reminder after the form link (2026-12-23)
 
 Owner: when someone says they will register themselves and gets the link, look ten minutes later; if they did not register,
