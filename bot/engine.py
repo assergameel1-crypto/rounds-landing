@@ -347,6 +347,11 @@ def written_phone(f):
     return memory.local_phone(m.group(0)) if m else None
 
 
+def without_phone(text):
+    """What is kept of a message in the saved chat: the words, never a mobile number."""
+    return WRITTEN_PHONE.sub("[رقم موبايل]", text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")))[:500]
+
+
 def tag_links(replies, channel, st, now):
     """Give the form link this chat's own code, and remember when it went out."""
     plain = f"src=hadi_{channel}"
@@ -523,7 +528,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
             st["camp"], said = "answered", brain.address(campaign_replies(known), st)
         if said:
             st["greeted"], st["asked"], st["misses"] = True, None, 0
-            history.append(("c", "[بعت رقمه]" if given else text[:500]))
+            history.append(("c", without_phone(text)))
             history.extend(("h", r) for r in said)
             conv["history"] = history[-2 * HISTORY_TURNS:]
             memory.save(channel, sender, conv, now=now)
@@ -567,7 +572,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     unknown = st.pop("unknown", None)
     if unknown:  # a question Hadi had no approved answer for: kept (text only) for the owner, the chat goes on
         memory.log_miss(unknown, channel, now=now)
-    history.append(("c", "[بعت رقمه]" if given else "[بيانات تسجيل]" if private and "؟" not in text and "?" not in text else text[:500]))
+    history.append(("c", "[بيانات تسجيل]" if private and "؟" not in text and "?" not in text else without_phone(text)))
     history.extend(("h", r) for r in replies)
     conv["history"] = history[-2 * HISTORY_TURNS:]
     memory.save(channel, sender, conv, now=now)
