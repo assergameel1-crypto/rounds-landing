@@ -161,3 +161,6 @@ Owner: Hadi has information, goals and rules, but he is a language model and can
 - Facts he lacked are added to `BUSINESS.md`, never as a reply to copy. Added: rounds are recurring, any days of the week; one-off trips are not in
   the first version (BUS-038 / PRD-025).
 - No question is glued to the end of his answers: he is told what is still missing and asks for it when it fits.
+- Public comments (owner, 24 Dec 19:37: «وقفها طبعا»): the two Manychat automations that sent everyone the same private message after a keyword
+  comment («Facebook comments - Hadi», «Auto-DM links from comments») are STOPPED, not deleted. Hadi's public answer is the only one, and he
+  invites the person to write to the Page; `comment_guard()` refuses a promise that we will write to them. A refused answer is written again once.
