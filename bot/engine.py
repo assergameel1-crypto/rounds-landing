@@ -149,6 +149,9 @@ def make_llm(key, history, model=MODEL, usage=None):
             context["مستنيين يختار"] = "سألناه: يسجّل بنفسه من اللينك (send_link) ولا نسجّله هنا (register_here)؟ لو كلامه مش اختيار، رد على كلامه"
         elif stage:
             context["واقفين في التسجيل عند"] = brain.REG_ASK[stage]
+        elif st.get("offer") == "first":
+            context["مستنيين يختار"] = ("بعتناله اللينك وعرضنا عليه نسجّله هنا. لو وافق، أو بدأ يقول تفاصيل مشواره أو بياناته: register_here. "
+                                        "لو هيسجّل بنفسه أو بيشكر وبس: just_reply، اللينك معاه. لو بيسأل، رد على سؤاله")
         if brain.fold(text) in brain.READY_MADE:
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
         if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history

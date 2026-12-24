@@ -347,6 +347,18 @@ def link_line(channel):
     return f"سجّل من هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"
 
 
+OFFER_HERE = "أو أسجّلك أنا هنا في المحادثة، نبدأ؟"
+NAMES_LINK = rx("لينك", "فورم", "الموقع", "بنفسي", "link")  # they asked for the link itself: nothing to choose
+
+
+def first_link(st, channel, register):
+    """The first time the link goes out, the other way is offered with it (owner, 2026-12-24: «ليه مش بيخيّره يسجّل معاه؟»)."""
+    if not register or st.get("offered"):
+        return link_line(channel)
+    st["offer"], st["offered"] = "first", True  # "first" counts for their next message only
+    return f"{link_line(channel)}\n\n{OFFER_HERE}"
+
+
 SAME_PHONE = rx("نفس الرقم", "نفس رقمي", "الرقم ده", "رقمي ده", "اللي بكلمك منه", "اللي بكلمكم منه", "اللي بكتب منه", "رقم الواتس")
 
 
@@ -460,7 +472,8 @@ def finish(st, channel, register):
 SAY_NOT_YET = "لو سجّلت خلاص، يبقى تمام ومش محتاج تعمل حاجة. ولو لسه، أقدر أسجّلك أنا هنا في دقيقة، تحب نكمّل؟"
 SAY_FOUND = "أيوه، تسجيلك وصل ✅ هنتواصل معاك أول ما التطبيق ينزل."
 OFFER_YES = rx("~^(?:اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|يلا|نعم|ياريت|اكيد|احب|حابب|حابه)(?: (?:يا هادي|شكرا|ماشي|يلا))?$",
-               "نكمل", "كمل معايا", "اكمل معاك", "سجلني", "سجلي انت", "سجلهالي")
+               "نكمل", "كمل معايا", "اكمل معاك", "سجلني", "سجلي انت", "سجلهالي", "~^(?:هنا|معاك|انت)(?: (?:هنا|معاك|انت))?$", "~^(?:يلا )?(?:نبدا|ابدا)$")
+MAYBE_OK = rx("~^(?:تمام|ماشي|اوك|ok)(?: |$)")  # right after the link it can also mean «I will use the link»: Claude judges
 _NOT_NOW = ("بعدين", "مش دلوقتي", "بكره", "وقت تاني", "لما افضي", "مش مهتم", "هفكر")
 NOT_NOW = rx(*_NOT_NOW)
 LATER = rx(*_NOT_NOW, "مش عايز", "مش عاوز", "مش محتاج", "لا شكرا", "مش هسجل")
@@ -576,7 +589,10 @@ def handle(text, st, channel="wa", llm=None, register=None, name=None):
     """One customer message -> (replies, state). The wording follows who Hadi is talking to, once known."""
     hear_name(st, name)
     hear_gender(st, fold(text))
+    just_offered = st.get("offer") == "first"
     out, st = _handle(text, st, channel, llm, register)
+    if just_offered and st.get("offer") == "first":
+        st["offer"] = None  # one message later a «اه» may be about anything; Claude still sees the offer in the chat
     return address(out, st), st
 
 
@@ -632,7 +648,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         if not absent and not checking and JUST_DONE.search(f) and SAY_DONE not in st.get("said", []):
             st["said"] = st.get("said", []) + [SAY_DONE]
             return out + [SAY_DONE] + tail, st
-    if st.get("offer") and not checking and not done_reg and "؟" not in text and "?" not in text and OFFER_YES.search(f) and (not llm or len(f.split()) <= 2):
+    if st.get("offer") and not checking and not done_reg and "؟" not in text and "?" not in text and OFFER_YES.search(f) and (not llm or len(f.split()) <= 2) \
+            and not (llm and st["offer"] == "first" and MAYBE_OK.search(f)):
         st["offer"], missing = None, next((k for k in ORDER if not st["slots"].get(k)), None)
         if not register:
             return out + [link_line(channel)], st
@@ -640,6 +657,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             st["reg"], st["asked"] = {"stage": "name"}, None
             return out + [REG_ASK["name"]], st
         st["form_sent"], st["chat_ok"], st["asked"] = False, True, missing
+        st.pop("link_at", None)  # signing up here now: no reminder about the link
         return out + ["تمام 👌 " + ASK[missing]], st
     if BOT.search(f):
         approved.append("أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد».")
@@ -681,10 +699,10 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     learned = fill(text, st, is_question=bool(approved), loose=not llm)
     wants_form = bool(WANT_FORM.search(f)) and not learned and not st.get("registered") and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f)
     # Without Claude a sign-up word gets the link. With him, he tells a request for the link from «I already used it».
-    # The ready-made message from our own ads is a button press, not words of theirs: the link, at once.
+    # The ready-made message from our own ads is a button press, not words of theirs: the link at once, and the offer to sign up here.
     if wants_form and (not llm or (f in READY_MADE and not st["form_sent"])):
         st["form_sent"], st["asked"] = True, None
-        return out + ([fixed] if fixed else []) + [f"سجّل من هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"], st
+        return out + ([fixed] if fixed else []) + [link_line(channel) if NAMES_LINK.search(f) else first_link(st, channel, register)], st
 
     turn = None
     if llm and not fixed:
@@ -737,12 +755,14 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             return out + [reply] + ([link_line(channel)] if step == "send_link" else []), st
         if step == "send_link":
             st["reg"], st["form_sent"], st["asked"] = None, True, None
-            return out + [no_question(reply), link_line(channel)] + ([FOLLOW] if stage == "choice" else []), st
+            link = link_line(channel) if stage == "choice" or NAMES_LINK.search(f) else first_link(st, channel, register)
+            return out + [no_question(reply), link] + ([FOLLOW] if stage == "choice" else []), st
         if step == "not_now":
             st["reg"], st["form_sent"], st["asked"] = None, True, None
             return out + [reply], st
         if step == "register_here" and register and stage in (None, "choice"):
             told = [no_question(reply)] if "؟" in text or "?" in text else []
+            st.pop("link_at", None)  # signing up here now: no reminder about the link
             if missing:
                 st["reg"], st["form_sent"], st["chat_ok"], st["asked"] = None, False, True, missing
                 return out + told + ["تمام 👌 " + ASK[missing]], st

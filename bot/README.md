@@ -44,6 +44,13 @@ posts Hadi's decision. It is off until `hadi.env` sets `HADI_COMMENTS_MODE` (`dr
 and a Page access token with `pages_read_engagement`, `pages_read_user_content` and `pages_manage_engagement` is saved
 in `ai-data/meta_page.token` on the server. Nothing written before its first start is answered. Not yet run against Meta.
 
+## The link always comes with the other way (2026-12-24)
+
+The ad button's ready-made message used to get the link alone. Owner: "why doesn't he offer to sign them up himself?"
+Now the first link in a chat ends with «أو أسجّلك أنا هنا في المحادثة، نبدأ؟». A clear yes starts the sign-up here, asks
+only for what is missing, and drops the ten-minute reminder. «تمام» can also mean "I will use the link", so Claude reads it.
+The link goes alone when they asked for the link itself, and the offer is made once per chat.
+
 ## The reminder after the form link (2026-12-23)
 
 Owner: when someone says they will register themselves and gets the link, look ten minutes later; if they did not register,
