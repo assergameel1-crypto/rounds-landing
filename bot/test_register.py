@@ -189,5 +189,13 @@ ok("her words and the name disagree: asked, never guessed", log[-1] == [brain.RE
 ok("a title before the name is skipped", [brain.name_gender(x) for x in ("د احمد علي", "Eng. Mona Ali", "د", "دكتور")] == ["m", "f", None, None])
 ok("no name is on both lists", not brain.FEM_NAMES & brain.MASC_NAMES, brain.FEM_NAMES & brain.MASC_NAMES)
 ok("the new line is stable in the feminine", brain.feminine(last) == last)
+for said in ["لا مفيش مواعيد منتظمة", "مش ثابتة", "مواعيدي مختلفة كل يوم", "حسب الشيفت"]:
+    st, log, saved = brain.new_state(), [], []
+    for m in ["معنديش عربية", "من المعادي للشروق", said, "كمل معايا", "رحاب سعيد", "22/04/1980", "موافقة"]:
+        st["own_phone"] = "01012345678"
+        out, st = brain.handle(m, st, "wa", says(time="متغيّر") if m == said else None, lambda p: saved.append(p) or "ok")
+        log.append(out)
+    ok(f"«{said}»: not asked when she comes back", len(saved) == 1 and not any("بترجع" in x for x in log[-1]), log[-1])
+ok("a leave time alone: the way back is still asked", not brain.no_fixed_times("8 الصبح") and not brain.no_fixed_times("حسب اليوم بس غالبا 8"))
 
 print("FAILS", fails)

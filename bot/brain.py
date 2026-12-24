@@ -367,6 +367,15 @@ def says_back(said):
     return len(re.findall(r"(?<![\d:])\d{1,2}(?::\d{2})?(?![\d:])", f)) >= 2 or bool(re.search(r"راجع|رجوع|ارجع|برجع|بروح", f) and re.search(r"\d", f))
 
 
+NO_TIMES = re.compile(r"(?:مفيش|مافيش|ماليش|مليش|معنديش|مش|غير|ملهاش|مالهاش) (?:ليا |ليها |في |فيه )?(?:مواعيد|ميعاد|منتظم|ثابت|محدد)|مختلف|متغير|حسب")
+
+
+def no_fixed_times(said):
+    """«لا مفيش مواعيد منتظمة»: asking when she comes back would only show we did not listen (real chat, 2026-12-24)."""
+    f = fold(said or "")
+    return bool(NO_TIMES.search(f)) and not re.search(r"\d", f)
+
+
 def new_ref():
     return "".join(random.SystemRandom().choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(6))
 
@@ -550,7 +559,7 @@ def reg_step(text, f, st, channel, register):
             said = st.pop("times_raw", None)
             if said:
                 st["times_out"] = [row["ref_code"], said]  # engine.py hands it to times.py, which reads both times from it
-            if says_back(said):
+            if says_back(said) or no_fixed_times(said or st["slots"].get("time")):
                 return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
             st["back_ref"] = row["ref_code"]
             return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW, ASK_BACK)

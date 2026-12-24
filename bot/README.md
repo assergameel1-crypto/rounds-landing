@@ -63,6 +63,7 @@ for the number she was writing from. Owner: "we don't want stupidity". Now, once
 - The last step says what was filled in («هسجّلك «أنثى» برقم الواتساب ده. لو حاجة غلط اكتبلي الصح.») above the unchanged consent
   wording. «لا، ذكر», another number, or «رقم تاني» puts it right there. The name and the number are never written in that line,
   because Hadi's lines are kept in the chat history.
+- Someone who said there are no fixed times («مفيش مواعيد منتظمة») is not asked «وبترجع الساعة كام؟» after signing up.
 
 ## The reminder after the form link (2026-12-23)
 
