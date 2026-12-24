@@ -43,7 +43,7 @@ TOOL = {
                      "description": "car_owner لو قال إن معاه عربية، partner لو بيدوّر على مشوار، null لو ما قالش"},
             "from": {"type": ["string", "null"], "description": "مكان بداية المشوار بكلام العميل، أو null"},
             "to": {"type": ["string", "null"], "description": "مكان الوصول بكلام العميل، أو null"},
-            "time": {"type": ["string", "null"], "description": "ميعاد التحرك بكلام العميل، أو null"},
+            "time": {"type": ["string", "null"], "description": "ميعاد الخروج، والرجوع لو قاله، بكلام العميل، أو null"},
             "handoff": {"type": "boolean", "description": "true بس في التصعيد: شكوى حقيقية، حد متضايق بجد، أو كلام عن خطر. مش عشان المعلومة مش عندك."},
             "unknown": {"type": "boolean", "description": "true لو سأل عن معلومة مش في المعلومات المعتمدة (بترد عليه عادي، والسؤال بيتسجّل لصاحب راوندز)"},
             "reason": {"type": ["string", "null"], "description": "سبب التحويل للفريق في جملة"},
@@ -156,6 +156,8 @@ def make_llm(key, history, model=MODEL, usage=None):
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
         if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history
             context["إحنا اللي بعتنا الأول"] = CAMP_CONTEXT + (" ميعاده وصلنا واتسجّل خلاص، متسألوش عنه تاني." if st.get("camp") else "")
+        if st.get("back_ref"):
+            context["لسه مستنيين منه"] = "سجّلناه وسألناه بيرجع الساعة كام. لو قالها: قوله إنك سجّلتها. متعيدش السؤال."
         if st.get("approved"):
             context["المعلومة المعتمدة اللي تخص رسالته (قول معناها بكلامك، على قد اللي قاله، ومن غير ما تزوّد عليها حقايق)"] = st["approved"]
         if st.get("repeat"):
@@ -300,8 +302,7 @@ def register(payload):
     url = os.environ.get("HADI_LEADS_URL", "")
     if not url:
         return "fail"
-    import random
-    payload = dict(payload, ref_code="".join(random.SystemRandom().choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(6)))
+    payload = dict(payload, ref_code=payload.get("ref_code") or brain.new_ref())
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Prefer": "return=minimal"})
     try:
@@ -518,6 +519,13 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
             if (st.get("reg") or {}).get("stage") == "choice":
                 st["reg"] = None
     lead = clean_lead(lead)
+    if st.get("back_ref") and open_chat and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
+        # just registered here and now says when he comes back: kept for his registration, no model call
+        memory.log_campaign(st.pop("back_ref"), text, now=now)
+        history.extend([("c", text[:500]), ("h", CAMP_NOTED)])
+        conv["history"] = history[-2 * HISTORY_TURNS:]
+        memory.save(channel, sender, conv, now=now)
+        return {"replies": [CAMP_NOTED], "events": [{"type": "times"}], "state": st, "menu": False}
     if st["hidden"] and open_chat and not urgent:
         first = not history and not st.get("registered") and not st.get("reg") and "?" not in text and "؟" not in text
         known = clean_lead({"phone": given}) if given and st.get("reg_status") is True else None
@@ -565,6 +573,8 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         if lead and len(replies) > 1 and replies[0] in (brain.INTRO, brain.address([brain.INTRO], st)[0]):
             replies = replies[1:]  # our message already said «معاك هادي من راوندز»
     st.pop("own_phone", None)
+    if st.get("times_out"):
+        memory.log_campaign(*st.pop("times_out"), now=now)
     replies = tag_links(replies, channel, st, now)
     if called["n"]:
         conv["model_turns"] += called["n"]

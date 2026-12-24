@@ -414,7 +414,7 @@
   function populateTimes() {
     [depart, back].forEach(sel => {
       const keep = sel.value;
-      let html = '<option value="">' + choose('اختار (اختياري)', 'Select (optional)') + '</option>';
+      let html = '<option value="">' + choose('اختار', 'Choose') + '</option>';
       for (let h = 5; h <= 23; h++) {
         const v = String(h).padStart(2, '0') + ':00';
         html += '<option value="' + v + '">' + hourLabel(h) + '</option>';
@@ -556,6 +556,17 @@
   [[fullName, 'name'], [from, 'from'], [to, 'to']].forEach(([el, k]) => el.addEventListener('input', () => { if (el.hasAttribute('aria-invalid')) checks[k](); }));
   [day, year].forEach(el => el.addEventListener('input', () => { el.value = toLatin(el.value).replace(/\D/g, ''); if (el.hasAttribute('aria-invalid')) checks.birth(); }));
   roles.forEach(el => el.addEventListener('change', checks.role));
+  // The times are what we match people by. Missing ones are asked for once; pressing again sends without them.
+  const timesError = form.querySelector('#times-error');
+  let timesAsked = false;
+  function askTimes() {
+    if (timesAsked || (depart.value && back.value)) return false;
+    timesAsked = true;
+    timesError.textContent = choose('محتاجين ميعاد الخروج والرجوع عشان نوفّقك مع ناس في نفس وقتك. لو مواعيدك بتتغيّر، اضغط «سجّلني» تاني وهنكمّل من غيرها.', 'We need your leave and return times to match you with people on the same schedule. If your times vary, press the button again to continue without them.');
+    (depart.value ? back : depart).focus();
+    return true;
+  }
+  [depart, back].forEach(el => el.addEventListener('change', () => { if (depart.value && back.value) timesError.textContent = ''; }));
   let sending = false;
   function syncSend() {
     const ready = age.checked && consent.checked && terms.checked;
@@ -580,6 +591,8 @@
     Object.values(checks).forEach(fn => fn());
     const invalid = form.querySelector('[aria-invalid="true"]');
     if (invalid) { invalid.focus(); return; }
+    if (askTimes()) return;
+    timesError.textContent = '';
     const errorEl = form.querySelector('#submit-error');
     errorEl.textContent = '';
     if (form.elements.website.value) { setShareLink(''); setDone(true); return; } // bot trap
@@ -629,6 +642,7 @@
   });
   function clearForm() {
     form.reset();
+    timesAsked = false;
     month.value = '';
     populateMonths();
     populateTimes();

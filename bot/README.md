@@ -104,3 +104,15 @@ had just written to their number, so Hadi treated a registered man (one of the f
   The number is looked up, the times are saved in `campaign.jsonl` with their code, and they get the normal campaign answer.
 - Any mobile number written in the chat is looked up in the registrations (three per chat at most). It is not saved with the chat.
 - Claude is told that the number is hidden, so he asks for it once instead of walking them through sign-up.
+
+## Times reach the registration (24 Dec 2026)
+
+Until 24 Dec a person's answer to «بتخرج وبترجع الساعة كام؟» was kept in `campaign.jsonl` only, «to be applied by hand», so the
+registrations page showed them without a time. Now `times.py` runs inside the Hadi container: every new line is read by Claude into two
+clock times (HH:MM) and saved through `api.set_trip_times`, a database function that changes the two times and the words, nothing else.
+- A line is ticked off in `campaign_applied.txt` only after the database accepted it; anything that failed is tried again every five minutes.
+- A part the person did not mention keeps its old value. A range takes its first time; their words are shown under the times on the page.
+- By hand: `docker exec rounds-landing-hadi python /bot/times.py --list` (codes and times only).
+- In-chat registration asks for both times in one question, keeps the words, and asks once for the way back after saving if it is missing.
+- The website form asks once for missing times; pressing «سجّلني» again sends without them.
+

@@ -20,6 +20,7 @@ handle(text, state, channel, llm=None) -> (replies, state)
      and the sign-up link is always added by this code, never by the model. If Claude is down or its
      reply is blocked, the fixed FAQ answers and questions below take over, so nobody is left waiting
 """
+import random
 import re
 
 FORM = "https://rounds-eg.com/?signup=1&src=hadi_{channel}"
@@ -28,7 +29,7 @@ ASK = {
     "role": "معاك عربية وعايز تشارك مشوارك، ولا بتدوّر على مشوار؟",
     "from": "مشوارك بيبدأ منين؟",
     "to": "ورايح فين؟",
-    "time": "بتتحرك الساعة كام تقريباً؟",
+    "time": "بتخرج الساعة كام وبترجع الساعة كام تقريباً؟",
 }
 ORDER = ["role", "from", "to", "time"]
 # Answers worded by the owner on 2026-12-22. Fixed text: the model never writes these.
@@ -188,7 +189,7 @@ def first_name(name):
 
 FEMININE = [(re.compile(a), b) for a, b in [
     (r"أهلاً بيك(?!ي)", "أهلاً بيكي"), (r"معاك عربية وعايز تشارك", "معاكي عربية وعايزة تشاركي"), (r"بتدوّر(?!ي)", "بتدوّري"), (r"ورايح فين", "ورايحة فين"),
-    (r"بتتحرك(?!ي)", "بتتحركي"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تحب نكمّل", "تحبي نكمّل"), (r"قولّي", "قوليلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
+    (r"بتتحرك(?!ي)", "بتتحركي"), (r"بتخرج(?!ي) الساعة", "بتخرجي الساعة"), (r"بترجع(?!ي) الساعة", "بترجعي الساعة"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تحب نكمّل", "تحبي نكمّل"), (r"قولّي", "قوليلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
     (r"اكتبلي", "اكتبيلي"), (r"اكتبه", "اكتبيه"), (r"اكتب(?= )", "اكتبي"), (r"اتفضل، اسأل", "اتفضلي، اسألي"),
     (r"تابعنا وشارك(?= )", "تابعينا وشاركي"), (r"استنانا وتابعنا", "استنينا وتابعينا"), (r"تابعنا هناك", "تابعينا هناك"),
     (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"متقلقش", "متقلقيش"), (r"تقدر(?= )", "تقدري"),
@@ -335,12 +336,26 @@ def depart_hour(t):
     return None
 
 
+# Owner, 2026-12-24: the times are the reason we ask at all (accounts and Rounds are made from them). Hadi asks for both
+# in one question, keeps the person's own words, and asks once for the way back if a new registration still lacks it.
+ASK_BACK = "وبترجع الساعة كام؟ عشان نوفّقك مع ناس راجعين في نفس الوقت."
+
+
+def says_back(said):
+    f = fold(said or "")
+    return len(re.findall(r"(?<![\d:])\d{1,2}(?::\d{2})?(?![\d:])", f)) >= 2 or bool(re.search(r"راجع|رجوع|ارجع|برجع|بروح", f) and re.search(r"\d", f))
+
+
+def new_ref():
+    return "".join(random.SystemRandom().choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(6))
+
+
 def reg_payload(st, channel):
     s, r = st["slots"], st["reg"]
     return {"name": r["name"], "phone": r["phone"], "birth_date": r["birth"], "gender": r["gender"], "role": s["role"],
             "from_place": s["from"], "to_place": s["to"], "depart_time": depart_hour(s.get("time")), "return_time": None,
             "is_adult": True, "consent": True, "consent_text": f"{CONSENT_SHOWN} ({POLICY_VERSION}, في محادثة هادي)",
-            "language": "ar", "source": f"hadi_{channel}"}
+            "language": "ar", "source": f"hadi_{channel}", "ref_code": new_ref()}
 
 
 def link_line(channel):
@@ -441,14 +456,21 @@ def reg_step(text, f, st, channel, register):
         if not YES.search(f):
             return retry("لو موافق اكتب «موافق».")
         who = first_name(r.get("name"))
+        row = reg_payload(st, channel)
         try:
-            result = register(reg_payload(st, channel))
+            result = register(row)
         except Exception:
             result = "fail"
         if result in ("ok", "dup"):
             st["registered"] = st["reg_status"] = True  # maybe with another number than this chat's: never asked again
         if result == "ok":
-            return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
+            said = st.pop("times_raw", None)
+            if said:
+                st["times_out"] = [row["ref_code"], said]  # engine.py hands it to times.py, which reads both times from it
+            if says_back(said):
+                return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
+            st["back_ref"] = row["ref_code"]
+            return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW, ASK_BACK)
         if result == "dup":
             return done("رقمك متسجّل عندنا قبل كده ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
         return done("حصلت مشكلة عندنا في التسجيل. " + link_line(channel))
@@ -580,6 +602,7 @@ def fill(text, st, is_question=False, loose=True):
         t = read_time(f)
         if t:
             s["time"], got = t, True
+            st["times_raw"] = text[:300]
         elif st["asked"] == "time" and re.search(r"مختلف|مش ثابت|متغير|حسب", f):
             s["time"], got = "مواعيد متغيّرة", True
     return got
@@ -728,6 +751,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         t = str(turn.get("time") or "").strip()
         if not s.get("time") and 0 < len(t) <= 25 and not guard(t):
             s["time"] = t
+            st["times_raw"] = text[:300]
         if turn.get("handoff"):
             st["handoff_note"] = str(turn.get("reason") or "")[:200]
             return hand("escalation", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")

@@ -24,9 +24,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
   <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=rounds-20">
+  <link rel="stylesheet" href="styles.css?v=rounds-21">
   <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','1443726937836607');fbq('track','PageView');</script>
-  <script src="main.js?v=rounds-30" defer></script>
+  <script src="main.js?v=rounds-31" defer></script>
 </head>
 <body id="top">
 
@@ -422,16 +422,17 @@
         <label for="lead-depart" data-i18n="signup.depart">بتخرج الساعة كام تقريبًا؟</label>
         <div class="input-wrap">
           <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
-          <select id="lead-depart" name="depart" class="time-select"><option value="">اختار (اختياري)</option></select>
+          <select id="lead-depart" name="depart" class="time-select"><option value="">اختار</option></select>
         </div>
       </div>
       <div class="profile-field half">
         <label for="lead-return" data-i18n="signup.return">وبترجع الساعة كام؟</label>
         <div class="input-wrap">
           <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
-          <select id="lead-return" name="return" class="time-select"><option value="">اختار (اختياري)</option></select>
+          <select id="lead-return" name="return" class="time-select"><option value="">اختار</option></select>
         </div>
       </div>
+      <p class="form-error times-error" id="times-error" aria-live="polite"></p>
       </div>
       <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 

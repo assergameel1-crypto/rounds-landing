@@ -28,7 +28,7 @@ ok("nothing saved before consent", not saved)
 saved, st, log = run(full + ["موافق"])
 p = saved[0] if saved else {}
 ok("saved once with the form's fields", len(saved) == 1 and p["name"] == "أحمد علي" and p["phone"] == "01012345678" and p["birth_date"] == "1995-03-15" and p["gender"] == "male" and p["role"] == "partner" and p["from_place"] == "المعادي" and p["to_place"] == "الشروق" and p["depart_time"] == "09:00" and p["consent"] and p["source"] == "hadi_wa", p)
-ok("confirmation + follow, data dropped from state", log[-1][0].startswith("تم تسجيلك") and log[-1][-1] == brain.FOLLOW and st["reg"] is None and st["form_sent"], (log[-1], st))
+ok("confirmation + follow, data dropped from state", log[-1][0].startswith("تم تسجيلك") and log[-1][1:] == [brain.FOLLOW, brain.ASK_BACK] and st["reg"] is None and st["form_sent"], (log[-1], st))
 saved, st, log = run(full + ["لا"])
 ok("refuses consent: nothing saved", not saved and st["reg"] is None, log[-1])
 saved, st, log = run(full + ["موافق"], result="dup")
@@ -74,7 +74,7 @@ ok("unknown: wording unchanged", log[-1][0] == brain.INTRO and brain.ASK["role"]
 st, log = runn(["انا عايزة اسجل"])
 ok("says «عايزة»: feminine from that reply on", st["gender"] == "f" and "بيكي" in log[-1][0] and "سجّلي" in "\n".join(log[-1]), log[-1])
 st, log = runn(["معنديش عربية", "من المعادي للشروق", "9 الصبح"], name="Mira 🌻")
-ok("name hint «Mira»: feminine questions", st["gender"] == "f" and "تحبي تكمّلي" in log[-1][-1] and "بتتحركي" in log[1][-1], log)
+ok("name hint «Mira»: feminine questions", st["gender"] == "f" and "تحبي تكمّلي" in log[-1][-1] and "بتخرجي" in log[1][-1] and "بترجعي" in log[1][-1], log)
 st, log = runn(["انا عايز اسجل"], name="Mira")
 ok("their own words beat the name", st["gender"] == "m" and "بيكي" not in "\n".join(log[-1]), log[-1])
 st, log = runn(["السلام عليكم"], name="Project Managment")
@@ -136,4 +136,19 @@ st, log, _ = adrun(["عايز اسجل"], says(step="send_link", reply="أكيد
 ok("wants to sign up, in their own words: both ways", log[0][-1].endswith(brain.OFFER_HERE), log[0])
 ok("the offer reads the same to a man and a woman", brain.feminine(brain.OFFER_HERE) == brain.OFFER_HERE)
 
+# Both times (owner, 2026-12-24): the words are kept for times.py, and the way back is asked for once, after saving
+both = ["معنديش عربية", "من المعادي للشروق", "بخرج 9 الصبح وبرجع 5", "كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "01012345678", "موافق"]
+saved, st, log = run(both)
+ok("both times in one answer: kept with the new code, not asked again", st.get("times_out") == [saved[0]["ref_code"], "بخرج 9 الصبح وبرجع 5"] and brain.ASK_BACK not in log[-1] and not st.get("back_ref"), (st, log[-1]))
+def lines(): return [json.loads(x) for x in open(memory.DATA / "campaign.jsonl", encoding="utf-8")]
+import json
+got = {}
+def keep(p): got.update(p); return "ok"
+T0 = 1_800_000_000
+for i, m in enumerate(full + ["موافق"]): r = engine.reply("wa", "bk1", m, llm_factory=lambda h: None, register_fn=keep, now=T0 + i * 20)
+ok("only the way out was said: saved, then asked for the way back", r["replies"][-1] == brain.ASK_BACK and lines()[-1]["ref"] == got["ref_code"] and lines()[-1]["text"] == "9 الصبح", r["replies"])
+r = engine.reply("wa", "bk1", "5 العصر", llm_factory=lambda h: None, register_fn=keep, now=T0 + 300)
+ok("the way back is kept under the same code, with a short answer", r["replies"] == [engine.CAMP_NOTED] and lines()[-1] | {"ts": 0} == {"ts": 0, "ref": got["ref_code"], "text": "5 العصر"}, (r["replies"], lines()[-1]))
+n = len(lines()); engine.reply("wa", "bk1", "5 العصر برضه", llm_factory=lambda h: None, register_fn=keep, now=T0 + 400)
+ok("asked and answered once only", len(lines()) == n)
 print("FAILS", fails)
