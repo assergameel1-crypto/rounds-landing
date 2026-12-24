@@ -226,6 +226,14 @@
     "signup.role": "How will you use Rounds?",
     "signup.depart": "Roughly when do you leave?",
     "signup.return": "And when do you head back?",
+    "after.title": "Stay in touch on WhatsApp",
+    "after.sub": "Send the ready message so you have our number and don’t miss our message when the app launches.",
+    "after.btn": "Continue on WhatsApp",
+    "leave.title": "No time to fill in the form?",
+    "leave.sub": "Send us a message on WhatsApp and Hadi will sign you up.",
+    "leave.btn": "Sign me up on WhatsApp",
+    "leave.back": "Back to the form",
+    "leave.close": "Close",
     "share.title": "Invite a friend and you both get a free month",
     "share.sub": "When they sign up from your link and open their account in the app, you each get one free month of membership. It counts once, and it isn’t added to the 3-month offer. <a href=\"/terms/\" target=\"_blank\" rel=\"noopener\">Terms</a>",
     "share.btn": "Send to a friend on WhatsApp",
@@ -392,6 +400,8 @@
   const depart = form.querySelector('#lead-depart');
   const back = form.querySelector('#lead-return');
   const shareBtn = dialog.querySelector('.share-wa');
+  const afterBtn = dialog.querySelector('.after-wa .after-wa-btn');
+  const leaveBox = dialog.querySelector('.leave-ask');
   let refCode = '';
   const age = form.querySelector('#lead-age');
   const consent = form.querySelector('#lead-consent');
@@ -436,10 +446,19 @@
       'أنا سجّلت في راوندز. بيجمع الناس اللي رايحين نفس الطريق في مواعيد قريبة، ويقسّموا مصاريف المشوار بينهم. لو سجّلت من اللينك ده، كل واحد فينا ياخد شهر اشتراك ببلاش: ',
       'I signed up for Rounds. It brings together people heading the same way at similar times, and they share the commute costs. Sign up from this link and we each get a free month of membership: ');
     shareBtn.href = 'https://wa.me/?text=' + encodeURIComponent(text + link);
+    // "Continue on WhatsApp": the ready message carries the registration code, so Hadi knows who is writing
+    // even when WhatsApp hides the number, and asks only for the times that are missing.
+    afterBtn.href = 'https://wa.me/201278301122?text=' + encodeURIComponent(
+      choose('أهلاً، أنا سجّلت في راوندز.', 'Hi, I signed up for Rounds.') +
+      (code ? choose(' كود التسجيل: ', ' Registration code: ') + code : ''));
   }
   shareBtn.addEventListener('click', () => {
     if (typeof window.fbq === 'function') { try { window.fbq('trackCustom', 'ShareWhatsApp'); } catch (_) {} }
   });
+
+  [[afterBtn, 'WhatsAppAfterSignup'], [leaveBox.querySelector('.leave-wa'), 'WhatsAppInsteadOfForm']].forEach(([a, name]) => a.addEventListener('click', () => {
+    if (typeof window.fbq === 'function') { try { window.fbq('trackCustom', name); } catch (_) {} }
+  }));
 
   // "Chat with us on WhatsApp" buttons (hero and FAQ): count the click, the link itself opens the chat.
   all('.wa-chat').forEach(a => a.addEventListener('click', () => {
@@ -578,6 +597,21 @@
   consent.addEventListener('change', () => { checks.consent(); syncSend(); });
   terms.addEventListener('change', () => { checks.terms(); syncSend(); });
 
+  // Closing the form without registering: one offer to sign up on WhatsApp instead, then the next close closes.
+  let leaveAsked = false;
+  function setLeave(show) {
+    leaveBox.hidden = !show;
+    form.hidden = show;
+    heading.hidden = show;
+    dialog.scrollTop = 0;
+  }
+  function askLeave() {
+    if (leaveAsked || form.hidden || sending) return false;
+    leaveAsked = true;
+    setLeave(true);
+    leaveBox.querySelector('.leave-wa').focus({preventScroll: true});
+    return true;
+  }
   function setDone(show) {
     form.hidden = show;
     review.hidden = !show;
@@ -652,6 +686,7 @@
     openGender(false);
     form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
     dialog.querySelectorAll('.form-error').forEach(el => { el.textContent = ''; });
+    setLeave(false);
     setDone(false);
     syncSend();
   }
@@ -661,8 +696,11 @@
     if (btn.classList.contains('women-cta')) { gender.value = 'female'; syncGender(); }
     heading.focus({preventScroll: true});
   }));
-  all('.signup-close, .profile-done').forEach(btn => btn.addEventListener('click', () => dialog.close()));
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  all('.signup-close').forEach(btn => btn.addEventListener('click', () => { if (!askLeave()) dialog.close(); }));
+  all('.profile-done, .leave-close').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+  leaveBox.querySelector('.leave-back').addEventListener('click', () => { setLeave(false); heading.focus({preventScroll: true}); });
+  dialog.addEventListener('click', event => { if (event.target === dialog && !askLeave()) dialog.close(); });
+  dialog.addEventListener('cancel', event => { if (!event.defaultPrevented && askLeave()) event.preventDefault(); });
   dialog.addEventListener('close', clearForm);
   // Direct link to the sign-up form: rounds-eg.com/#signup, #profile or ?signup=1 (used by ads).
   if (location.hash === '#signup' || location.hash === '#profile' || new URLSearchParams(location.search).has('signup')) {

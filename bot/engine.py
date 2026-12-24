@@ -157,7 +157,8 @@ def make_llm(key, history, model=MODEL, usage=None):
         if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history
             context["إحنا اللي بعتنا الأول"] = CAMP_CONTEXT + (" ميعاده وصلنا واتسجّل خلاص، متسألوش عنه تاني." if st.get("camp") else "")
         if st.get("back_ref"):
-            context["لسه مستنيين منه"] = "سجّلناه وسألناه بيرجع الساعة كام. لو قالها: قوله إنك سجّلتها. متعيدش السؤال."
+            what = "بيخرج وبيرجع الساعة كام" if st.get("back_both") else st.get("back_what") or "بيرجع الساعة كام"
+            context["لسه مستنيين منه"] = f"سجّلناه وسألناه {what}. لو قالها: قوله إنك سجّلتها. متعيدش السؤال."
         if st.get("approved"):
             context["المعلومة المعتمدة اللي تخص رسالته (قول معناها بكلامك، على قد اللي قاله، ومن غير ما تزوّد عليها حقايق)"] = st["approved"]
         if st.get("repeat"):
@@ -329,6 +330,21 @@ def is_registered(code=None, phone=None):
         return None
 
 
+def lead_trip(ref):
+    """The trip saved under a registration code -> {"from", "to", "depart", "return"}, or None: no such code, or we cannot tell."""
+    url = os.environ.get("HADI_LEADS_URL", "")
+    if not url:
+        return None
+    req = urllib.request.Request(url.rsplit("/", 1)[0] + "/rpc/lead_trip", data=json.dumps({"p_ref": ref}).encode(),
+                                 method="POST", headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as res:
+            answer = json.loads(res.read() or b"null")
+            return answer if isinstance(answer, dict) else None
+    except Exception:
+        return None
+
+
 def own_phone(lead):
     """The chat's own number as the provider sent it -> 01xxxxxxxxx or None.
 
@@ -442,6 +458,18 @@ CAMP_INVITE_EARLY = "ولو عندك صاحب رايح نفس السكة، اب�
 CAMP_LINK = "https://rounds-eg.com/?src=ref_{ref}&signup=1"
 
 
+# The site's last screen, «كمّل على الواتساب» (24 Dec): a ready message with the registration code. It says who is
+# writing even when WhatsApp hides the number. The code is also in the invite link people pass around, so nothing
+# from the registration is ever read back to them here: only whether times are missing.
+SITE_CODE = re.compile(r"(?:كود التسجيل|registration code)\s*:?\s*([a-z0-9]{6})(?![a-z0-9])", re.I)
+SITE_HELLO = "أهلاً بيك 👋 أنا هادي. تسجيلك وصل ✅"
+SITE_BOTH = "ناقصنا مواعيدك عشان نوفّقك مع ناس في نفس وقتك. بتخرج الساعة كام وبترجع الساعة كام تقريباً؟"
+SITE_DEPART = "ناقصنا ميعاد واحد عشان نوفّقك مع ناس في نفس وقتك. بتخرج الساعة كام تقريباً؟"
+SITE_RETURN = "ناقصنا ميعاد واحد عشان نوفّقك مع ناس في نفس وقتك. بترجع الساعة كام تقريباً؟"
+SITE_FULL = "هنبعتلك هنا أول ما التطبيق ينزل. ولو عندك أي سؤال، أنا معاك."
+ONE_TIME = re.compile(r"\d{1,2}(?::\d{2})?|(?:^|\s)(?:واحده|اتنين|تلاته|اربعه|خمسه|سته|سبعه|تمانيه|تسعه|عشره|حداشر|اتناشر)(?=\s|$)")
+
+
 def clean_lead(lead):
     """What the provider sent about a registered person -> {"ref", "early", "matched"} or None."""
     if not isinstance(lead, dict):
@@ -463,7 +491,7 @@ def campaign_replies(lead):
     return [CAMP_NOTED, CAMP_MATCHED if lead["matched"] else CAMP_ALONE]
 
 
-def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None, check=None):
+def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None, check=None, trip_of=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
     now = now or time.time()
@@ -503,6 +531,22 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     # someone registered whom we had just written to (24 Dec). For them the number they write is what we look by.
     st["hidden"] = channel == "wa" and isinstance(lead, dict) and "wa" in lead and not own and not clean_lead(lead)
     open_chat = not st["handoff"] and not st["stopped"]
+    site = SITE_CODE.search(text) if open_chat and not urgent else None
+    trip = (trip_of or lead_trip)(site.group(1).lower()) if site else None
+    if trip:  # fresh from the website form: known at once, no sign-up questions and no model call
+        st["registered"] = st["form_sent"] = st["reg_status"] = st["greeted"] = True
+        st["asked"], st["reg"], st["misses"] = None, None, 0
+        brain.hear_name(st, name)
+        missing = [k for k in ("depart", "return") if not trip.get(k)]
+        if missing:
+            st["back_ref"], st["back_both"] = site.group(1).lower(), len(missing) == 2
+            st["back_what"] = "بيخرج الساعة كام" if missing == ["depart"] else None
+        line = SITE_FULL if not missing else SITE_BOTH if len(missing) == 2 else SITE_DEPART if missing == ["depart"] else SITE_RETURN
+        replies = brain.address([SITE_HELLO + "\n" + line], st)
+        history.extend([("c", "أنا سجّلت من الموقع"), ("h", replies[0])])
+        conv["history"] = history[-2 * HISTORY_TURNS:]
+        memory.save(channel, sender, conv, now=now)
+        return {"replies": replies, "events": [{"type": "site_signup"}], "state": st, "menu": False}
     given = written_phone(f) if open_chat and st.get("reg_status") is not True and (st.get("reg") or {}).get("stage") != "phone" \
         and st.get("numbers", 0) < MAX_NUMBERS_PER_CHAT else None
     if given:
@@ -521,11 +565,16 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     lead = clean_lead(lead)
     if st.get("back_ref") and open_chat and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
         # just registered here and now says when he comes back: kept for his registration, no model call
-        memory.log_campaign(st.pop("back_ref"), text, now=now)
-        history.extend([("c", text[:500]), ("h", CAMP_NOTED)])
+        memory.log_campaign(st["back_ref"], text, now=now)
+        if st.pop("back_both", None) and len(ONE_TIME.findall(f)) < 2:  # both were asked for and one came: the other, once
+            noted = brain.address([brain.ASK_BACK], st)[0]
+        else:
+            st.pop("back_ref")
+            noted = CAMP_NOTED
+        history.extend([("c", text[:500]), ("h", noted)])
         conv["history"] = history[-2 * HISTORY_TURNS:]
         memory.save(channel, sender, conv, now=now)
-        return {"replies": [CAMP_NOTED], "events": [{"type": "times"}], "state": st, "menu": False}
+        return {"replies": [noted], "events": [{"type": "times"}], "state": st, "menu": False}
     if st["hidden"] and open_chat and not urgent:
         first = not history and not st.get("registered") and not st.get("reg") and "?" not in text and "؟" not in text
         known = clean_lead({"phone": given}) if given and st.get("reg_status") is True else None
