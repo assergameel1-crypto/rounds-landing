@@ -21,13 +21,13 @@ saved, st, log = run(trip)
 ok("trip known: the choice with no recap of the trip, no link yet", log[-1] == ["تمام 👌 " + brain.CHOICE_Q] and "المعادي" not in log[-1][0] and not any("signup=1" in x for x in log[-1]) and not saved, log[-1])
 saved, st, log = run(trip + ["هسجل بنفسي"])
 ok("chooses the form: link + follow, nothing saved", "signup=1&src=hadi_wa" in log[-1][0] and log[-1][-1] == brain.FOLLOW and not saved and st["form_sent"], log[-1])
-full = trip + ["كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "01012345678"]
+full = trip + ["كمل معايا", "نور علي", "15/3/1995", "ذكر", "01012345678"]  # «نور» is a man or a woman: asked
 saved, st, log = run(full)
 ok("asks name, birth, gender, phone, consent in order", [l[-1] for l in log[3:]] == [brain.REG_ASK[k] for k in brain.REG_ORDER], [l[-1] for l in log[3:]])
 ok("nothing saved before consent", not saved)
 saved, st, log = run(full + ["موافق"])
 p = saved[0] if saved else {}
-ok("saved once with the form's fields", len(saved) == 1 and p["name"] == "أحمد علي" and p["phone"] == "01012345678" and p["birth_date"] == "1995-03-15" and p["gender"] == "male" and p["role"] == "partner" and p["from_place"] == "المعادي" and p["to_place"] == "الشروق" and p["depart_time"] == "09:00" and p["consent"] and p["source"] == "hadi_wa", p)
+ok("saved once with the form's fields", len(saved) == 1 and p["name"] == "نور علي" and p["phone"] == "01012345678" and p["birth_date"] == "1995-03-15" and p["gender"] == "male" and p["role"] == "partner" and p["from_place"] == "المعادي" and p["to_place"] == "الشروق" and p["depart_time"] == "09:00" and p["consent"] and p["source"] == "hadi_wa", p)
 ok("confirmation + follow, data dropped from state", log[-1][0].startswith("تم تسجيلك") and log[-1][1:] == [brain.FOLLOW, brain.ASK_BACK] and st["reg"] is None and st["form_sent"], (log[-1], st))
 saved, st, log = run(full + ["لا"])
 ok("refuses consent: nothing saved", not saved and st["reg"] is None, log[-1])
@@ -37,12 +37,12 @@ saved, st, log = run(full + ["موافق"], result="fail")
 ok("save failed: says so and gives the form", "signup=1" in log[-1][0] and "تم تسجيلك" not in log[-1][0])
 saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/2015"])
 ok("under 18: stops, nothing saved", not saved and st["stopped"] and "18" in log[-1][0], log[-1])
-saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "966579542930", "12345"])
+saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "966579542930", "12345"])
 ok("non-Egyptian number twice: falls back to the form", "signup=1" in log[-1][0] and not saved, log[-1])
 saved, st, log = run(trip + ["كمل معايا", "الاشتراك بكام؟"])
 ok("question mid-way: answered, then the same step again", log[-1][0] == brain.SAY_PRICE and log[-1][-1] == brain.REG_ASK["name"], log[-1])
-saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "ذكر", "+20 101 234 5678"])
-ok("phone with country code accepted", log[-1][-1] == brain.REG_ASK["consent"], log[-1])
+saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "+20 101 234 5678"])
+ok("phone with country code accepted", st["reg"]["stage"] == "consent" and brain.CONSENT_SHOWN in log[-1][-1], log[-1])
 ok("times", [brain.depart_hour(x) for x in ["9 الصبح", "9 ونص الصبح", "5 العصر", "8", "12 الضهر", "17"]] == ["09:00", "09:00", "17:00", None, "12:00", "17:00"], [brain.depart_hour(x) for x in ["9 الصبح", "9 ونص الصبح", "5 العصر", "8", "12 الضهر", "17"]])
 # engine: private answers are not kept in the saved conversation
 import engine, memory
@@ -84,16 +84,16 @@ ok("talking about someone else is not their own gender", not st.get("gender"), s
 st, log = runn(["محتاجه مشوار", "من المعادي للشروق", "9 الصبح", "كمل معايا", "منى سعيد", "15/3/1995"])
 ok("gender already shown: «ذكر ولا أنثى؟» is not asked, phone is next", log[-1] == [brain.REG_ASK["phone"]] and st["reg"]["gender"] == "female", log[-1])
 st, log = runn(["معنديش عربية", "من المعادي للشروق", "9 الصبح", "كمل معايا", "منى سعيد", "15/3/1995"], name="Mona")
-ok("name hint only: gender is still asked in the registration", "أنثى" in log[-1][-1], log[-1])
+ok("a clear name is enough: «ذكر ولا أنثى؟» is not asked", log[-1] == [brain.REG_ASK["phone"]] and st["reg"]["gender"] == "female", log[-1])
 trip_m = ["معنديش عربية", "من المعادي للشروق", "9 الصبح", "كمل معايا"]
 FEM_LEFT = ("معاكي", "تابعينا", "شاركي", "بيكي", "سجّلي")
 st, log = runn(trip_m + ["احمد سمير", "١٥-٣-١٩٩٠", "ذكر", "01012345678", "موافقه"])  # invented details; the order of answers is what matters
 end = "\n".join(log[-1])
 ok("a man who writes «موافقه» stays a man", st["gender"] == "m" and "هنتواصل معاك " in end and not any(w in end for w in FEM_LEFT), log[-1])
 ok("confirmed by his first name", "تم تسجيلك يا احمد ✅" in end, log[-1])
-st, log = runn(trip_m + ["احمد سمير", "15/3/1990", "ذكر", "01012345678", "موافقه", "طيب والعربيه رايحه فين", "انا محتاجه اعرف"])
-ok("nothing after «ذكر» turns him into a woman", st["gender"] == "m", st)
-st, log = runn(trip_m + ["منى سعيد", "15/3/1995", "انثى", "01012345678", "موافق"])
+st, log = runn(trip_m + ["احمد سمير", "15/3/1990", "01012345678", "موافقه", "طيب والعربيه رايحه فين", "انا محتاجه اعرف"])
+ok("nothing after the registration turns him into a woman", st["gender"] == "m", st)
+st, log = runn(trip_m + ["منى سعيد", "15/3/1995", "01012345678", "موافق"])
 ok("a woman who writes «موافق» stays a woman", st["gender"] == "f" and "معاكي" in "\n".join(log[-1]) and "يا منى" in log[-1][0], log[-1])
 st, log = runn(["السلام عليكم", "العربيه رايحه فين"], name="Ahmed Samir")
 ok("a word about the road does not overrule a clear name", st["gender"] == "m", st["gender"])
@@ -122,7 +122,7 @@ ok("the ad button: the link and the offer to sign up here, in one message", len(
 for yes in ["اه", "سجلني", "هنا", "نبدأ", "ياريت", "معاك"]:
     st, log, _ = adrun([AD, yes], says())
     ok(f"«{yes}»: signs up here, first question", log[1] == ["تمام 👌 " + brain.ASK["role"]] and not st.get("link_at"), log[1])
-st, log, saved = adrun([AD, "اه", "معنديش عربية", "من المعادي للشروق", "9 الصبح", "أحمد علي", "15/3/1995", "ذكر", "01012345678", "موافق"], None)
+st, log, saved = adrun([AD, "اه", "معنديش عربية", "من المعادي للشروق", "9 الصبح", "أحمد علي", "15/3/1995", "01012345678", "موافق"], None)
 ok("then all the way to a saved registration, never asked «chat or link?» again", len(saved) == 1 and not any(brain.CHOICE_Q in x for l in log for x in l) and "تم تسجيلك" in log[-1][0], (saved, log[-1]))
 st, log, _ = adrun([AD, "تمام"], says(step="just_reply", reply="بالتوفيق 👌"))
 ok("«تمام» after the link is left for Claude to read", log[1] == ["بالتوفيق 👌"], log[1])
@@ -151,4 +151,43 @@ r = engine.reply("wa", "bk1", "5 العصر", llm_factory=lambda h: None, regist
 ok("the way back is kept under the same code, with a short answer", r["replies"] == [engine.CAMP_NOTED] and lines()[-1] | {"ts": 0} == {"ts": 0, "ref": got["ref_code"], "text": "5 العصر"}, (r["replies"], lines()[-1]))
 n = len(lines()); engine.reply("wa", "bk1", "5 العصر برضه", llm_factory=lambda h: None, register_fn=keep, now=T0 + 400)
 ok("asked and answered once only", len(lines()) == n)
+
+# Owner, 2026-12-24, on a real chat: «رحاب» was asked «ذكر ولا أنثى؟» twice, then for the number she writes from. «مش عاوزين غباوة»
+def own(msgs, channel="wa", phone="01012345678"):
+    st, log, saved = brain.new_state(), [], []
+    for m in msgs:
+        st["own_phone"] = phone
+        out, st = brain.handle(m, st, channel, None, lambda p: saved.append(p) or "ok")
+        log.append(out)
+    return st, log, saved
+start = trip + ["كمل معايا"]
+st, log, saved = own(start + ["رحاب سعيد", "22/04/1980"])
+last = log[-1][-1]
+ok("clear name on WhatsApp: name, birth date, then the last step", st["reg"]["stage"] == "consent" and not any(brain.REG_ASK[k] in x for l in log for x in l for k in ("gender", "phone")), log[-2:])
+ok("the last step says what was filled in, in her wording, and still asks for consent", "هسجّلك «أنثى» برقم الواتساب ده" in last and "اكتبيلي الصح" in last and brain.feminine(brain.CONSENT_SHOWN) in last and "privacy" in last and "terms" in last, last)
+ok("neither her name nor her number is in that line", "رحاب" not in last and "0101" not in last, last)
+ok("nothing is saved before consent", not saved)
+st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", "موافقة"])
+ok("saved with both", len(saved) == 1 and saved[0]["gender"] == "female" and saved[0]["phone"] == "01012345678", saved)
+for word in ["لا ذكر", "ذكر", "انا راجل"]:
+    st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", word, "موافق"])
+    ok(f"«{word}» at the last step puts it right, it is not a refusal", len(saved) == 1 and saved[0]["gender"] == "male" and "صلّحتها" in log[-2][0] and "«أنثى»" not in log[-2][1], (log[-2], saved))
+st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", "01112345678", "موافقة"])
+ok("another number written at the last step is the one saved", saved and saved[0]["phone"] == "01112345678" and "الواتساب ده" not in log[-2][1], (log[-2], saved))
+st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", "لا رقم تاني", "01112345678", "موافقة"])
+ok("«another number»: asked for it, then saved with it", log[-3] == [brain.REG_ASK["phone"]] and saved and saved[0]["phone"] == "01112345678", (log[-3:], saved))
+st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", "لا"])
+ok("«لا» is still a refusal: nothing saved", not saved and st["reg"] is None, log[-1])
+st, log, saved = own(start + ["نور سعيد", "22/04/1980"])
+ok("a name both carry is still asked", log[-1] == [brain.REG_ASK["gender"]], log[-1])
+st, log, saved = own(start + ["رحاب سعيد", "22/04/1980"], phone=None)
+ok("no number shown: the number is asked, nothing else", log[-1] == [brain.REG_ASK["phone"]], log[-1])
+st, log, saved = own(start + ["رحاب سعيد", "22/04/1980"], channel="fb")
+ok("outside WhatsApp the number is asked", log[-1] == [brain.REG_ASK["phone"]], log[-1])
+st, log, saved = own(["انا عايزه مشوار"] + trip + ["كمل معايا", "سعيد حسن", "22/04/1980"])
+ok("her words and the name disagree: asked, never guessed", log[-1] == [brain.REG_ASK["gender"]], log[-1])
+ok("a title before the name is skipped", [brain.name_gender(x) for x in ("د احمد علي", "Eng. Mona Ali", "د", "دكتور")] == ["m", "f", None, None])
+ok("no name is on both lists", not brain.FEM_NAMES & brain.MASC_NAMES, brain.FEM_NAMES & brain.MASC_NAMES)
+ok("the new line is stable in the feminine", brain.feminine(last) == last)
+
 print("FAILS", fails)

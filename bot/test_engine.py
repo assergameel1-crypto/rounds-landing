@@ -227,8 +227,8 @@ ok("a doubt in the middle is answered, not saved as a name", r["replies"] == ["�
 r = chat("st1", "معلش كنت مشغولة طيب انا منى سعيد", llm=says("talk", "ولا يهمك.", answer="منى سعيد"))
 ok("the name inside a longer message is taken", r["state"]["reg"].get("name") == "منى سعيد" and r["state"]["reg"]["stage"] == "birth", r["state"])
 saved = []
-r = chat("st1", "15 مارس 1995", "انثى", "نفس الرقم اللي بكلمك منه", llm=says("talk"), saved=saved)
-ok("a month by name and «this same number» are full answers, without Claude", r["replies"] == [brain.feminine(brain.REG_ASK["consent"])], r["replies"])
+r = chat("st1", "15 مارس 1995", llm=says("talk"), saved=saved)
+ok("a month by name is a full answer; her name and this chat's number fill the rest, without Claude", r["state"]["reg"]["stage"] == "consent" and "«أنثى» برقم الواتساب ده" in r["replies"][0] and brain.feminine(brain.CONSENT_SHOWN) in r["replies"][0], r["replies"])
 r = chat("st1", "اه بس مش عايزة رسايل كتير", llm=says("talk", "أكيد.", answer="موافق"), saved=saved)
 ok("consent is never taken from Claude's reading", not saved and r["state"]["reg"]["stage"] == "consent", (saved, r["replies"]))
 r = chat("st1", "موافقة", saved=saved)
