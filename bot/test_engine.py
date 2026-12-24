@@ -248,4 +248,35 @@ ok("«nobody called me» is not a request for a person", not r["state"].get("hum
 p = engine.system_prompt()
 ok("the prompt no longer says he cannot see registrations", "مش شايف التسجيلات" not in p and "مسجّل عندنا" in p)
 
+# The site's last screen sends people here with their registration code (owner, 2026-12-24: more people on WhatsApp)
+def site(sender, text, trip, now=None):
+    calls = []
+    r = engine.reply("wa", sender, text, llm_factory=lambda h: (lambda t, s: calls.append(t) or {"reply": "تمام.", "handoff": False, "step": "just_reply"}),
+                     lead={"phone": "", "wa": ""}, check=lambda c, p: False, trip_of=lambda ref: trip, now=now)
+    return r, calls
+HELLO, T0 = "أهلاً، أنا سجّلت في راوندز. كود التسجيل: k7m2pq", 1798200000
+logged = lambda: [json.loads(x) for x in (memory.DATA / "campaign.jsonl").read_text(encoding="utf-8").splitlines()] if (memory.DATA / "campaign.jsonl").exists() else []
+FULL = {"from": "الشروق", "to": "المعادي", "depart": "07:00", "return": "16:00"}
+r, calls = site("site1", HELLO, FULL, T0)
+ok("code from the site, nothing missing: one short message, no sign-up, no model call", r["replies"] == [engine.SITE_HELLO + "\n" + engine.SITE_FULL] and not calls and not r["menu"] and r["state"]["registered"], (r["replies"], calls))
+ok("the trip is never read back: the code is in links people pass around", "المعادي" not in r["replies"][0] and "7" not in r["replies"][0], r["replies"])
+r, calls = site("site2", HELLO, dict(FULL, depart=None, **{"return": None}), T0)
+ok("both times missing: asked for together", r["replies"][0].endswith(engine.SITE_BOTH), r["replies"])
+n = len(logged()); r, calls = site("site2", "8 الصبح", None, T0 + 70)
+ok("only one came: kept, and the way back is asked once", logged()[-1]["ref"] == "k7m2pq" and len(logged()) == n + 1 and r["replies"] == [brain.ASK_BACK] and not calls, r["replies"])
+r, calls = site("site2", "5 العصر", None, T0 + 140)
+ok("then the way back is kept too", len(logged()) == n + 2 and r["replies"] == [engine.CAMP_NOTED] and not r["state"].get("back_ref"), r["replies"])
+r, _ = site("site3", HELLO, dict(FULL, depart=None, **{"return": None}), T0); n = len(logged()); r, calls = site("site3", "7 الصبح و 4 العصر", None, T0 + 70)
+ok("both in one answer: noted, nothing more asked", len(logged()) == n + 1 and r["replies"] == [engine.CAMP_NOTED] and not calls, r["replies"])
+r, _ = site("site4", HELLO, dict(FULL, **{"return": None}), T0)
+ok("only the way back missing", r["replies"][0].endswith(engine.SITE_RETURN), r["replies"])
+r, _ = site("site5", HELLO, dict(FULL, depart=None), T0)
+ok("only the leave time missing", r["replies"][0].endswith(engine.SITE_DEPART), r["replies"])
+r, calls = site("site6", HELLO, None, T0)
+ok("a code we cannot find is not treated as known: the usual conversation goes on", not any(engine.SITE_HELLO in x for x in r["replies"]) and r["replies"], r["replies"])
+r, _ = site("site7", "Hi, I signed up for Rounds. Registration code: K7M2PQ", FULL, T0)
+ok("the English message works", engine.SITE_HELLO in r["replies"][0], r["replies"])
+ok("her wording", all(brain.feminine(brain.feminine(x)) == brain.feminine(x) for x in (engine.SITE_BOTH, engine.SITE_RETURN, engine.SITE_DEPART, engine.SITE_FULL)) and "بتخرجي" in brain.feminine(engine.SITE_BOTH), brain.feminine(engine.SITE_BOTH))
+ok("no banned words in the new lines", not any(brain.BAD.search(brain.fold(x)) for x in (engine.SITE_HELLO, engine.SITE_BOTH, engine.SITE_FULL)))
+
 print("FAILS", fails); sys.exit(bool(fails))

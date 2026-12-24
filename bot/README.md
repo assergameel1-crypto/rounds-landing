@@ -130,3 +130,12 @@ clock times (HH:MM) and saved through `api.set_trip_times`, a database function 
 - In-chat registration asks for both times in one question, keeps the words, and asks once for the way back after saving if it is missing.
 - The website form asks once for missing times; pressing «سجّلني» again sends without them.
 
+## From the website to WhatsApp (24 Dec 2026)
+
+Two steps on the website send people here, because about 80 people a day registered and none of them was pointed to the chat:
+- After «سجّلني» the success screen has «كمّل على الواتساب». Its ready message carries the registration code («كود التسجيل: ……»).
+  `engine.py` looks the code up through `api.lead_trip`, treats the person as registered (also when WhatsApp hides the number), and asks
+  only for the times that are missing. The answer goes the usual way: `campaign.jsonl`, then `times.py`.
+- Closing the form without registering shows one offer to sign up on WhatsApp. The next close closes.
+- The code is also part of the person's invite link, so Hadi never reads the trip back to whoever sends it.
+- Counted in Meta as `WhatsAppAfterSignup` and `WhatsAppInsteadOfForm`; in Hadi's events as `site_signup`.

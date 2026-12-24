@@ -1441,8 +1441,16 @@ html:has(#signup[open]) .social-float, html.menu-open .social-float { opacity: 0
 .share-box { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; text-align: center; }
 .share-title { font-weight: 700; font-size: 17px; margin: 0; }
 .share-sub { color: var(--ink-muted); font-size: 14.5px; margin: 6px 0 0; }
-.btn.share-wa { width: 100%; justify-content: center; background: var(--brand); color: #fff; }
-.btn.share-wa:hover { background: var(--brand-deep); }
+.btn.share-wa, .btn.after-wa-btn { width: 100%; justify-content: center; }
+.btn.after-wa-btn { background: var(--brand); color: #fff; }
+.btn.after-wa-btn:hover { background: var(--brand-deep); }
+.btn.share-wa { background: #fff; color: var(--brand-deep); border: 1px solid var(--line); }
+.btn.share-wa:hover { background: var(--brand-wash); }
+.after-wa { border-color: var(--brand); background: var(--brand-wash); }
+.leave-ask { text-align: center; padding-top: 12px; }
+.leave-ask .share-title { font-size: 22px; }
+.leave-ask .leave-back { justify-content: center; margin-top: 12px; }
+.leave-close { display: block; margin: 14px auto 0; padding: 12px 24px; border: 0; background: none; color: var(--ink-muted); font: 500 15px/1.4 var(--font); cursor: pointer; }
 .profile-review .profile-done { width: 100%; justify-content: center; }
 @media (max-width: 640px) { #profile .input-wrap select.time-select { height: 44px; } }
 @media (max-height: 740px) and (min-width: 641px) { #profile .input-wrap select.time-select { height: 42px; } }
