@@ -1002,22 +1002,39 @@ def comment_fallback(text):
     return {"action": "none", "text": "", "dm": False}
 
 
+WE_WRITE = rx("هبعتلك", "هنبعتلك", "بعتلك", "بعتنالك", "شوف الرسايل", "شوف الخاص", "هكلمك", "هنكلمك في الخاص")
+
+
+def comment_guard(reply, topics=()):
+    """Why a public answer must not be posted, or None. No private message goes out by itself (owner, 2026-12-24), so none is promised."""
+    reply = str(reply or "").strip()
+    if len(reply) > COMMENT_MAX or "هادي" in reply:
+        return "too long or a self-introduction"
+    if WE_WRITE.search(fold(reply)):
+        return "promises a private message"
+    return guard(reply) or topic_guard(reply, topics)
+
+
 def comment(text, llm=None):
     text = str(text or "").strip()[:1000]
     fixed = comment_rules(text)
     if fixed:
         return fixed
-    turn = None
-    if llm:
+    f, turn = fold(text), None
+    topics = [line for r, line in ((PRICE, SAY_PRICE), (LAUNCH, SAY_LAUNCH), (INSURANCE, SAY_INSURANCE)) if r.search(f)]
+    for _ in range(2 if llm else 0):  # a reply the rails refuse is written once more before a fixed line is used
         try:
             turn = llm(text)
         except Exception:
             turn = None
+            continue
+        if not isinstance(turn, dict) or turn.get("action") != "reply" or not comment_guard(turn.get("reply"), topics):
+            break
     if not isinstance(turn, dict) or turn.get("action") not in ("reply", "like", "none", "handoff"):
         return comment_fallback(text)
     action, reply = turn["action"], str(turn.get("reply") or "").strip()
     if action == "reply":
-        if guard(reply) or len(reply) > COMMENT_MAX or "هادي" in reply:
+        if comment_guard(reply, topics):
             return comment_fallback(text)
         return {"action": "reply", "text": reply, "dm": bool(turn.get("dm"))}
     return {"action": action, "text": "", "dm": bool(turn.get("dm")) and action == "like"}

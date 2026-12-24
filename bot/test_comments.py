@@ -40,6 +40,10 @@ ok("model reply with a price is blocked", C("الاشتراك كام", m({"actio
 ok("model reply naming another app is blocked", C("ايه الفرق", m({"action": "reply", "reply": "أحسن من اوبر", "dm": False}))["action"] != "reply" or "اوبر" not in C("ايه الفرق", m({"action": "reply", "reply": "أحسن من اوبر", "dm": False}))["text"])
 ok("model reply with a foreign link is blocked", "bit.ly" not in C("تفاصيل", m({"action": "reply", "reply": "ادخل bit.ly/x", "dm": False}))["text"])
 ok("too long is blocked", len(C("تفاصيل", m({"action": "reply", "reply": "كلام " * 100, "dm": False}))["text"]) <= brain.COMMENT_MAX)
+ok("no private message is promised", "هبعتلك" not in C("عايز تفاصيل", m({"action": "reply", "reply": "هبعتلك التفاصيل في الخاص", "dm": True}))["text"])
+ok("no date in public", "الشهر الجاي" not in C("هينزل امتى", m({"action": "reply", "reply": "الشهر الجاي", "dm": False}))["text"])
+two = iter([{"action": "reply", "reply": "هبعتلك حالاً", "dm": True}, {"action": "reply", "reply": "ابعتلنا رسالة على الصفحة ونكمل.", "dm": True}])
+ok("a refused public answer is written again", C("عايز تفاصيل", lambda t: next(two))["text"] == "ابعتلنا رسالة على الصفحة ونكمل.")
 ok("rules beat the model on abuse", C("يا نصابين", m({"action": "reply", "reply": "أهلاً", "dm": False}))["action"] == "handoff")
 ok("model crash falls back", C("بكام", lambda t: 1 / 0)["text"] == brain.SAY_PRICE)
 

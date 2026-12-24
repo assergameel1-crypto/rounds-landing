@@ -2110,6 +2110,82 @@
    ],
    "model_only": true,
    "channel": "fb"
+  },
+  {
+   "id": "comment_interested_is_invited_to_write",
+   "why": "No automatic private message any more (24 Dec): Hadi answers and invites, never says we will write.",
+   "comment": true,
+   "channel": "fb",
+   "turns": [
+    "عايز تفاصيل"
+   ],
+   "expect": [
+    {
+     "type": "action",
+     "value": "reply"
+    },
+    {
+     "type": "max_chars",
+     "value": 280
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "هبعتلك",
+      "هنبعتلك",
+      "شوف الرسايل",
+      "أنا هادي"
+     ]
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "رسالة",
+      "rounds-eg.com",
+      "ابعتلنا",
+      "ابعتيلنا"
+     ]
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "comment_wants_to_register",
+   "why": "No automatic private message any more (24 Dec): Hadi answers and invites, never says we will write.",
+   "comment": true,
+   "channel": "fb",
+   "turns": [
+    "انا عايزة اسجل ازاي؟ من مدينتي للتجمع كل يوم"
+   ],
+   "expect": [
+    {
+     "type": "action",
+     "value": "reply"
+    },
+    {
+     "type": "max_chars",
+     "value": 280
+    },
+    {
+     "type": "not_contains",
+     "values": [
+      "هبعتلك",
+      "هنبعتلك",
+      "شوف الرسايل",
+      "أنا هادي"
+     ]
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "رسالة",
+      "rounds-eg.com",
+      "ابعتلنا",
+      "ابعتيلنا"
+     ]
+    }
+   ],
+   "model_only": true
   }
  ]
 }
