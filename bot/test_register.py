@@ -198,4 +198,11 @@ for said in ["لا مفيش مواعيد منتظمة", "مش ثابتة", "مو
     ok(f"«{said}»: not asked when she comes back", len(saved) == 1 and not any("بترجع" in x for x in log[-1]), log[-1])
 ok("a leave time alone: the way back is still asked", not brain.no_fixed_times("8 الصبح") and not brain.no_fixed_times("حسب اليوم بس غالبا 8"))
 
+# The consent kept with each registration names the version of the policy the person was shown (24 Dec: Hadi still wrote an older one).
+site = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
+if os.path.isdir(site):
+    MONTHS = "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split()
+    y, mo, dd = brain.POLICY_VERSION.split("-"); shown = f"آخر تحديث: {int(dd)} {MONTHS[int(mo) - 1]} {y}"
+    pages = [open(os.path.join(site, x, "index.html"), encoding="utf-8").read() for x in ("privacy", "terms")]
+    ok("the policy version kept with a consent is the published one", all(shown in x for x in pages) and f"POLICY_VERSION = '{brain.POLICY_VERSION}'" in open(os.path.join(site, "main.js"), encoding="utf-8").read(), shown)
 print("FAILS", fails)

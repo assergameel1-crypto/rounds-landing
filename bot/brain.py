@@ -258,7 +258,7 @@ def address(out, st):
 
 # ---- Registration inside the chat (owner, 2026-12-22: the person chooses the chat or the form) ----
 # The same fields the website form saves. Nothing is saved before the person writes «موافق».
-POLICY_VERSION = "2026-12-15"
+POLICY_VERSION = "2026-12-22"  # the date on the privacy and terms pages; test_register.py checks they agree
 DONE_REG = rx("~^(?:انا |خلاص |تم )*(?:سجلت|اتسجلت|مسجل|مسجله)(?: |$)", "انا سجلت", "انا اتسجلت", "انا مسجل", "خلصت التسجيل", "مليت الفورم",
               r"~(?:^|\s)(?:انا|اورليدي|اوريدي|already|فعلا|بالفعل|لسه)(?: (?!مش|ما|لو)\S+){0,2} (?:سجلت|اتسجلت|مسجل|مسجله|متسجل|متسجله)(?:\s|$)")
 # "Did my registration go through?" (real chat, 2026-12-23: sent to the team, then silence). Hadi cannot look a person up,
