@@ -180,6 +180,37 @@ ok("no number to look by: «unknown», never «not registered»", seen[0][1]["re
 engine.reply("wa", "reg6", "كلام عادي مع هادي يعني", llm_factory=f, lead=ME, check=lambda c, p: None)
 ok("the look-up failed: «unknown»", seen[1][1]["reg_status"] is None, seen)
 ok("the number itself is not saved with the chat", "01000000009" not in "".join(p.read_text(encoding="utf-8") for p in Path(tmp.name).rglob("conversations/*.json")))
+
+# WhatsApp usernames: the provider shows no number, so a registered person we wrote to looks brand new (24 Dec)
+import hashlib
+(memory.DATA / "campaign_leads.json").write_text(json.dumps({hashlib.sha256(b"01000000459").hexdigest(): {"ref": "usr234", "early": True, "matched": True, "g": "m"}}), encoding="utf-8")
+HID = {"phone": "", "wa": "@someone_90"}
+def only459(c, p): return p == "01000000459" if p else (None if not c else False)
+def times(): return [json.loads(x) for x in open(memory.DATA / "campaign.jsonl", encoding="utf-8")]
+f, seen = spy({"reply": "تمام.", "handoff": False, "step": "talk"})
+n = len(times())
+r = engine.reply("wa", "hid1", "ميعاد الخروج: 7:00 ص\nميعاد الرجوع: 4:00 م", llm_factory=f, lead=HID, check=only459)
+ok("hidden number, opens with the times: asked which number they registered with, nothing claimed", r["replies"] == [engine.ASK_NUMBER] and not seen and len(times()) == n, r)
+r = engine.reply("wa", "hid1", "٠١٠٠ ٠٠٠ ٠٤٥٩", llm_factory=f, lead=HID, check=only459)
+ok("...the number finds him: his first message is saved with his code", r["replies"] == [engine.CAMP_NOTED, engine.CAMP_MATCHED] and times()[-1]["ref"] == "usr234" and "7:00" in times()[-1]["text"] and "4:00" in times()[-1]["text"], (r["replies"], times()[-1]))
+r = engine.reply("wa", "hid1", "شكرا", llm_factory=f, lead=HID, check=only459)
+ok("...and he stays registered from then on", seen and seen[-1][1]["reg_status"] is True and r["replies"][-1] == "تمام.", r["replies"])
+r = engine.reply("wa", "hid2", "الخروج 7 والرجوع 4 ورقمي 01000000459", llm_factory=f, lead=HID, check=only459)
+ok("times and number in one message: one answer, the number is not saved with the times", r["replies"][0] == engine.CAMP_NOTED and "459" not in times()[-1]["text"], (r["replies"], times()[-1]))
+k = len(seen)
+r = engine.reply("wa", "hid3", "عايز مشوار من بدر للمعادي 7 الصبح", llm_factory=f, lead=HID, check=only459)
+ok("hidden number but a new person describing a trip: normal Hadi", r["replies"] != [engine.ASK_NUMBER] and "سجّلت ميعادك" not in str(r["replies"]), r["replies"])
+engine.reply("wa", "hid4", "انا سجلت قبل كده", llm_factory=f, lead=HID, check=only459)
+ok("hidden number: Claude is told so", seen[-1][1].get("hidden") and seen[-1][1]["reg_status"] is None, seen[-1])
+r = engine.reply("wa", "hid4", "برقم 01000000111", llm_factory=f, lead=HID, check=only459)
+ok("a number that is not in the list: «not registered» is told to Claude, no «noted»", seen[-1][1]["reg_status"] is False and engine.CAMP_NOTED not in r["replies"], (seen[-1], r["replies"]))
+for i in range(5): engine.reply("wa", "hid4", "طب 0100000011%d" % i, now=5e9 + 60 * i, llm_factory=f, lead=HID, check=only459)
+r = engine.reply("wa", "hid4", "01000000459", now=5e9 + 400, llm_factory=f, lead=HID, check=only459)
+ok("no more than three numbers are looked up in one chat", r["state"]["reg_status"] is not True, r["state"])
+f2, seen2 = spy({"reply": "تمام كده.", "handoff": False, "step": "just_reply"})
+engine.reply("wa", "oth1", "اه برقم تاني 01000000459", llm_factory=f2, lead=ME, check=only459)
+ok("visible number, registered with another one: the number they write is looked up too", seen2[-1][1]["reg_status"] is True, seen2)
+ok("a written number is not saved with the chat", not any(x in "".join(p.read_text(encoding="utf-8") for p in memory.DATA.rglob("conversations/*.json")) for x in ("01000000459", "01000000111")))
 clock = [4e9]
 def chat(who, *msgs, llm=None, lead=ME, saved=None):
     for m in msgs:
