@@ -40,9 +40,9 @@ TOOL = {
         "properties": {
             "reply": {"type": "string", "description": "الرد بالمصري، جملة أو اتنين قصيرين، وسؤال واحد بالكتير. من غير لينكات ومن غير إعادة كلام العميل."},
             "role": {"type": ["string", "null"], "enum": ["car_owner", "partner", None],
-                     "description": "car_owner لو قال إن معاه عربية، partner لو بيدوّر على مشوار، null لو ما قالش"},
-            "from": {"type": ["string", "null"], "description": "مكان بداية المشوار بكلام العميل، أو null"},
-            "to": {"type": ["string", "null"], "description": "مكان الوصول بكلام العميل، أو null"},
+                     "description": "car_owner لو قال إن معاه عربية، partner لو بيدوّر على مشوار، في الرسالة دي أو في أي رسالة قبلها. null لو ما قالش"},
+            "from": {"type": ["string", "null"], "description": "مكان بداية المشوار (بيته أو سكنه) بكلام العميل، من الرسالة دي أو من أي رسالة قبلها. أو null"},
+            "to": {"type": ["string", "null"], "description": "مكان الوصول (شغله أو جامعته) بكلام العميل، من الرسالة دي أو من أي رسالة قبلها. «شغلي عند كذا» = مكان الوصول. أو null"},
             "time": {"type": ["string", "null"], "description": "كلام العميل نفسه عن مواعيده (الخروج، والرجوع لو قاله) زي ما كتبه، حتى لو كان في رسالة قبل دي ولسه ما اتسجلش. أو null"},
             "depart": {"type": ["string", "null"], "description": "ميعاد خروجه زي ما فهمته انت، بصيغة 24 ساعة HH:MM. «سبعه الي ربع» = 06:45. null لو ماقالوش"},
             "back": {"type": ["string", "null"], "description": "ميعاد رجوعه أو خروجه من الشغل زي ما فهمته انت، بصيغة 24 ساعة HH:MM. null لو ماقالوش"},
@@ -105,6 +105,8 @@ def system_prompt():
         "\n\n# لو كان جاوب خلاص\n\n"
         "الناس بتكتب بسرعة وبأي إملا، والساعات بالكلام. افهمها زي أي مصري: «سبعه الي ربع» أو «سبعه اللي ربع» = سبعة إلا ربع = 06:45، و«ستة ونص» = 06:30، "
         "و«تمانيه وتلت» = 08:20، و«تسعه الا خمسه» = 08:55. الخروج الصبح والرجوع بعد الضهر، إلا لو كلامه بيقول غير كده. «بخلص شغل خمسه» يعني بيرجع 17:00.\n"
+        "- قبل ما تسأل عن أي حاجة (معاه عربية ولا لأ، منين، لفين، المواعيد) دوّر عليها في كل رسايله اللي فاتت من أول المحادثة، مش آخر رسالة بس. "
+        "لو قالها في أي وقت وبأي صيغة: سجّلها في الحقول واعتبرها متقالة، واسأل عن اللي بعدها.\n"
         "- لو قال ميعادين في رسالة واحدة، سجّل الاتنين (time و depart و back) وكمّل. متسألش عنهم تاني.\n"
         "- «اهو»، «اهوه»، «فوق»، «قلتلك»، «ما انا كتبت»، أو رسالة قصيرة مالهاش معنى لوحدها: بيشاور على كلام قاله قبل كده، وغالباً عامل ريبلاي على رسالته. "
         "الرسالة اللي بيرد عليها مش بتظهرلك، فارجع لرسايله في المحادثة، طلّع منها الإجابة وسجّلها في الحقول، واعتذر بكلمة لو كنت سألته عنها. "
@@ -149,7 +151,7 @@ def make_llm(key, history, model=MODEL, usage=None):
     def turn(text, st):
         s = st["slots"]
         stage, known = (st.get("reg") or {}).get("stage"), st.get("reg_status")
-        ask = next((brain.ASK[k] for k in brain.ORDER if not s.get(k)), "") if not (st["form_sent"] or st.get("registered") or stage) else ""
+        ask = next((brain.ASK[k] for k in brain.ORDER if not s.get(k)), "") if (not st["form_sent"] or st.get("offer") == "first") and not (st.get("registered") or stage) else ""
         context = {
             "مسجّل عندنا": {True: "أيوه، اتأكدنا دلوقتي إن تسجيله موجود", False: "لأ، مفيش تسجيل بالرقم اللي بيكلمنا منه"}.get(known, "مش معروف"),
             "اللي نعرفه عن مشواره": {"الدور": s.get("role"), "من": s.get("from"), "إلى": s.get("to"), "الميعاد": s.get("time")},
@@ -167,7 +169,7 @@ def make_llm(key, history, model=MODEL, usage=None):
         elif stage:
             context["واقفين في التسجيل عند"] = brain.REG_ASK[stage]
         elif st.get("offer") == "first":
-            context["مستنيين يختار"] = ("بعتناله اللينك وعرضنا عليه نسجّله هنا. لو وافق، أو بدأ يقول تفاصيل مشواره أو بياناته: register_here. "
+            context["مستنيين يختار"] = ("بعتناله اللينك وعرضنا عليه نسجّله هنا، وسألناه أول سؤال في التسجيل. لو وافق، أو جاوب، أو بدأ يقول أي تفاصيل عن مشواره أو بياناته: register_here، وسجّل اللي قاله في الحقول. "
                                         "لو هيسجّل بنفسه أو بيشكر وبس: just_reply، اللينك معاه. لو بيسأل، رد على سؤاله")
         if brain.fold(text) in brain.READY_MADE:
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
@@ -607,9 +609,10 @@ ROLE_ASKED = re.compile(r"عربي[ةه][^؟?]*[؟?]")
 
 
 def show_buttons(st, replies, first):
-    if not replies or st["slots"].get("role") or st["handoff"] or st["stopped"] or st["form_sent"] or st.get("reg") or st.get("registered"):
+    if not replies or st["slots"].get("role") or st["handoff"] or st["stopped"] or st.get("reg") or st.get("registered"):
         return False
-    return first or bool(ROLE_ASKED.search(replies[-1]))
+    # the link goes out with the offer to sign up here and its first question: the buttons belong to that same message (25 Dec)
+    return (first and not st["form_sent"]) or bool(ROLE_ASKED.search(replies[-1]))
 
 
 def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None, check=None, trip_of=None):
@@ -742,6 +745,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         waiting_for = st.get("back_ref")
         st["own_phone"] = own  # for «نفس الرقم ده» in the registration; never saved
         private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
+        brain.recall(st, [t for who, t in history if who == "c"])
         replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
         if lead and len(replies) > 1 and replies[0] in (brain.INTRO, brain.address([brain.INTRO], st)[0]):
             replies = replies[1:]  # our message already said «معاك هادي من راوندز»

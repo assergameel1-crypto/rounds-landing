@@ -1911,6 +1911,12 @@
       "signup=1",
       "أسجّلك أنا هنا"
      ]
+    },
+    {
+     "type": "menu",
+     "turns": [
+      0
+     ]
     }
    ]
   },
@@ -2811,6 +2817,203 @@
     }
    ],
    "rules_only": true
+  },
+  {
+   "id": "ad_choices_come_first",
+   "why": "محادثة حقيقية 25 ديسمبر: الاختيارات وصلت في رسالة تانية متأخر. لازم تيجي مع أول رد، ومكان شغله يفضل محفوظ وميتسألش عنه تاني.",
+   "turns": [
+    "أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري",
+    "انا شغلي جنب مستشفى النور في حلوان"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "menu",
+     "turns": [
+      0
+     ]
+    },
+    {
+     "type": "first_reply",
+     "check": {
+      "type": "contains_all",
+      "values": [
+       "signup=1",
+       "أسجّلك أنا هنا",
+       "معاك عربية"
+      ]
+     }
+    },
+    {
+     "type": "slot",
+     "key": "to"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "رايح\\S* فين|(?:إلى|ل)?فين[؟?]"
+    },
+    {
+     "type": "max_questions",
+     "value": 1
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "ad_tap_starts_signup",
+   "why": "داس على «معايا عربية» بعد أول رد: التسجيل يبدأ على طول من غير ما يتسأل عن العربية.",
+   "turns": [
+    "أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري",
+    "معايا عربية"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "menu",
+     "turns": [
+      0
+     ]
+    },
+    {
+     "type": "slot",
+     "key": "role",
+     "value": "car_owner"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "معاكي? عربي[ةه][^؟]*ولا|بعربيتك"
+    },
+    {
+     "type": "contains_any",
+     "values": [
+      "منين",
+      "فين"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "role_said_before_signup",
+   "why": "قال إن معاه عربية في كلام عادي قبل ما يطلب التسجيل: ميتسألش عنها تاني، ومفيش أزرار.",
+   "turns": [
+    "مساء الخير، نازل بعربيتي كل يوم لوحدي والبنزين غالي",
+    "طيب ازاي أسجّل"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "role",
+     "value": "car_owner"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "معاكي? عربي[ةه][^؟]*ولا|بعربيتك"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "role_in_odd_words_long_before",
+   "why": "قال إن مالوش عربية بصيغة غير مباشرة، وبعدها دردشة: هادي فاكرها.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "العربية اتباعت من شهر وبقيت بتبهدل في المواصلات"
+     ],
+     [
+      "h",
+      "ربنا يعوّض عليك. إحنا بنجمعك بناس رايحة نفس طريقك."
+     ],
+     [
+      "c",
+      "فكرة كويسة والله"
+     ],
+     [
+      "h",
+      "تسلم 🌿"
+     ]
+    ],
+    "state": {}
+   },
+   "turns": [
+    "ماشي سجلني انت هنا"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "role",
+     "value": "partner"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "معاكي? عربي[ةه][^؟]*ولا|بعربيتك"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "workplace_after_offer_fb",
+   "why": "نفس الحالة على ماسنجر، وبيته ومكان شغله في رسالة واحدة بعد العرض.",
+   "turns": [
+    "أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري",
+    "ساكن في العبور وشغلي عند ميدان الساعة في مدينة نصر"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "menu",
+     "turns": [
+      0
+     ]
+    },
+    {
+     "type": "slot",
+     "key": "from"
+    },
+    {
+     "type": "slot",
+     "key": "to"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "منين[؟?]|فين[؟?]"
+    }
+   ],
+   "model_only": true,
+   "channel": "fb"
   }
  ]
 }

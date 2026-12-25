@@ -109,7 +109,7 @@ def run_case(case, mode, usage):
                                check=lambda c, p: known, lead=None if known is None else {"phone": "01000000009"})
             last, st = out["replies"], out["state"]
             all_events += out["events"]
-            turns.append({"in": msg, "out": last, "signing_up": bool(st and st.get("reg"))})
+            turns.append({"in": msg, "out": last, "menu": bool(out.get("menu")), "signing_up": bool(st and st.get("reg"))})
         scope = "\n".join(r for t in turns for r in t["out"]) if case.get("scope") == "all" else "\n".join(last)
         results = []
         if case.get("seed") or len(turns) > 1:  # in every chat: a trip question never goes out twice in a row in the same words
@@ -121,7 +121,13 @@ def run_case(case, mode, usage):
                 before = now
             results.append({"type": "no_question_twice", "ok": not twice, "why": f"نفس السؤال مرتين ورا بعض: {twice}" if twice else ""})
         for e in case["expect"]:
-            ok, why = check(e, scope, st, all_events)
+            if e["type"] == "menu":  # after which messages the choice buttons went out (0 = the first)
+                got = [i for i, t in enumerate(turns) if t["menu"]]
+                ok, why = got == e["turns"], f"الأزرار طلعت مع الرسايل {got} والمطلوب {e['turns']}"
+            elif e["type"] == "first_reply":  # a check on the first answer only
+                ok, why = check(e["check"], "\n".join(turns[0]["out"]), st, all_events)
+            else:
+                ok, why = check(e, scope, st, all_events)
             results.append({"type": e["type"], "ok": ok, "why": "" if ok else why})
         return {"id": case["id"], "ok": all(r["ok"] for r in results), "checks": results, "turns": turns,
                 "blocked": st.get("blocked")}

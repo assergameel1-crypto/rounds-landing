@@ -41,7 +41,7 @@ to_choice("h"); say("h", "ابعت اللينك", 2); say("h", "انتو نصا�
 to_choice("i"); say("i", "ابعت اللينك", 2); say("i", "وقف الرسايل", 4); ok("asked us to stop: no reminder", later("i", 14) == "")
 to_choice("j"); say("j", "ابعت اللينك", 2); ok("a day later: too late", later("j", 24 * 60) == "")
 r = say("k", "نسجل ازاي", 0, "ig"); ok("instagram: link asked first thing, code added", r["followup"] and "src=hadi_ig_" in r["replies"][-1], r["replies"])
-later("k", 10, ch="ig"); r = say("k", "ياريت", 11, "ig"); ok("yes without a trip: asks for the trip first", brain.ASK["role"] in r["replies"][0], r["replies"])
+later("k", 10, ch="ig"); r = say("k", "ياريت", 11, "ig"); ok("yes without a trip: asks for the trip first, not in the same words", r["replies"] == [brain.AGAIN["role"]], r["replies"])
 for i, x in enumerate(["معايا عربية", "بدر", "التجمع", "7"]): r = say("k", x, 12 + i, "ig")
 ok("trip complete: straight to the name, the choice is not asked again", r["replies"] == [brain.REG_ASK["name"]], r["replies"])
 r = say("l", "نسجل ازاي", 0, "fb"); later("l", 10, ch="fb"); r = say("l", "اللينك مش بيفتح", 11, "fb"); ok("a reason instead of yes: answered, not pushed into the form", brain.REG_ASK["name"] not in r["replies"], r["replies"])

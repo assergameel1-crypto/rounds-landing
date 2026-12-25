@@ -111,5 +111,51 @@ for x in [*brain.AGAIN.values(), brain.ASK_OUT]:
 prompt = engine.system_prompt()
 ok("Claude is told: odd spellings, pointing, quotes do not reach him", all(w in prompt for w in ("سبعه الي ربع", "ريبلاي", "مش بتظهرلك")) and {"depart", "back"} <= set(engine.TOOL["input_schema"]["properties"]))
 ok("the reader of the saved words knows the same spellings", "سبعه اللي ربع" in times.SYSTEM)
+
+# The choices come with the first answer, and what was said before is never asked for (chat of 25 Dec, 14:58)
+AD = "أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري"
+def go(sender, msgs, answers, channel="wa", hist=None):
+    if hist:
+        conv = memory.load(channel, sender); conv["history"] = hist; conv["state"]["greeted"] = True; memory.save(channel, sender, conv)
+    todo, out = list(answers or []), []
+    def llm(text, st_):
+        a = todo.pop(0)
+        if isinstance(a, Exception): raise a
+        return a
+    for m in msgs:
+        out.append(engine.reply(channel, sender, m, llm_factory=(lambda h: llm) if answers is not None else (lambda h: None), register_fn=lambda p: "ok", check=lambda c, p: None))
+    return out, todo
+for ch in ("wa", "fb", "ig"):
+    r, _ = go("m1", [AD], [], ch)
+    ok(f"{ch}: the ad button: link, offer, the question and its buttons in the first answer", r[0]["menu"] and "signup=1" in r[0]["replies"][-1] and r[0]["replies"][-1].endswith(brain.ASK["role"]) and r[0]["followup"], r[0])
+    for tap, role in (("معايا عربية", "car_owner"), ("بدوّر على مشوار", "partner")):
+        r, _ = go("m2" + role, [AD, tap], [], ch)
+        ok(f"{ch}: «{tap}» tapped: starts here at once, no model call, no buttons again", r[1]["state"]["slots"] == {"role": role} and r[1]["replies"] == ["تمام 👌 " + brain.ASK["from"]] and not r[1]["menu"] and not r[1]["followup"], r[1])
+W = "شغلي جنب مستشفى النور في حلوان"
+heard = {"to": "مستشفى النور في حلوان"}
+for step in ("register_here", "talk"):
+    r, left = go("m3" + step, [AD, W, "معايا عربية"], [turn(step=step, reply="تمام، ومنين؟", **heard), turn(step="register_here", reply="تمام، ومنين؟")])
+    ok(f"{step}: the workplace is the destination, kept; his own question goes out, one model call, no second set of buttons", r[1]["state"]["slots"].get("to") == heard["to"] and r[1]["replies"] == ["تمام، ومنين؟"] and len(left) == 0 and not r[1]["menu"], (r[1], left))
+    ok(f"{step}: the destination is never asked for again", r[2]["state"]["slots"] == {**heard, "role": "car_owner"} and brain.ASK["to"] not in str(r[2]["replies"]), r[2])
+    r, left = go("m3b" + step, [AD, W, "معايا عربية"], [turn(step=step, reply="تمام.", **heard), turn(step="register_here", reply="حلو.")])
+    ok(f"{step}: he asked nothing: the role is asked in other words, then only where from", r[1]["replies"] == [brain.AGAIN["role"]] and not r[1]["menu"] and r[2]["replies"] == ["تمام 👌 " + brain.ASK["from"]], (r[1]["replies"], r[2]["replies"]))
+r, left = go("m4", ["معايا عربية وعايز أسجّل"], [turn(step="send_link", reply="أكيد.")])
+ok("the role is in the first message: it is not asked, no buttons, the next missing thing is", r[0]["state"]["slots"]["role"] == "car_owner" and brain.ASK["role"] not in str(r[0]["replies"]) and r[0]["replies"][-1].endswith(brain.ASK["from"]) and not r[0]["menu"], r[0])
+r, _ = go("m5", [AD], [], hist=[("c", "عندي عربية وبنزل كل يوم من العبور لمدينة نصر"), ("h", "تمام.")])
+ok("role and trip said before the sign-up began: only the times are asked", r[0]["state"]["slots"] == {"role": "car_owner", "from": "العبور", "to": "مدينة نصر"} and r[0]["replies"][-1].endswith(brain.ASK["time"]) and not r[0]["menu"], r[0])
+r, _ = go("m6", [AD], [], hist=[("c", "لو معايا عربية ينفع؟"), ("h", "أيوه.")])
+ok("a question about having a car is not having one", not r[0]["state"]["slots"].get("role") and r[0]["menu"], r[0])
+r, _ = go("m7", ["من فترة وانا " + W], [turn(reply="الاشتراك 50 جنيه", role="partner", **heard), turn(reply="حلو، ومنين؟")])
+ok("his wording was refused: what he heard still counts", r[0]["state"]["slots"] == {"role": "partner", **heard} and r[0]["replies"][-1] == "حلو، ومنين؟", r[0])
+r, _ = go("m8", [AD, "معايا عربية"], None)
+ok("Claude down: the tap still starts the sign-up", r[1]["replies"] == ["تمام 👌 " + brain.ASK["from"]], r[1])
+r, _ = go("m9", [AD, "من العبور لمدينة نصر"], [RuntimeError("down")] * 2)
+ok("Claude down in the middle: the trip is kept and he goes on, no silence", r[1]["state"]["slots"].get("to") == "مدينة نصر" and r[1]["replies"], r[1])
+r, _ = go("m10", [AD, "هو التطبيق نزل من العبور لمدينة نصر؟"], [turn(reply="لسه، نازل قريب إن شاء الله.", **{"from": "العبور", "to": "مدينة نصر"})])
+ok("a question after the link is answered, not turned into a sign-up", r[1]["replies"] == ["لسه، نازل قريب إن شاء الله."], r[1])
+r, _ = go("m11", [AD, "هسجل من اللينك"], [turn(step="just_reply", reply="تمام 👌")])
+ok("chose the link: left alone", r[1]["replies"] == ["تمام 👌"] and not r[1]["menu"], r[1])
+r, _ = go("m12", ["ابعتلي اللينك"], [turn(step="send_link", reply="اتفضل.")])
+ok("asked for the link itself: no question and no buttons", not r[0]["menu"] and brain.OFFER_START not in str(r[0]["replies"]), r[0])
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

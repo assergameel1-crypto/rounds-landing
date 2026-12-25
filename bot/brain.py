@@ -125,6 +125,7 @@ NOT_PLACE = rx(r"~^(?:لا|لأ|اه|ايوه|نعم|تمام|ماشي|مش .*|�
 # The third opening button, or the same said by hand: they have a question and have not asked it yet.
 HAS_QUESTION = rx(r"~^(?:(?:انا )?(?:عندي|ليا|لي|عايز اسال|عاوز اسال|حابب اسال|ممكن اسال|ممكن) )?(?:سوال|استفسار|اسال)(?: تاني| بس)?$")
 MENU = ("معايا عربية", "بدوّر على مشوار", "عندي سؤال")  # the opening buttons; each is 20 characters or fewer (WhatsApp's limit)
+MENU_WORDS = {fold(x) for x in MENU[:2]}
 GREET = rx("~^(السلام عليكم.*|سلام.*|هاي|اهلا.*|مرحبا|صباح.*|مساء.*|hi|hello|ازيك.*)$")
 
 BAD = re.compile(r"سواق|سائق|راكب|ركاب|ركوب|(?:^|\s)[اتيهن]?[تي]?ركب|نقل ذكي|كاربول|carpool|اوبر|uber|كريم|careem|اندرايف|in ?drive|ديدي|didi", re.I)
@@ -468,6 +469,31 @@ def hear_times(turn, st, text, had=False):
     return True
 
 
+def hear_trip(turn, st, text, had_time=False):
+    """What Claude heard about the trip goes into the slots. What is there already stays."""
+    s = st["slots"]
+    if not s.get("role") and turn.get("role") in ("car_owner", "partner"):
+        s["role"] = turn["role"]
+    for k in ("from", "to"):
+        v = slot_value(turn.get(k), 80)
+        if not s.get(k) and v and place(v, 80):
+            s[k] = place(v, 80)
+    hear_times(turn, st, text, had_time)
+
+
+def recall(st, said):
+    """What they told us in earlier messages of this chat, also in one that a fixed step answered: never asked for again."""
+    s = st["slots"]
+    if st.get("reg") or st.get("registered") or (s.get("role") and s.get("from") and s.get("to")):
+        return
+    for t in said:
+        if "؟" in t or "?" in t or fold(t) in READY_MADE:
+            continue
+        old = {"slots": {**s, "time": s.get("time") or "-"}, "asked": None}
+        fill(t, old, loose=False)
+        s.update({k: old["slots"][k] for k in ("role", "from", "to") if old["slots"].get(k)})
+
+
 def keep_words(st, words):
     """An hour was given and nobody could read it: their words are kept as they are (times.py and a person look at them), never asked again."""
     st["slots"]["time"], st["times_raw"] = words[:150], words[:300]
@@ -506,7 +532,29 @@ def link_line(channel):
     return f"سجّل من هنا، وبتاخد دقيقة:\n{FORM.format(channel=channel)}"
 
 
-OFFER_HERE = "أو أسجّلك أنا هنا في المحادثة، نبدأ؟"
+OFFER_START = "أو أسجّلك أنا هنا في المحادثة"
+OFFER_HERE = OFFER_START + "، نبدأ؟"  # the trip is known already: only a yes is missing
+
+
+def offer_here(st):
+    """The offer carries its first question, so the choice buttons go out with it, not one message later (owner, 2026-12-25)."""
+    missing = next((k for k in ORDER if not st["slots"].get(k)), None)
+    if not missing:
+        return OFFER_HERE
+    st["asked"] = missing
+    return f"{OFFER_START}. {ASK[missing]}"
+
+
+def start_here(st):
+    """They said yes to signing up in the chat: the next thing we do not know, or their name when the trip is complete."""
+    missing = next((k for k in ORDER if not st["slots"].get(k)), None)
+    st["offer"] = None
+    st.pop("link_at", None)  # signing up here now: no reminder about the link
+    if not missing:
+        st["reg"], st["asked"] = {"stage": "name"}, None
+        return [REG_ASK["name"]]
+    st["reg"], st["form_sent"], st["chat_ok"], st["asked"] = None, False, True, missing
+    return ["تمام 👌 " + ASK[missing]]
 NAMES_LINK = rx("لينك", "فورم", "الموقع", "بنفسي", "link")  # they asked for the link itself: nothing to choose
 
 
@@ -515,7 +563,7 @@ def first_link(st, channel, register):
     if not register or st.get("offered"):
         return link_line(channel)
     st["offer"], st["offered"] = "first", True  # "first" counts for their next message only
-    return f"{link_line(channel)}\n\n{OFFER_HERE}"
+    return f"{link_line(channel)}\n\n{offer_here(st)}"
 
 
 SAME_PHONE = rx("نفس الرقم", "نفس رقمي", "الرقم ده", "رقمي ده", "اللي بكلمك منه", "اللي بكلمكم منه", "اللي بكتب منه", "رقم الواتس")
@@ -846,7 +894,7 @@ def asks_again(turn, st):
     missing = next((k for k in ORDER if not st["slots"].get(k)), None)
     if missing and (turn.get(missing) or (missing == "time" and (turn.get("depart") or turn.get("back")))):
         return False
-    line = ASK[missing] if missing and turn.get("step") == "register_here" else turn.get("reply")
+    line = ASK[missing] if missing and turn.get("step") == "register_here" and not questions(turn.get("reply")) else turn.get("reply")
     return asked_before(line, st)
 
 
@@ -903,15 +951,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             return out + [SAY_DONE] + tail, st
     if st.get("offer") and not checking and not done_reg and "؟" not in text and "?" not in text and OFFER_YES.search(f) and (not llm or len(f.split()) <= 2) \
             and not (llm and st["offer"] == "first" and MAYBE_OK.search(f)):
-        st["offer"], missing = None, next((k for k in ORDER if not st["slots"].get(k)), None)
-        if not register:
-            return out + [link_line(channel)], st
-        if not missing:
-            st["reg"], st["asked"] = {"stage": "name"}, None
-            return out + [REG_ASK["name"]], st
-        st["form_sent"], st["chat_ok"], st["asked"] = False, True, missing
-        st.pop("link_at", None)  # signing up here now: no reminder about the link
-        return out + ["تمام 👌 " + ASK[missing]], st
+        st["offer"] = None
+        return out + (start_here(st) if register else [link_line(channel)]), st
     if BOT.search(f):
         approved.append("أنا مساعد آلي. ولو حابب تكلم حد من الفريق، اكتب «عايز أكلم حد».")
         st["human_asks"] = max(1, st.get("human_asks", 0))  # already offered: one request is enough now
@@ -948,6 +989,11 @@ def _handle(text, st, channel="wa", llm=None, register=None):
                 return out + step, st
     had_time = bool(st["slots"].get("time"))
     learned = fill(text, st, is_question=bool(approved), loose=not llm)
+    # After the offer to sign up here, a tap on a choice button (or any trip answer while Claude is down) is a yes to it.
+    here = bool(register and st.get("offered") and st["form_sent"] and not st.get("reg") and not st.get("registered") and not st.get("claimed")
+                and not approved and "؟" not in text and "?" not in text)
+    if here and learned and (not llm or f in MENU_WORDS):
+        return out + start_here(st), st
     wants_form = bool(WANT_FORM.search(f)) and not learned and not st.get("registered") and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f)
     # Without Claude a sign-up word gets the link. With him, he tells a request for the link from «I already used it».
     # The ready-made message from our own ads is a button press, not words of theirs: the link at once, and the offer to sign up here.
@@ -955,7 +1001,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         st["form_sent"], st["asked"] = True, None
         return out + ([fixed] if fixed else []) + [link_line(channel) if NAMES_LINK.search(f) else first_link(st, channel, register)], st
 
-    turn = None
+    turn, new = None, False  # new: Claude heard something about the trip in this message
     if llm and not fixed:
         st.pop("blocked", None)
         for _ in range(2):  # a reply the guard refuses gets one more try, with the reason shown to the model
@@ -968,8 +1014,12 @@ def _handle(text, st, channel="wa", llm=None, register=None):
                     continue
             if isinstance(turn, str):
                 turn = {"reply": turn}
+            before = dict(st["slots"])
+            if turn:  # what he heard counts even when his wording is refused below: it is never asked for again
+                hear_trip(turn, st, text, had_time)
+                new = new or st["slots"] != before
             why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved))
-            if turn and not why and asks_again(turn, st):
+            if turn and not why and not new and asks_again(turn, st):  # with something new heard, no second call: no_repeat() rewords the question
                 if st.get("blocked") == "repeat":
                     break  # said it twice: what he heard still counts, and no_repeat() rewords the question
                 why = "repeat"
@@ -981,13 +1031,6 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             turn = again  # the second try failed: better his first answer than none
     if turn:
         s = st["slots"]
-        if not s.get("role") and turn.get("role") in ("car_owner", "partner"):
-            s["role"] = turn["role"]
-        for k in ("from", "to"):
-            v = slot_value(turn.get(k), 80)
-            if not s.get(k) and v and place(v, 80):
-                s[k] = place(v, 80)
-        hear_times(turn, st, text, had_time)
         if not s.get("time") and st.get("asked") == "time" and st.get("hour_msg") and all(s.get(k) for k in ORDER[:3]) and asks_again(turn, st):
             keep_words(st, st["hour_msg"])
         if turn.get("handoff"):
@@ -1022,16 +1065,14 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         if step == "not_now":
             st["reg"], st["form_sent"], st["asked"] = None, True, None
             return out + [reply], st
+        if step == "talk" and here and (new or learned):
+            step = "register_here"  # we offered to sign them up here and they answered with their trip
         if step == "register_here" and register and stage in (None, "choice"):
             told = [no_question(reply)] if "؟" in text or "?" in text else []
-            st.pop("link_at", None)  # signing up here now: no reminder about the link
-            if missing:
-                st["reg"], st["form_sent"], st["chat_ok"], st["asked"] = None, False, True, missing
-                if asked_before(ASK[missing], st) and questions(reply):
-                    return out + [reply], st  # already asked in these words: his own question says what is not clear
-                return out + told + ["تمام 👌 " + ASK[missing]], st
-            st["reg"], st["asked"] = {"stage": "name"}, None
-            return out + told + [REG_ASK["name"]], st
+            asks = start_here(st)
+            if missing and asked_before(ASK[missing], st) and questions(reply):
+                return out + [reply], st  # already asked in these words: his own question says what is not clear
+            return out + told + asks, st
         st["asked"] = missing
         if st["form_sent"]:
             return out + [reply], st
@@ -1048,8 +1089,11 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             return out + [reply], st
         return out + [reply], st  # he knows what is still missing and asks when it fits: no question is glued on (owner, 2026-12-24)
 
+    learned = learned or new
     if llm and not learned:  # model unavailable: let the fixed rules read the answer themselves
         learned = fill(text, st, is_question=bool(approved), loose=True)
+    if here and learned:
+        return out + start_here(st), st
     if fallback:
         answered = fallback
     if not answered and not learned:
