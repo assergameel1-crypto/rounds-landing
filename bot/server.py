@@ -35,6 +35,7 @@ from threading import Lock, Thread
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402
 import memory  # noqa: E402
+import nudge  # noqa: E402
 import times  # noqa: E402
 
 TOKEN = os.environ.get("HADI_TOKEN", "")
@@ -272,5 +273,6 @@ if __name__ == "__main__":
     if ALLOW:
         load_testers()
     print(f"hadi listening on {PORT}; test mode: {'on' if ALLOW else 'off'}", flush=True)
+    Thread(target=nudge.forever, daemon=True).start()  # the texts for people who did not finish, written before they are asked for
     Thread(target=times.forever, daemon=True).start()  # what people say about their times goes into their registration
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

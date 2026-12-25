@@ -44,10 +44,13 @@ def other_channel(conv):
     return bool(re.search(r"src=hadi_(?:fb|ig|tt)", said))
 
 
-def prepare(hours, llm_factory=None, now=None):
+def prepare(hours, llm_factory=None, now=None, since=0.0):
+    """Write a text for every unfinished chat whose last message is between `since` and `hours` old and has no text yet."""
     now = now or time.time()
+    age = lambda c: now - max(c.get("stamps") or [c.get("updated", 0)])
     todo = [(f, c) for f, c in chats() if engine.nudge_open(c.get("state", {}), c.get("history", [])) and not other_channel(c)
-            and engine.NUDGE_QUIET <= now - c.get("updated", 0) <= hours * 3600 and now - c.get("nudged", 0) >= engine.NUDGE_AGAIN]
+            and (c.get("nudge") or {}).get("for") != c.get("updated") and now - c.get("updated", 0) >= engine.NUDGE_QUIET
+            and since * 3600 <= age(c) <= hours * 3600 and now - c.get("nudged", 0) >= engine.NUDGE_AGAIN]
     count = {"ready": 0, "left alone": 0, "no text": 0, "wrote meanwhile": 0}
 
     def one(item):
@@ -60,12 +63,31 @@ def prepare(hours, llm_factory=None, now=None):
             if conv.get("updated") != seen:
                 count["wrote meanwhile"] += 1
                 continue
-            conv["nudge"] = {"text": text or "", "for": seen}  # "" = leave them, remembered until they write again
+            conv.pop("nudge", None)
+            if text is not None:  # None = the model gave nothing usable: tried again in the next pass
+                conv["nudge"] = {"text": text, "for": seen}  # "" = leave them, remembered until they write again
             write(f, conv)
             count["ready" if text else "left alone" if text == "" else "no text"] += 1
     if todo and not llm_factory:
         memory.count_call(now, len(todo))
     return count
+
+
+EVERY = 10 * 60
+
+
+def forever():
+    """The provider asks for everyone who waited overnight in the same second, at 9:00, and gives up after ten seconds.
+    So each text is written ahead, from ten hours after the person's last message, and is ready when it is asked for."""
+    while True:
+        try:
+            if engine.read_key() and not memory.switched_off() and memory.calls_today() < engine.MAX_MODEL_CALLS_PER_DAY:
+                n = prepare(engine.NUDGE_MAX / 3600, since=10)
+                if any(n.values()):
+                    print("nudge:", json.dumps(n), flush=True)
+        except Exception as e:
+            print("nudge:", type(e).__name__, flush=True)
+        time.sleep(EVERY)
 
 
 def main():
