@@ -427,8 +427,8 @@ REMIND_TASK = (
     "ممكن يكون سجّل برقم تاني، فمتقولش إنه ماسجلش، ومتلومهوش. من غير لينك، ومن غير سلام أو تعريف، ومن غير ما تعيد جملة قلتها قبل كده.")
 
 
-def make_reminder_llm(key, history, gender=None, model=MODEL, usage=None):
-    system = [{"type": "text", "text": "\n\n".join([read("PERSONA.md"), read("BUSINESS.md"), REMIND_TASK]), "cache_control": {"type": "ephemeral"}}]
+def make_reminder_llm(key, history, gender=None, model=MODEL, usage=None, task=REMIND_TASK, timeout=8):
+    system = [{"type": "text", "text": "\n\n".join([read("PERSONA.md"), read("BUSINESS.md"), task]), "cache_control": {"type": "ephemeral"}}]
 
     def decide():
         past = "\n".join(f"{'العميل' if who == 'c' else 'هادي'}: {t}" for who, t in history[-HISTORY_TURNS:])
@@ -438,7 +438,7 @@ def make_reminder_llm(key, history, gender=None, model=MODEL, usage=None):
         req = urllib.request.Request(ANTHROPIC + "/v1/messages", data=json.dumps(body).encode(), method="POST",
                                      headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=8) as res:  # the channel gives up on us after 10
+            with urllib.request.urlopen(req, timeout=timeout) as res:  # the channel gives up on us after 10
                 out = json.loads(res.read())
         except urllib.error.HTTPError as e:
             raise RuntimeError(f"Claude {e.code}") from None
@@ -501,6 +501,80 @@ def followup(channel, sender, lead=None, now=None, check=None, llm_factory=None)
         if text:
             st["offer"] = True
             conv["history"] = (history + [("h", text)])[-2 * HISTORY_TURNS:]
+    memory.save(channel, sender, conv, now=now)
+    return text
+
+
+# Owner, 2026-12-25: «خلي هادي يبعت لكل الناس اللي اتواصلوا معانا ع الواتس ومكملوش تسجيل».
+# One more message to someone who wrote to us and did not finish, inside WhatsApp's free 24 hours. nudge.py writes the texts
+# first, so a person reads them before anything goes out; the provider then asks for each text through /followup.
+NUDGE_QUIET, NUDGE_AGAIN = 10 * 60, 7 * 86400
+NUDGE_TASK = (
+    "# المطلوب منك: رسالة لواحد كلمنا ومكمّلش تسجيله\n\n"
+    "كلمنا على الواتساب والمحادثة وقفت من شوية، ومفيش تسجيل وصل بالرقم ده. اقرا المحادثة وقرر بأداة hadi_reminder ومتكتبش أي نص براها.\n"
+    "- send = false لو قال إنه مش مهتم أو مش محتاج أو بلاش، أو الموضوع مايناسبوش (زي توصيلة مرة واحدة أو شغل سواقة)، أو كان متضايق، أو قال إنه سجّل، أو بيكلمنا في حاجة تانية غير المشاوير.\n"
+    "- غير كده send = true: رسالة واحدة قصيرة من جملتين بالكتير، طالعة من كلامه هو (سكته أو ميعاده أو سؤاله اللي وقف عنده)، وفي آخرها سؤال واحد بس.\n"
+    "- السؤال الأخير: {ask}\n"
+    "- لو كان سأل سؤال وماخدش إجابته، جاوبه الأول من المعلومات اللي عندك.\n"
+    "- ممكن يكون سجّل برقم تاني، فمتقولش إنه ماسجلش، ومتلومهوش، ومتقولش إنك بعتله قبل كده. من غير لينك، ومن غير سلام أو تعريف، ومن غير استعجال أو وعد، ومن غير ما تعيد جملة قلتها قبل كده.")
+
+
+def nudge_open(st, history):
+    """Someone who wrote to us, has not registered, and has not asked for a person or for silence."""
+    return bool(any(who == "c" for who, _ in history)) and not any(st.get(k) for k in ("registered", "claimed", "handoff", "stopped", "muted", "camp_lead"))
+
+
+def nudge_ask(st):
+    """The one question the message ends with, so that a plain answer to it carries the sign-up on from where it stopped."""
+    stage = (st.get("reg") or {}).get("stage")
+    if stage and stage != "choice":
+        return f"كان بيسجّل معاك هنا ووقف عند: «{brain.reg_ask(st).splitlines()[0]}». اسأله نفس الحاجة دي بكلام تاني، عشان يكمّل."
+    return "اعرض تكمّل تسجيله انت هنا في المحادثة (سؤال إجابته أيوه أو لأ)."
+
+
+def nudge_text(st, history, llm_factory=None):
+    """What Hadi would write now. "" = he judges it is better to leave them. None = no usable text."""
+    key = read_key()
+    decide = llm_factory(history) if llm_factory else make_reminder_llm(key, history, st.get("gender"), task=NUDGE_TASK.format(ask=nudge_ask(st)), timeout=60) if key else None
+    try:
+        turn = decide() if decide else None
+    except Exception:
+        return None
+    if not isinstance(turn, dict):
+        return None
+    if not turn.get("send"):
+        return ""
+    text = str(turn.get("text") or "").strip()
+    return None if not text or brain.guard(text) or "http" in text else text
+
+
+def nudge(channel, sender, lead=None, now=None, check=None):
+    """The prepared text for this chat, once. "" when they registered meanwhile, are writing now, or nothing was prepared."""
+    import time
+    now = now or time.time()
+    if memory.switched_off():
+        return ""
+    conv = memory.load(channel, sender, now=now)
+    st, history = conv["state"], conv["history"]
+    ready = conv.get("nudge") or {}
+    if not ready.get("text") or not nudge_open(st, history) or now - conv.get("updated", 0) < NUDGE_QUIET:
+        return ""
+    if ready.get("for") != conv.get("updated") or now - conv.get("nudged", 0) < NUDGE_AGAIN:
+        return ""  # they wrote again after the text was prepared, or already had one this week
+    found = (check or is_registered)(st.get("code"), own_phone(lead))
+    if found is None:
+        return ""
+    if found:
+        st["registered"] = st["form_sent"] = st["reg_status"] = True
+        text = ""
+    else:
+        text = ready["text"]
+        if (st.get("reg") or {}).get("stage") in (None, "choice"):
+            st["reg"], st["offer"] = None, True
+        st["followed"] = True
+        conv["nudged"] = now
+        conv["history"] = (history + [("h", text)])[-2 * HISTORY_TURNS:]
+    conv.pop("nudge", None)
     memory.save(channel, sender, conv, now=now)
     return text
 
