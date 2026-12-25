@@ -216,3 +216,10 @@ message, because the provider asks for everyone who waited overnight at once, at
 
 Reviewed round: `nudge.py prepare` writes the texts without sending, `show` prints them for a person to read, `drop --id` takes one
 out. The next `/followup` with `"round": "nudge"` for that chat gives out the prepared text.
+
+## Comments under ads (25 Dec 2026)
+
+An ad made from an Instagram post lives on Facebook as a separate post that is on none of the Page's lists, and Hadi's access may not
+ask for the list of ads. So every such ad is written in `hadi-data/ad_posts.txt`, one id a line (`#` starts a note): the video id in
+the link of «Facebook post with comments» in Ads Manager. No restart is needed. Add the line on the day the ad is launched. Older Page
+posts than the newest 15 are looked at every half hour.
