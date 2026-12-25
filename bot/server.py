@@ -173,7 +173,8 @@ def handle_followup(body):
     if ALLOW and channel not in OPEN and sender not in ALLOW:
         return 200, {"send": "0", "text": "", "menu": "0", "followup": "0"}
     with chat_lock(channel + ":" + sender):
-        text = engine.followup(channel, sender, lead=body.get("lead"))
+        # "round": "nudge" = the message prepared by nudge.py for someone who wrote and did not finish signing up
+        text = (engine.nudge if body.get("round") == "nudge" else engine.followup)(channel, sender, lead=body.get("lead"))
     # same shape as /reply, so the provider can hand the text to the same sending steps; "followup": "0" ends the round
     return 200, {"send": "1" if text else "0", "text": text, "menu": "0", "followup": "0"}
 

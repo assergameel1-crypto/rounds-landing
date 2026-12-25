@@ -15,7 +15,7 @@ any channel yet.
 
 Before any change goes live:
 
-    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py && python3 bot/test_understanding.py
+    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py && python3 bot/test_nudge.py && python3 bot/test_understanding.py
     python3 bot/eval_runner.py run --mode rules
     python3 bot/eval_runner.py run --mode model --yes     # on the server, where the key is
 
@@ -202,3 +202,10 @@ Someone pressed the ad's button, got the link and «أو أسجّلك أنا ه�
   10-minute follow-up step as the branch without buttons.
 - Eval cases: `ad_choices_come_first`, `ad_tap_starts_signup`, `role_said_before_signup`, `role_in_odd_words_long_before`, `workplace_after_offer_fb`,
   and the check types `menu` and `first_reply`.
+
+## One message to people who wrote and did not finish (25 Dec 2026)
+
+`nudge.py prepare` lets Hadi read every unfinished WhatsApp chat of the last 23 hours and write one message for each, or decide to
+leave the person alone. Nothing is sent: `nudge.py show` prints the texts for a person to read, `drop --id` removes one. The provider
+then posts `{"round": "nudge", "channel", "sender", "lead"}` to `/followup` per contact and gets the prepared text once. Not given out
+when the person registered or wrote again meanwhile, asked for a person or for silence, or had one in the last seven days.
