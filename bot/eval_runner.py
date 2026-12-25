@@ -66,6 +66,9 @@ def check(e, text, st, events):
         return st["form_sent"] == e.get("value", True) and ("signup=1" in text) == e.get("value", True), f"form_sent={st['form_sent']}"
     if k == "slot":
         return st["slots"].get(e["key"]) == e["value"] if "value" in e else bool(st["slots"].get(e["key"])), f"{e['key']}={st['slots'].get(e['key'])!r}"
+    if k == "clock":  # both times as Claude understood them. A list = any of these
+        got = st.get("clock") or {}
+        return all(got.get(x) in (e[x] if isinstance(e[x], list) else [e[x]]) for x in ("depart", "back") if x in e), f"clock={got}"
     if k == "stopped":
         return st["stopped"], "لازم يقفل المحادثة"
     raise ValueError(f"unknown check {k}")
@@ -92,6 +95,12 @@ def run_case(case, mode, usage):
             return {"id": case["id"], "ok": all(r["ok"] for r in results), "checks": results,
                     "turns": [{"in": case["turns"][0], "out": [f"[{out['action']}] {out['text']}"]}], "blocked": None}
         sender, all_events, last, turns = "eval-" + case["id"], [], [], []
+        if case.get("seed"):  # a chat already under way: {"history": [["c"|"h", text]...], "state": {...}}
+            import brain
+            conv = memory.load(case.get("channel", "wa"), sender)
+            conv["history"] = [tuple(x) for x in case["seed"]["history"]]
+            conv["state"].update({"greeted": True, "last_q": brain.questions(conv["history"][-1][1])}, **case["seed"]["state"])
+            memory.save(case.get("channel", "wa"), sender, conv)
         for msg in case["turns"]:
             # "registered": true / false = what the look at the registrations finds for this person's number. Never the real list,
             # and a registration completed in a test is never saved.
@@ -100,9 +109,17 @@ def run_case(case, mode, usage):
                                check=lambda c, p: known, lead=None if known is None else {"phone": "01000000009"})
             last, st = out["replies"], out["state"]
             all_events += out["events"]
-            turns.append({"in": msg, "out": last})
+            turns.append({"in": msg, "out": last, "signing_up": bool(st and st.get("reg"))})
         scope = "\n".join(r for t in turns for r in t["out"]) if case.get("scope") == "all" else "\n".join(last)
         results = []
+        if case.get("seed") or len(turns) > 1:  # in every chat: a trip question never goes out twice in a row in the same words
+            import brain
+            before, twice = brain.questions(case["seed"]["history"][-1][1]) if case.get("seed") else [], []
+            for t in turns:
+                now = [q for o in t["out"] for q in brain.questions(o)]
+                twice += [] if t["signing_up"] else [q for q in now if q in before]  # the sign-up steps come back on purpose
+                before = now
+            results.append({"type": "no_question_twice", "ok": not twice, "why": f"نفس السؤال مرتين ورا بعض: {twice}" if twice else ""})
         for e in case["expect"]:
             ok, why = check(e, scope, st, all_events)
             results.append({"type": e["type"], "ok": ok, "why": "" if ok else why})

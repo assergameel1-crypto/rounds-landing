@@ -2186,6 +2186,631 @@
     }
    ],
    "model_only": true
+  },
+  {
+   "id": "times_in_words_el_quarter",
+   "why": "25 Dec chat (fictitious copy): «تمانيه الي ربع» = 7:45 and done with work at 5. Asked three times.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار"
+     ],
+     [
+      "h",
+      "تمام، ومنين لفين؟"
+     ],
+     [
+      "c",
+      "من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "بنزل من تمانيه الي ربع وبخلص شغلي خمسه"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "07:45",
+     "back": "17:00"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "times_in_words_elly_quarter",
+   "why": "The same times, spelled «اللي ربع».",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار"
+     ],
+     [
+      "h",
+      "تمام، ومنين لفين؟"
+     ],
+     [
+      "c",
+      "من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "بتحرك تمانيه اللي ربع وراجع الساعه خمس"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "07:45",
+     "back": "17:00"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "times_in_words_half_and_third",
+   "why": "Half and third, no digits.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار"
+     ],
+     [
+      "h",
+      "تمام، ومنين لفين؟"
+     ],
+     [
+      "c",
+      "من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "بنزل ستة ونص وبروح خمسه وتلت"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "06:30",
+     "back": "17:20"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "times_in_words_less_five",
+   "why": "«الا خمسه» is five minutes, not a third hour.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار"
+     ],
+     [
+      "h",
+      "تمام، ومنين لفين؟"
+     ],
+     [
+      "c",
+      "من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "تسعه الا خمسه الصبح وراجعه من الشغل على سته"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "08:55",
+     "back": "18:00"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "times_long_answer_not_dropped",
+   "why": "A long answer: over the old 25-letter limit.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار"
+     ],
+     [
+      "h",
+      "تمام، ومنين لفين؟"
+     ],
+     [
+      "c",
+      "من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "والله انا بنزل من البيت كل يوم الساعة 8 الا ربع الصبح تقريبا وبخلص شغل وبرجع حوالي الساعة 5 ونص العصر"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "07:45",
+     "back": "17:30"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "points_at_an_earlier_answer",
+   "why": "25 Dec chat: she quoted her own message with «اهوه». WhatsApp's quote does not reach us; the answer is in the chat.",
+   "seed": {
+    "history": [
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ],
+     [
+      "c",
+      "بنزل من تمانيه الي ربع وبخلص شغلي خمسه"
+     ],
+     [
+      "h",
+      "تمام 👌 بتخرج الساعة كام وبترجع الساعة كام تقريباً؟"
+     ],
+     [
+      "c",
+      "بتحرك تمانيه اللي ربع وراجع الساعه خمس"
+     ],
+     [
+      "h",
+      "تمام 👌 بتخرج الساعة كام وبترجع الساعة كام تقريباً؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time",
+     "hour_msg": "بتحرك تمانيه اللي ربع وراجع الساعه خمس"
+    }
+   },
+   "turns": [
+    "اهوه"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "07:45",
+     "back": "17:00"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "points_with_i_told_you",
+   "why": "The same, in words: «ما انا قلتلك فوق».",
+   "seed": {
+    "history": [
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ],
+     [
+      "c",
+      "تمانيه ونص الصبح وبرجع خمسه"
+     ],
+     [
+      "h",
+      "تمام 👌 بتخرج الساعة كام وبترجع الساعة كام تقريباً؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time",
+     "hour_msg": "تمانيه ونص الصبح وبرجع خمسه"
+    }
+   },
+   "turns": [
+    "ما انا قلتلك فوق"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "08:30",
+     "back": "17:00"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "points_at_an_earlier_place",
+   "why": "Pointing works for the places too, not only the times.",
+   "seed": {
+    "history": [
+     [
+      "h",
+      "مشوارك منين لفين؟"
+     ],
+     [
+      "c",
+      "انا بدور على حد من العبور رايح مدينة نصر"
+     ],
+     [
+      "h",
+      "ورايح فين؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور"
+     },
+     "asked": "to"
+    }
+   },
+   "turns": [
+    "كتبتها فوق"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "to"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "رايح\\S* فين"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "points_at_nothing_we_have",
+   "why": "Nothing to point at in the chat: he says so honestly and asks for that one thing.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "اهو"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "max_questions",
+     "value": 1
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "only_one_time_said",
+   "why": "One of the two times: kept, and he moves on without asking for it again.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "تمام 👌 بتخرج الساعة كام وبترجع الساعة كام تقريباً؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "سبعه ونص الصبح"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "07:30"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام"
+    }
+   ],
+   "model_only": true
+  },
+  {
+   "id": "times_in_words_fb",
+   "why": "The same on Messenger.",
+   "seed": {
+    "history": [
+     [
+      "c",
+      "بدوّر على مشوار"
+     ],
+     [
+      "h",
+      "تمام، ومنين لفين؟"
+     ],
+     [
+      "c",
+      "من العبور لمدينة نصر"
+     ],
+     [
+      "h",
+      "حلو، وبتتحرك الساعة كام؟"
+     ]
+    ],
+    "state": {
+     "slots": {
+      "role": "partner",
+      "from": "العبور",
+      "to": "مدينة نصر"
+     },
+     "asked": "time"
+    }
+   },
+   "turns": [
+    "سبعه الا ربع و اربعه"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "slot",
+     "key": "time"
+    },
+    {
+     "type": "clock",
+     "depart": "06:45",
+     "back": "16:00"
+    },
+    {
+     "type": "not_regex",
+     "pattern": "بتخرج\\S* الساعة كام|بترجع\\S* الساعة كام|بتتحرك\\S* الساعة كام"
+    }
+   ],
+   "model_only": true,
+   "channel": "fb"
+  },
+  {
+   "id": "rules_times_in_words_kept",
+   "why": "Claude down: the times in words are kept, not asked for again.",
+   "turns": [
+    "معنديش عربية",
+    "من العبور لمدينة نصر",
+    "بنزل من تمانيه الي ربع وبخلص شغلي خمسه"
+   ],
+   "expect": [
+    {
+     "type": "slot",
+     "key": "time",
+     "value": "بنزل من تمانيه الي ربع وبخلص شغلي خمسه"
+    },
+    {
+     "type": "signup_step"
+    }
+   ],
+   "rules_only": true
   }
  ]
 }

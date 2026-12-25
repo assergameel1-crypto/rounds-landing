@@ -166,3 +166,24 @@ Owner: Hadi has information, goals and rules, but he is a language model and can
   invites the person to write to the Page; `comment_guard()` refuses a promise that we will write to them. A refused answer is written again once.
 - The ten-minute reminder is his too: he reads the chat and either writes one line of his own or stays quiet when the person closed it. The choice
   buttons (معايا عربية / بدور على مشوار / عندي سؤال) go once per chat with the first answer; they no longer depend on the greeting's exact words.
+
+## Someone who answered is not asked again (25 Dec 2026)
+
+A customer gave her two times in words («... الي ربع ...»), was asked for them again, gave them again, quoted her own message with
+«اهوه», and got the same sentence a third time. Claude had understood; our code threw his answer away. `brain.py` accepted a time of
+at most 25 letters and dropped anything longer without a trace, and at the `register_here` step it then sent its own fixed question
+in place of Claude's reply. Now:
+
+- Claude returns the times twice: the person's words (`time`) and what he understood (`depart`, `back`, HH:MM). The code checks the
+  clock format, and accepts a clock time only when the person did write an hour in this chat. Long answers are shortened, never
+  dropped (places too). Both clock times are saved with an in-chat registration.
+- One question never goes out twice in a row in the same words, whoever wrote it. Claude is told and looks again (`BLOCKED["repeat"]`);
+  if he still hears nothing, an hour they wrote is kept in their own words for `times.py`, or the question is put differently
+  (`brain.AGAIN`). The sign-up steps (name, birth date...) still come back after a question of theirs, on purpose.
+- Only the missing time is asked for: `ASK_BACK` or the new `ASK_OUT`.
+- **Quoted replies do not reach us.** WhatsApp gives the provider only the id of the quoted message, and Manychat has no field for it:
+  its system fields hold «Last Text Input» and nothing about a reply (checked 25 Dec: help.manychat.com/en/articles/17741980-system-fields).
+  So `/reply` sees «اهوه» alone. Claude is told that, and looks for the answer in the person's earlier messages; if nothing there fits,
+  he says the quoted message is not visible to him and asks for that one thing.
+- Tests: `test_understanding.py`, and eval cases `times_*`, `points_*`, `only_one_time_said`. An eval case can now start inside a chat
+  (`seed`), and every chat of more than one turn is checked for a question asked twice in a row.

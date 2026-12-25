@@ -37,6 +37,13 @@ ASK = {
     "time": "بتخرج الساعة كام وبترجع الساعة كام تقريباً؟",
 }
 ORDER = ["role", "from", "to", "time"]
+# The same question in other words: the net under Claude, so nobody ever reads one question twice in a row (25 Dec 2026).
+AGAIN = {
+    "role": "يعني المشوار بعربيتك، ولا مع حد رايح نفس السكة؟",
+    "from": "المشوار بيبدأ من أنهي منطقة؟",
+    "to": "والمشوار بيخلص في أنهي منطقة؟",
+    "time": "خليني أتأكد من الميعادين: الخروج الساعة كام، والرجوع الساعة كام؟",
+}
 # Answers worded by the owner on 2026-12-22. Fixed text: the model never writes these.
 SOCIAL = ("فيسبوك: https://facebook.com/rounds.egypt\n"
           "إنستجرام: https://instagram.com/rounds.egypt\n"
@@ -60,6 +67,17 @@ def fold(s):
 
 def rx(*words):
     return re.compile("|".join(fold(w) if not w.startswith("~") else w[1:] for w in words))
+
+
+# An hour as people write it, in digits or in words, on folded text: «7», «7:30», «سبعه», «الساعه اربع», «وبرجع لخمسه».
+# It never decides what time was meant (Claude does, with «سبعه الي ربع» and every other spelling): it only says that an hour was given.
+_COUNTED = r"(?!\s*(?:ايام|يوم|مرات|مره|اشخاص|افراد|ناس|شهور|شهر|اسابيع|سنين|سنه|عربيات|عربيه|عيال|ولاد|دقايق|دقيقه|ساعات|كيلو)(?:\s|$))"
+HOUR_WORDS = (r"(?<!\S)(?<!يوم )(?<!الا )(?:و|ل|ع)?(?:واحده|اتنين|اثنين|تلاته?|ثلاثه?|اربعه?|خمسه?|سته|سبعه?|تمانيه|تمنيه|تمانه|ثمانيه|تسعه?|عشره?|حداشر|احداشر|اتناشر|اثناشر)"
+              r"(?=\s|$)" + _COUNTED)
+HOURS = re.compile(r"(?<![\d:])(?:[01]?\d|2[0-4])(?::[0-5]\d)?(?![\d:])" + _COUNTED + "|" + HOUR_WORDS)
+ABOUT_TIMES = re.compile(r"الساعه|الصبح|صباحا|الفجر|الضهر|العصر|المغرب|بالليل|مساء|بخرج|بنزل|بتحرك|برجع|راجع|رجوع|مواعيد|ميعاد")
+WAY_BACK = re.compile(r"راجع|رجوع|ارجع|برجع|بروح")
+CLOCK = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 
 
 DANGER = rx("تحرش", "اتحرش", "خطف", "بيهددني", "هددني", "ضربني", "عملت حادثه", "عملنا حادثه", "في خطر", "الحقوني", "سرقني")
@@ -151,6 +169,41 @@ def guard(text):
     if re.search(r"01[0125]\d{8}", t):
         return "phone number"
     return None
+
+
+def slot_value(v, limit):
+    """What Claude heard about the trip, in the person's words. Never sent to anyone as a reply, so guard() is not the test: a long
+    or oddly worded answer is shortened, not dropped (25 Dec 2026: the two times written in words were over the old limit of 25
+    letters, thrown away without a trace, and she was asked for them three times). A link, a phone number or a price is refused."""
+    v = re.sub(r"\s+", " ", str(v or "")).strip()
+    if not v or LINK.search(v) or MONEY.search(v.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))) or re.search(r"\d{7,}", v):
+        return None
+    return v[:limit].strip()
+
+
+def questions(text):
+    """The questions in a reply, folded, without the «تمام» in front: what «the same question again» is judged by."""
+    parts = re.split(r"(?<=[.!؟?…])\s+|\n+", str(text or "").strip())
+    return [re.sub(r"^(?:(?:تمام|حلو|ماشي|جميل|اوك|عظيم|ممتاز|طيب|معلش)\s+)+", "", fold(p)) for p in parts if re.search(r"[؟?]\W*$", p)]
+
+
+def asked_before(text, st):
+    return any(q and q in (st.get("last_q") or []) for x in address([str(text or "")], st) for q in questions(x))
+
+
+def no_repeat(out, st):
+    """The last net: a trip question that went out in the previous reply does not go out again word for word."""
+    if st.get("reg") or st.get("handoff") or st.get("stopped"):
+        return out  # the sign-up steps come back on purpose after a question of theirs
+    missing, lines = next((k for k in ORDER if not st["slots"].get(k)), None), []
+    for line in out:
+        if asked_before(line, st):
+            kept = [p for p in re.split(r"(?<=[.!؟?…])\s+|\n+", line.strip()) if p.strip() and not asked_before(p, st)]
+            if missing and not st.get("form_sent") and not questions(" ".join(kept)):
+                kept.append(ASK[missing] if asked_before(AGAIN[missing], st) else AGAIN[missing])
+            line = " ".join(kept) or line
+        lines.append(line)
+    return lines
 
 
 def topic_guard(text, approved):
@@ -386,11 +439,46 @@ def depart_hour(t):
 # Owner, 2026-12-24: the times are the reason we ask at all (accounts and Rounds are made from them). Hadi asks for both
 # in one question, keeps the person's own words, and asks once for the way back if a new registration still lacks it.
 ASK_BACK = "وبترجع الساعة كام؟ عشان نوفّقك مع ناس راجعين في نفس الوقت."
+ASK_OUT = "وبتخرج الساعة كام؟ عشان نوفّقك مع ناس نازلين في نفس الوقت."
 
 
 def says_back(said):
     f = fold(said or "")
-    return len(re.findall(r"(?<![\d:])\d{1,2}(?::\d{2})?(?![\d:])", f)) >= 2 or bool(re.search(r"راجع|رجوع|ارجع|برجع|بروح", f) and re.search(r"\d", f))
+    return len(HOURS.findall(f)) >= 2 or bool(WAY_BACK.search(f) and HOURS.search(f))
+
+
+def hear_times(turn, st, text, had=False):
+    """Both times as Claude understood them, checked, with the person's own words kept for times.py. -> True if something was learned.
+
+    "depart" and "back" count only as a real clock time, and only when the person did write an hour somewhere in this chat.
+    The words are theirs: this message when it holds an hour, else the earlier one it points to («اهوه», «ما انا قلتلك»)."""
+    s, clock = st["slots"], st.get("clock") or {}
+    hour = st.get("hour_msg")
+    new = {k: turn[k] for k in ("depart", "back") if hour and isinstance(turn.get(k), str) and CLOCK.fullmatch(turn[k])}
+    if new.get("depart") and new.get("depart") == new.get("back"):
+        new.pop("back")
+    words = slot_value(turn.get("time"), 150)
+    if had and not (st.get("back_ref") and any(k not in clock for k in new)):
+        return False  # their times are known since before this message
+    if not new and not words:
+        return False
+    st["clock"] = {**clock, **new}
+    s["time"] = s.get("time") or words or " / ".join(new.values())
+    st["times_raw"] = text[:300] if HOURS.search(fold(text)) or not hour else hour
+    return True
+
+
+def keep_words(st, words):
+    """An hour was given and nobody could read it: their words are kept as they are (times.py and a person look at them), never asked again."""
+    st["slots"]["time"], st["times_raw"] = words[:150], words[:300]
+
+
+def times_missing(st, said):
+    """After a registration: "back", "depart" or None, whichever of the two times we still do not have."""
+    clock = st.get("clock") or {}
+    if clock.get("depart") or clock.get("back"):
+        return None if clock.get("depart") and clock.get("back") else "depart" if clock.get("back") else "back"
+    return None if says_back(said) or no_fixed_times(said or st["slots"].get("time")) else "back"
 
 
 NO_TIMES = re.compile(r"(?:مفيش|مافيش|ماليش|مليش|معنديش|مش|غير|ملهاش|مالهاش) (?:ليا |ليها |في |فيه )?(?:مواعيد|ميعاد|منتظم|ثابت|محدد)|مختلف|متغير|حسب")
@@ -399,7 +487,7 @@ NO_TIMES = re.compile(r"(?:مفيش|مافيش|ماليش|مليش|معنديش|
 def no_fixed_times(said):
     """«لا مفيش مواعيد منتظمة»: asking when she comes back would only show we did not listen (real chat, 2026-12-24)."""
     f = fold(said or "")
-    return bool(NO_TIMES.search(f)) and not re.search(r"\d", f)
+    return bool(NO_TIMES.search(f)) and not HOURS.search(f)
 
 
 def new_ref():
@@ -409,7 +497,7 @@ def new_ref():
 def reg_payload(st, channel):
     s, r = st["slots"], st["reg"]
     return {"name": r["name"], "phone": r["phone"], "birth_date": r["birth"], "gender": r["gender"], "role": s["role"],
-            "from_place": s["from"], "to_place": s["to"], "depart_time": depart_hour(s.get("time")), "return_time": None,
+            "from_place": s["from"], "to_place": s["to"], "depart_time": (st.get("clock") or {}).get("depart") or depart_hour(s.get("time")), "return_time": (st.get("clock") or {}).get("back"),
             "is_adult": True, "consent": True, "consent_text": f"{CONSENT_SHOWN} ({POLICY_VERSION}, في محادثة هادي)",
             "language": "ar", "source": f"hadi_{channel}", "ref_code": new_ref()}
 
@@ -433,12 +521,16 @@ def first_link(st, channel, register):
 SAME_PHONE = rx("نفس الرقم", "نفس رقمي", "الرقم ده", "رقمي ده", "اللي بكلمك منه", "اللي بكلمكم منه", "اللي بكتب منه", "رقم الواتس")
 
 
+# «اهوه», «ما انا كتبت»: they point at something they wrote before, often by quoting it. The quote itself never reaches us.
+POINTS = rx(r"~^(?:ما |يا )?(?:انا )?(?:اهو|اهوه|اهي|اهيه|فوق|اللي فوق|قلتلك|قولتلك|قلت|كتبت|كتبتلك|كتبته|كتبتها|بعته|بعتها|بعتلك|رديت)(?: (?:اهو|اهوه|فوق|قبل كده|خلاص|لك|كده|والله))*$")
+
+
 def plain_answer(stage, text, f):
     """Is this message simply the answer to the step we are at? Anything else is read by Claude first."""
     if "؟" in text or "?" in text or stage == "choice":
         return False
     if stage == "name":
-        return bool(read_name(text)) and not NOT_NAME.search(f)
+        return bool(read_name(text)) and not NOT_NAME.search(f) and not POINTS.search(f)
     if stage == "gender":
         return bool(MALE.search(f) or FEMALE.search(f))
     if stage in ("phone", "consent") and (FIX_GENDER.search(f) or (stage == "consent" and (OTHER_PHONE.search(f) or read_phone(f)))):
@@ -532,7 +624,7 @@ def reg_step(text, f, st, channel, register):
     if "؟" in text or "?" in text:
         return None  # a question in the middle: answered by the normal path, then the same step is asked again
     if stage == "name":
-        n = read_name(text)
+        n = None if POINTS.search(f) else read_name(text)
         hear_name(st, n, typed=True)
         r["name_g"] = name_gender(n)
         return advance("name", n) if n else retry("اكتبلي اسمك بس، من غير أرقام.")
@@ -585,10 +677,11 @@ def reg_step(text, f, st, channel, register):
             said = st.pop("times_raw", None)
             if said:
                 st["times_out"] = [row["ref_code"], said]  # engine.py hands it to times.py, which reads both times from it
-            if says_back(said) or no_fixed_times(said or st["slots"].get("time")):
+            lacks = times_missing(st, said)
+            if not lacks:
                 return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
-            st["back_ref"] = row["ref_code"]
-            return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW, ASK_BACK)
+            st["back_ref"], st["back_what"] = row["ref_code"], "بيخرج الساعة كام" if lacks == "depart" else None
+            return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW, ASK_OUT if lacks == "depart" else ASK_BACK)
         if result == "dup":
             return done("رقمك متسجّل عندنا قبل كده ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
         return done("حصلت مشكلة عندنا في التسجيل. " + link_line(channel))
@@ -685,10 +778,10 @@ def no_question(reply):
     return " ".join(parts)
 
 
-def place(s):
+def place(s, limit=40):
     s = re.sub(r"\s+", " ", str(s)).strip(" .،,؟!")
     s = re.sub(r"^(?:من|انا من|أنا من|رايح|رايحة|رايحه|الى|إلى|لحد)\s+", "", s)
-    return s if 2 <= len(s) <= 40 and re.search(r"[^\W\d_]{2}", s) else None
+    return s if 2 <= len(s) <= limit and re.search(r"[^\W\d_]{2}", s) else None
 
 
 def read_time(f):
@@ -723,6 +816,9 @@ def fill(text, st, is_question=False, loose=True):
             st["times_raw"] = text[:300]
         elif st["asked"] == "time" and re.search(r"مختلف|مش ثابت|متغير|حسب", f):
             s["time"], got = "مواعيد متغيّرة", True
+        elif loose and st["asked"] == "time" and not is_question and HOURS.search(f):  # Claude is down: «سبعه الا ربع»: read later, by Claude, from their words
+            keep_words(st, text)
+            got = True
     return got
 
 
@@ -731,10 +827,27 @@ def handle(text, st, channel="wa", llm=None, register=None, name=None):
     hear_name(st, name)
     hear_gender(st, fold(text))
     just_offered = st.get("offer") == "first"
+    f = fold(text)
+    if HOURS.search(f) and not st.get("reg") and (st.get("asked") == "time" or ABOUT_TIMES.search(f)):
+        st["hour_msg"] = re.sub(r"\+?\d[\d\s-]{7,}\d", " ", str(text))[:300].strip()  # their last words with an hour in them
     out, st = _handle(text, st, channel, llm, register)
+    out = address(no_repeat(address(out, st), st), st)
+    if out:
+        st["last_q"] = [q for line in out for q in questions(line)]
     if just_offered and st.get("offer") == "first":
         st["offer"] = None  # one message later a «اه» may be about anything; Claude still sees the offer in the chat
-    return address(out, st), st
+    return out, st
+
+
+def asks_again(turn, st):
+    """Would this turn put the question of the previous reply once more, without having heard an answer to it?"""
+    if (st.get("reg") or {}).get("stage"):
+        return False
+    missing = next((k for k in ORDER if not st["slots"].get(k)), None)
+    if missing and (turn.get(missing) or (missing == "time" and (turn.get("depart") or turn.get("back")))):
+        return False
+    line = ASK[missing] if missing and turn.get("step") == "register_here" else turn.get("reply")
+    return asked_before(line, st)
 
 
 def _handle(text, st, channel="wa", llm=None, register=None):
@@ -833,6 +946,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             step = reg_step(text, f, st, channel, register)
             if step is not None:
                 return out + step, st
+    had_time = bool(st["slots"].get("time"))
     learned = fill(text, st, is_question=bool(approved), loose=not llm)
     wants_form = bool(WANT_FORM.search(f)) and not learned and not st.get("registered") and not re.search(r"جروب|واتس|تطبيق|ابلكيشن|صفح", f)
     # Without Claude a sign-up word gets the link. With him, he tells a request for the link from «I already used it».
@@ -855,21 +969,27 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             if isinstance(turn, str):
                 turn = {"reply": turn}
             why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved))
+            if turn and not why and asks_again(turn, st):
+                if st.get("blocked") == "repeat":
+                    break  # said it twice: what he heard still counts, and no_repeat() rewords the question
+                why = "repeat"
             if not why:
                 break
-            st["blocked"] = why
+            again, st["blocked"] = turn if why == "repeat" else None, why
             turn = None
+        if turn is None and st.get("blocked") == "repeat":
+            turn = again  # the second try failed: better his first answer than none
     if turn:
         s = st["slots"]
         if not s.get("role") and turn.get("role") in ("car_owner", "partner"):
             s["role"] = turn["role"]
         for k in ("from", "to"):
-            if not s.get(k) and turn.get(k) and place(turn[k]) and not guard(turn[k]):
-                s[k] = place(turn[k])
-        t = str(turn.get("time") or "").strip()
-        if not s.get("time") and 0 < len(t) <= 25 and not guard(t):
-            s["time"] = t
-            st["times_raw"] = text[:300]
+            v = slot_value(turn.get(k), 80)
+            if not s.get(k) and v and place(v, 80):
+                s[k] = place(v, 80)
+        hear_times(turn, st, text, had_time)
+        if not s.get("time") and st.get("asked") == "time" and st.get("hour_msg") and all(s.get(k) for k in ORDER[:3]) and asks_again(turn, st):
+            keep_words(st, st["hour_msg"])
         if turn.get("handoff"):
             st["handoff_note"] = str(turn.get("reason") or "")[:200]
             return hand("escalation", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
@@ -907,6 +1027,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             st.pop("link_at", None)  # signing up here now: no reminder about the link
             if missing:
                 st["reg"], st["form_sent"], st["chat_ok"], st["asked"] = None, False, True, missing
+                if asked_before(ASK[missing], st) and questions(reply):
+                    return out + [reply], st  # already asked in these words: his own question says what is not clear
                 return out + told + ["تمام 👌 " + ASK[missing]], st
             st["reg"], st["asked"] = {"stage": "name"}, None
             return out + told + [REG_ASK["name"]], st
