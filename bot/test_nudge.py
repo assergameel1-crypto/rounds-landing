@@ -52,6 +52,13 @@ say("v", "بدور على مشوار", 0); ok("registered: nothing", auto("v", 1
 say("w", "بدور على مشوار", 0); ok("he judges it closed: nothing, and not asked again", auto("w", 12 * H, go=False) == "" and auto("w", 13 * H) == "")
 say("x", "بدور على مشوار", 0); prep(60, go=False); ok("left alone in the reviewed round: left alone by the clock too", auto("x", 12 * H) == "")
 
+say("y", "بدور على مشوار", 0)
+early = lambda at, text=TEXT, go=True: nudge.prepare(23.5, writer(text, go), now=T + at * M, since=10)
+ok("written ahead only from ten hours on", early(5 * H)["ready"] == 0 and early(10 * H + 5)["ready"] >= 1)
+ok("not written twice for the same chat", early(10 * H + 15)["ready"] == 0)
+ok("given out as written, without the model", engine.nudge("wa", "y", lead=WA, now=T + 13 * H * M, check=lambda c, p: False, llm_factory=lambda h: 1 / 0) == TEXT)
+say("z1", "بدور على مشوار", 0); nudge.prepare(23.5, lambda h: (lambda: 1 / 0), now=T + 11 * H * M, since=10); ok("model down: tried again in the next pass", early(11 * H + 10)["ready"] == 1)
+
 real, engine.is_registered = engine.is_registered, lambda c, p: False
 import time
 engine.reply("wa", "z", "بدور على مشوار", llm_factory=lambda h: None, now=time.time() - 3600, check=lambda c, p: False)

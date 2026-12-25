@@ -210,5 +210,9 @@ and posts `{"round": "nudge", "channel", "sender", "lead"}` to `/followup`. Hadi
 person alone. Nothing goes out when they wrote again since (the later wait decides), registered, asked for a person or for silence,
 had one in the last seven days, or more than 23.5 hours passed since their last message (the free window).
 
+The texts are written ahead: a background pass every ten minutes (`nudge.forever`) prepares them from ten hours after the last
+message, because the provider asks for everyone who waited overnight at once, at 9:00. `/hadi/followup` has its own request limit in
+`web/default.conf` for the same reason.
+
 Reviewed round: `nudge.py prepare` writes the texts without sending, `show` prints them for a person to read, `drop --id` takes one
 out. The next `/followup` with `"round": "nudge"` for that chat gives out the prepared text.
