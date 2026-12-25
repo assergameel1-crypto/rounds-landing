@@ -736,6 +736,12 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
     own = own_phone(lead)
+    # Owner, 25 Dec 2026: registered people get their first message from the WhatsApp app, which never passes through here.
+    # So their «أه» would be the first thing we see. What we wrote goes into the chat first, and the answer is read against it.
+    wrote = memory.outreach(own) if channel == "wa" else None
+    if wrote and ("h", wrote) not in history:
+        history.append(("h", wrote))
+        st["greeted"] = True
     # Since WhatsApp usernames, some people write to us with no number at all: a new chat to the provider, even for
     # someone registered whom we had just written to (24 Dec). For them the number they write is what we look by.
     st["hidden"] = channel == "wa" and isinstance(lead, dict) and "wa" in lead and not own and not clean_lead(lead)

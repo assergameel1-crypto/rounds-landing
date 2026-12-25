@@ -112,6 +112,23 @@ def campaign_lead(phone):
     return dict(row) if isinstance(row, dict) else None
 
 
+def outreach(phone):
+    """The last message we sent this number ourselves from the WhatsApp app -> its text, or None.
+    outreach.jsonl: one line per message, {"k": SHA-256 of 01xxxxxxxxx, "at": seconds, "text": what we wrote}. No names, no numbers."""
+    d = local_phone(phone)
+    if not d:
+        return None
+    k, last = hashlib.sha256(d.encode()).hexdigest(), None
+    try:
+        for line in (DATA / "outreach.jsonl").read_text(encoding="utf-8").splitlines():
+            row = json.loads(line) if k in line else None
+            if row and row.get("k") == k and row.get("text"):
+                last = str(row["text"])
+    except (OSError, ValueError):
+        pass
+    return last
+
+
 def misses():
     """Open questions, most asked first: [{id, text, count}]."""
     done, seen = set(), {}

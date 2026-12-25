@@ -223,3 +223,11 @@ An ad made from an Instagram post lives on Facebook as a separate post that is o
 ask for the list of ads. So every such ad is written in `hadi-data/ad_posts.txt`, one id a line (`#` starts a note): the video id in
 the link of «Facebook post with comments» in Ads Manager. No restart is needed. Add the line on the day the ad is launched. Older Page
 posts than the newest 15 are looked at every half hour.
+
+
+## Messages sent from the WhatsApp app (25 Dec 2026)
+
+Past the free 24 hours the owner sends from the WhatsApp app, not from the provider, so Hadi never sees those messages. Each one
+is written to `outreach.jsonl` in the data folder (`{"k": SHA-256 of 01xxxxxxxxx, "at": seconds, "text": ...}`) before it is
+sent. When that number answers, the text is put in the chat first, so a bare «أه» is read against what we asked.
+Tests: `test_outreach.py`.
