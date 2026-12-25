@@ -34,6 +34,9 @@ Nothing else in the app stack changes.
 
 ## Registrations
 
+- Three views over one filter (26 Dec 2026): `#sum` (who registered: a gender x role table whose numbers are the filter, ladies-only
+  rounds, what is missing, sources), `#routes` (routes with both sides, or missing a car owner / a partner; «same time» = departures
+  within 30 minutes) and `#names` (search, filters, 40 people at a time, Excel of what the filter shows).
 - Page: https://rounds-eg.com/leads/ (Arabic): numbers, charts, a table with search and filters,
   mark "contacted", notes, and an Excel (CSV) download. Behind a password set on the server with
   `./leads-password.sh <user-name>` (you type the password; only its hash is kept in `private/`).

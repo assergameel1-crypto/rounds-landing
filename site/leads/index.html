@@ -2,11 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>راوندز — التسجيلات</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/leads/leads.css?v=5">
+<link rel="stylesheet" href="/leads/leads.css?v=6">
 <link rel="manifest" href="/leads/manifest.webmanifest?v=2" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="theme-color" content="#132F48">
@@ -15,80 +15,118 @@
 <body>
 <header class="top">
   <div class="top-in">
-    <img src="/assets/logo-on-dark.svg" alt="راوندز" class="logo" width="112" height="32">
+    <span class="brand"><img src="/assets/mark-on-dark.svg" alt="" width="26" height="24"><b>راوندز</b></span>
     <h1>التسجيلات</h1>
-    <div class="top-actions">
-      <span id="updated" class="muted"></span>
-      <button type="button" id="refresh" class="btn btn-ghost">تحديث</button>
-      <button type="button" id="csv" class="btn">تحميل Excel</button>
-    </div>
+    <span id="updated" class="top-time"></span>
+    <button type="button" id="refresh" class="icon-btn" aria-label="تحديث الأرقام">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+    </button>
   </div>
+  <nav class="tabs" role="tablist" aria-label="أقسام الصفحة">
+    <button type="button" role="tab" id="t-sum" data-tab="sum" aria-controls="v-sum" aria-selected="true">الملخص</button>
+    <button type="button" role="tab" id="t-routes" data-tab="routes" aria-controls="v-routes" aria-selected="false">المشاوير</button>
+    <button type="button" role="tab" id="t-names" data-tab="names" aria-controls="v-names" aria-selected="false">الأسماء</button>
+  </nav>
 </header>
+<div id="active" class="active" hidden></div>
 
-<main class="wrap">
-  <details class="filters-box" id="filters-box" open><summary>الفلتر والبحث</summary>
-  <section class="filters" aria-label="الفلتر">
-    <label class="f f-search"><span>دوّر</span><input id="q" type="search" placeholder="اسم، موبايل، أو مكان" autocomplete="off"></label>
-    <label class="f"><span>الدور</span><select id="f-role"><option value="">الكل</option><option value="car_owner">صاحب عربية</option><option value="partner">شريك مشوار</option></select></label>
-    <label class="f"><span>النوع</span><select id="f-gender"><option value="">الكل</option><option value="female">أنثى</option><option value="male">ذكر</option></select></label>
-    <label class="f"><span>التواصل</span><select id="f-contacted"><option value="">الكل</option><option value="no">لسه ماتكلمناش</option><option value="yes">اتكلمنا</option></select></label>
-    <label class="f"><span>المنطقة</span><select id="f-area"><option value="">كل المناطق</option></select></label>
-    <label class="f"><span>من يوم</span><input id="f-from" type="date"></label>
-    <label class="f"><span>لحد يوم</span><input id="f-to" type="date"></label>
-    <button type="button" id="clear" class="btn btn-ghost f-clear">امسح الفلتر</button>
-  </section>
-  </details>
-  <p id="scope" class="muted scope"></p>
+<main class="wrap" id="main" aria-busy="true">
+  <p id="error" class="error" role="alert" hidden></p>
 
-  <section class="tiles" id="tiles" aria-label="الأرقام"></section>
-
-  <section class="card ai-card" id="ai" aria-label="تصنيف الأماكن بـ Claude">
-    <div class="ai-head">
-      <h2>تصنيف الأماكن بـ Claude</h2>
-      <span id="ai-status" class="muted"></span>
-      <button type="button" id="ai-run" class="btn">صنّف دلوقتي</button>
+  <!-- ============ الملخص ============ -->
+  <section id="v-sum" class="view" role="tabpanel" aria-labelledby="t-sum">
+    <div class="col-1">
+    <section class="card who" aria-label="مين سجّل">
+      <div class="who-head"><b class="num who-n" id="total">—</b><span>تسجيل</span></div>
+      <ul class="pace" id="pace"></ul>
+      <table class="mx" id="matrix">
+        <caption class="sr">عدد المسجلين حسب النوع والدور. اضغط على أي رقم عشان الصفحة كلها تبقى عليه.</caption>
+        <thead><tr><td></td><th scope="col">معاهم عربية</th><th scope="col">شركاء مشوار</th><th scope="col">الكل</th></tr></thead>
+        <tbody id="mx-body"></tbody>
+      </table>
+      <p class="hint">اضغط على أي رقم، والصفحة كلها تتفلتر عليه.</p>
+    </section>
+    <figure class="card chart o-days">
+      <figcaption>التسجيل كل يوم <small>آخر 30 يوم</small></figcaption>
+      <p class="readout" id="day-read" aria-live="polite"></p>
+      <div id="c-days" class="cols" role="img"></div>
+      <div id="days-axis" class="col-axis"></div>
+      <ul class="legend"><li><i class="k-w"></i>سيدات</li><li><i class="k-m"></i>رجالة</li></ul>
+    </figure>
+    <figure class="card chart o-age"><figcaption>السن</figcaption><div id="c-age" class="bars"></div></figure>
     </div>
-    <p class="muted ai-note">Claude بيصنّف الأماكن اللي القواعد مافهمتهاش، والرسومات وفرص الراوندز والفلتر بتتعدّل لوحدها. بيشتغل لوحده كل يوم الصبح، ومش بيتبعتله أسماء ولا أرقام موبايل.</p>
-    <details class="ai-key"><summary>مفتاح Claude API</summary>
-      <p class="muted">المفتاح بيتحفظ على السيرفر بس، ومش بيظهر هنا تاني (آخر 4 حروف بس).</p>
-      <div class="ai-key-row">
-        <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" dir="ltr" aria-label="مفتاح Claude API">
-        <button type="button" id="ai-key-save" class="btn">احفظ المفتاح</button>
-        <button type="button" id="ai-key-del" class="btn btn-ghost">امسح المفتاح</button>
-      </div>
-    </details>
+    <div class="col-2">
+    <section class="card ladies" id="ladies" aria-label="راوند للسيدات بس"></section>
+    <section class="card todo" aria-label="محتاج متابعة"><h2>محتاج متابعة</h2><div id="todo"></div></section>
+    <figure class="card chart o-src">
+      <figcaption>جم منين</figcaption>
+      <div id="c-src" class="bars"></div>
+      <details class="more" id="ads-box"><summary>إعلانات ميتا، إعلان إعلان</summary><div id="c-ads" class="bars"></div></details>
+    </figure>
+    </div>
   </section>
 
-  <section class="charts">
-    <figure class="card chart chart-wide"><figcaption>التسجيلات كل يوم <small>آخر 30 يوم</small></figcaption><div id="c-days" class="cols"></div></figure>
-    <figure class="card chart"><figcaption>بيبدأوا منين <small>كل التسجيلات</small></figcaption><div id="c-from" class="bars"></div></figure>
-    <figure class="card chart"><figcaption>أصحاب العربيات بيبدأوا منين</figcaption><div id="c-owners" class="bars"></div></figure>
+  <!-- ============ المشاوير ============ -->
+  <section id="v-routes" class="view" role="tabpanel" aria-labelledby="t-routes" hidden>
+    <div class="seg" id="seg-g-routes" role="group" aria-label="راوند مين"></div>
+    <section class="card routes" aria-label="فرص الراوندز">
+      <h2>فرص الراوندز</h2>
+      <p class="lead" id="route-sum"></p>
+      <div class="seg seg-3" id="seg-kind" role="group" aria-label="نوع المشاوير"></div>
+      <ul class="route-list" id="route-list"></ul>
+      <button type="button" class="btn btn-ghost wide" id="route-more" hidden>اعرض كمان</button>
+      <p class="hint">«نفس الميعاد» يعني صاحب عربية وشريك بيخرجوا بفرق نص ساعة أو أقل.</p>
+    </section>
+    <figure class="card chart"><figcaption>بيبدأوا منين</figcaption><div id="c-from" class="bars"></div></figure>
     <figure class="card chart"><figcaption>رايحين فين</figcaption><div id="c-to" class="bars"></div></figure>
-    <figure class="card chart"><figcaption>أكتر المشاوير</figcaption><div id="c-route" class="bars"></div></figure>
-    <figure class="card chart"><figcaption>السن</figcaption><div id="c-age" class="bars"></div></figure>
-    <figure class="card chart chart-wide"><figcaption>فرص الراوندز <small>كل مشوار: أصحاب العربيات وشركاء المشوار. المشاوير اللي فيها الطرفين ملوّنة</small></figcaption><div id="c-match"></div></figure>
-    <figure class="card chart chart-wide"><figcaption>أماكن مش متصنّفة</figcaption><div id="c-unknown"></div></figure>
+    <figure class="card chart"><figcaption>بيخرجوا الساعة كام</figcaption><div id="c-hour" class="bars"></div></figure>
+    <section class="card places" id="places">
+      <h2>أماكن مش متصنّفة</h2>
+      <div id="c-unknown"></div>
+      <div class="ai-row"><span id="ai-status" class="muted"></span><button type="button" id="ai-run" class="btn btn-ghost">صنّف دلوقتي</button></div>
+      <details class="more"><summary>إعدادات التصنيف</summary>
+        <p class="muted">Claude بيصنّف الأماكن اللي القواعد مافهمتهاش، لوحده كل يوم الصبح. مش بيتبعتله أسماء ولا أرقام موبايل. المفتاح بيتحفظ على السيرفر بس.</p>
+        <div class="ai-key-row">
+          <label class="f f-wide"><span>مفتاح Claude API</span><input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" dir="ltr"></label>
+          <button type="button" id="ai-key-save" class="btn">احفظ المفتاح</button>
+          <button type="button" id="ai-key-del" class="btn btn-ghost">امسح المفتاح</button>
+        </div>
+      </details>
+    </section>
   </section>
 
-  <section class="card table-card">
-    <div class="table-head"><h2>كل التسجيلات</h2><span id="count" class="muted"></span></div>
-    <div class="table-scroll">
-      <table>
-        <thead><tr>
-          <th>التسجيل</th><th>الاسم</th><th>الموبايل</th><th>السن</th><th>النوع</th><th>الدور</th>
-          <th>من</th><th>إلى</th><th>المواعيد</th><th>المصدر</th><th>اتكلمنا</th><th>ملاحظات</th>
-        </tr></thead>
+  <!-- ============ الأسماء ============ -->
+  <section id="v-names" class="view" role="tabpanel" aria-labelledby="t-names" hidden>
+    <div class="tools">
+      <label class="search"><span class="sr">دوّر بالاسم أو الموبايل أو المكان</span><input id="q" type="search" placeholder="اسم، موبايل، أو مكان" autocomplete="off" enterkeyhint="search"></label>
+      <div class="seg" id="seg-g" role="group" aria-label="النوع"></div>
+      <div class="seg" id="seg-r" role="group" aria-label="الدور"></div>
+      <details class="more filters-box" id="filters-box"><summary>فلتر أكتر</summary>
+        <div class="filters">
+          <label class="f"><span>المواعيد</span><select id="f-times"><option value="">الكل</option><option value="no">ناقصها ميعاد</option><option value="yes">كاملة</option></select></label>
+          <label class="f"><span>التواصل</span><select id="f-contacted"><option value="">الكل</option><option value="no">لسه ماتكلمناش</option><option value="yes">اتكلمنا</option></select></label>
+          <label class="f"><span>المنطقة</span><select id="f-area"><option value="">كل المناطق</option></select></label>
+          <label class="f"><span>جم منين</span><select id="f-src"><option value="">الكل</option></select></label>
+          <label class="f"><span>من يوم</span><input id="f-from" type="date"></label>
+          <label class="f"><span>لحد يوم</span><input id="f-to" type="date"></label>
+        </div>
+      </details>
+    </div>
+    <div class="list-head"><h2 id="count"></h2><button type="button" id="csv" class="btn">نزّلهم Excel</button></div>
+    <div class="card table-card">
+      <table class="people">
+        <thead><tr><th>الاسم</th><th>المشوار</th><th>المواعيد</th><th>الموبايل</th><th>سجّل</th><th>متابعة</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
+      <p id="empty" class="empty" hidden>مفيش حد بالفلتر ده. <button type="button" class="link" data-clear>امسح الفلتر</button></p>
     </div>
-    <p id="empty" class="empty" hidden>مفيش تسجيلات بالفلتر ده.</p>
+    <button type="button" class="btn btn-ghost wide" id="rows-more" hidden>اعرض كمان</button>
   </section>
 </main>
 
-<div id="tip" class="tip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="/leads/places.js?v=3"></script>
-<script src="/leads/leads.js?v=10"></script>
+<script src="/leads/leads.js?v=11"></script>
 <script src="/leads/ai.js?v=2"></script>
 </body>
 </html>
