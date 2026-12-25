@@ -33,7 +33,8 @@ PAGE = os.environ.get("HADI_FB_PAGE_ID", "").strip()
 IG = os.environ.get("HADI_IG_USER_ID", "").strip()
 TOKEN_FILE = os.environ.get("HADI_META_TOKEN_FILE", "/keys/meta_page.token")
 EVERY = int(os.environ.get("HADI_COMMENTS_EVERY", "120"))
-POSTS = int(os.environ.get("HADI_COMMENTS_POSTS", "15"))  # how many of the newest posts are watched
+POSTS = int(os.environ.get("HADI_COMMENTS_POSTS", "15"))  # how many of the newest posts are watched in every pass
+ALL_POSTS, DEEP_EVERY = 100, 15  # with five to seven posts a day, older ones are looked at too: every 15th pass (half an hour)
 MAX_ACTIONS_PER_RUN = int(os.environ.get("HADI_COMMENTS_MAX_PER_RUN", "10"))
 MAX_REPLIES_PER_DAY = int(os.environ.get("HADI_COMMENTS_MAX_REPLIES_PER_DAY", "150"))
 OWN_MARKS = ("rounds-eg.com", "جبريا للتكنولوجيا")  # our own link and credit comments are never answered
@@ -148,13 +149,33 @@ def stamp(s):
         return 0
 
 
-def fb_comments(call):
-    """Newest first-level comments on the newest Page posts: [{"id","text","at","author","channel"}]."""
+def ad_posts():
+    """Facebook copies of ads, one id a line in ad_posts.txt («#» starts a note). An ad made from an Instagram post lives on
+    Facebook as a separate post that is on none of the Page's lists, and our access may not ask for the list of ads
+    (25 Dec 2026: two questions under the best ad went unanswered). The id is the video id in the ad post's own link."""
+    try:
+        lines = (Path(memory.DATA) / "ad_posts.txt").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    ids = [line.split("#")[0].strip() for line in lines]
+    return [i for i in dict.fromkeys(ids) if i.replace("_", "").isdigit()]
+
+
+def fb_comments(call, limit=None):
+    """Newest first-level comments on the newest Page posts and on the listed ads: [{"id","text","at","author","channel"}]."""
     out = []
-    posts = call("GET", f"{PAGE}/published_posts", {"fields": "id", "limit": POSTS}).get("data", [])
-    for p in posts:
-        rows = call("GET", f"{p['id']}/comments", {"fields": "id,message,created_time,from{id},parent{id}", "filter": "stream",
+    posts = call("GET", f"{PAGE}/published_posts", {"fields": "id", "limit": limit or POSTS}).get("data", [])
+    known = {p["id"] for p in posts}
+    ads = [i for i in ad_posts() if i not in known]
+    for pid in [p["id"] for p in posts] + ads:
+        try:
+            rows = call("GET", f"{pid}/comments", {"fields": "id,message,created_time,from{id},parent{id}", "filter": "stream",
                                                    "order": "reverse_chronological", "limit": 50}).get("data", [])
+        except Exception as e:
+            if pid not in ads:
+                raise
+            print("hadi comments: ad post not readable", pid, str(e)[:80], flush=True)  # a removed ad must not stop the rest
+            continue
         for c in rows:
             if c.get("parent") or (c.get("from") or {}).get("id") == PAGE:
                 continue  # a reply inside a thread, or the Page's own comment
@@ -163,9 +184,9 @@ def fb_comments(call):
     return out
 
 
-def ig_comments(call):
+def ig_comments(call, limit=None):
     out = []
-    media = call("GET", f"{IG}/media", {"fields": "id", "limit": POSTS}).get("data", [])
+    media = call("GET", f"{IG}/media", {"fields": "id", "limit": limit or POSTS}).get("data", [])
     for m in media:
         rows = call("GET", f"{m['id']}/comments", {"fields": "id,text,timestamp,from{id},parent_id", "limit": 50}).get("data", [])
         for c in rows:
@@ -199,7 +220,7 @@ def log(row):
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def run_once(call=graph, now=None, mode=None, llm_factory=None):
+def run_once(call=graph, now=None, mode=None, llm_factory=None, limit=None):
     """One pass. Returns the list of what was decided, for the tests and the log."""
     now, mode = now or time.time(), mode or MODE
     if mode not in ("dry", "live") or memory.switched_off():
@@ -208,7 +229,7 @@ def run_once(call=graph, now=None, mode=None, llm_factory=None):
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
     if st["day"] != day:
         st["day"], st["replies_today"] = day, 0
-    found = (fb_comments(call) if PAGE else []) + (ig_comments(call) if IG else [])
+    found = (fb_comments(call, limit) if PAGE else []) + (ig_comments(call, limit) if IG else [])
     fresh = sorted((c for c in found if c["id"] not in st["seen"] and c["at"] >= st["since"]), key=lambda c: c["at"])
     done, actions = [], 0
     for c in fresh:
@@ -254,12 +275,14 @@ if __name__ == "__main__":
         sys.exit(0)
     print(f"hadi comments: mode={MODE} page={'set' if PAGE else 'missing'} instagram={'set' if IG else 'off'} "
           f"token={'set' if token() else 'missing'}", flush=True)
+    turn = 0
     while True:
         if MODE in ("dry", "live") and token() and (PAGE or IG):
             try:
-                n = run_once()
+                n = run_once(limit=ALL_POSTS if turn % DEEP_EVERY == 0 else None)
                 if n:
                     print(f"hadi comments: {len(n)} handled", flush=True)
             except Exception as e:
                 print("hadi comments error:", str(e)[:160], flush=True)
+        turn += 1
         time.sleep(EVERY)

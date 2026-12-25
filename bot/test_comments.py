@@ -166,5 +166,25 @@ P.run_once(lambda *a, **k: {"data": []}, now=T0, mode="live")
 call, calls = ig_world(refuse_like=True)
 rows = P.run_once(call, now=T0 + 120, mode="live", llm_factory=answer)
 ok("instagram: a refused like leaves the reply counted as sent", rows[0]["action"] == "reply" and "error" not in rows[0] and rows[0].get("like_error") and rows[1].get("error"), rows)
+# 25 Dec 2026: «تفاصيل أكثر» under an ad's own Facebook copy went unanswered: that post is on none of the Page's lists
+tmp6 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp6.name)
+P.PAGE, P.IG = "PG", ""
+def ad_world():
+    calls = []
+    def call(method, path, params=None, tok=None):
+        calls.append((method, path, dict(params or {})))
+        if path.endswith("/published_posts"): return {"data": [{"id": "PG_1"}]}
+        if path == "404/comments": raise RuntimeError("Graph 400 code=100")
+        if method == "GET" and path == "777/comments": return {"data": [{"id": "777_1", "message": "تفاصيل اكثر", "created_time": iso(T0 + 60)}]}
+        return {"data": []} if method == "GET" else {"success": True}
+    return call, calls
+P.run_once(lambda *a, **k: {"data": []}, now=T0, mode="live")
+call, calls = ad_world(); ok("an ad nobody listed is not seen", P.run_once(call, now=T0 + 120, mode="live", llm_factory=answer) == [])
+(Path(tmp6.name) / "ad_posts.txt").write_text("404 # removed ad\n777 # selfie WhatsApp\nnot-an-id\n", encoding="utf-8")
+more = fake({"action": "reply", "reply": "راوندز بيوصّل ناس رايحين نفس السكة ببعض.", "dm": False})
+call, calls = ad_world(); rows = P.run_once(call, now=T0 + 120, mode="live", llm_factory=more, limit=100)
+ok("a listed ad is answered, and a removed one does not stop it", [r["action"] for r in rows] == ["reply"] and ("POST", "777_1/comments") in [(c[0], c[1]) for c in calls], (rows, calls))
+ok("the deep pass asks for more posts", calls[0][2].get("limit") == 100, calls[0])
+call, calls = ad_world(); ok("once only", P.run_once(call, now=T0 + 240, mode="live", llm_factory=answer) == [])
 print("FAILS", fails)
 sys.exit(1 if fails else 0)
