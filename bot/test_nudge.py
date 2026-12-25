@@ -41,6 +41,17 @@ st = memory.load("wa", "s", now=T + 9 * M)["state"]; ok("stopped at the birth da
 prep(60); send("s", 61); r = say("s", "15/3/1995", 62); st = memory.load("wa", "s", now=T + 63 * M)["state"]
 ok("the answer carries the sign-up on from there", st["reg"] and st["reg"].get("birth") and st["reg"]["stage"] != "birth", (r["replies"], st["reg"]))
 
+H = 60
+def auto(who, at, found=False, go=True): return engine.nudge("wa", who, lead=WA, now=T + at * M, check=lambda c, p: found, llm_factory=writer(TEXT, go))
+say("t", "بدور على مشوار", 0); ok("by itself: not after ten minutes", auto("t", 15) == "")
+say("t", "الشروق", 5 * H); ok("they wrote later: the first wait says nothing", auto("t", 12 * H) == "")
+ok("twelve hours after their last word: one message", auto("t", 17 * H) == TEXT and auto("t", 18 * H) == "")
+r = say("t", "تمام", 19 * H); ok("yes carries on with what is missing", "فين" in " ".join(r["replies"]) or "منطقة" in " ".join(r["replies"]), r["replies"])
+say("u", "بدور على مشوار", 0); ok("past the free window: nothing", auto("u", 24 * H) == "")
+say("v", "بدور على مشوار", 0); ok("registered: nothing", auto("v", 12 * H, found=True) == "")
+say("w", "بدور على مشوار", 0); ok("he judges it closed: nothing, and not asked again", auto("w", 12 * H, go=False) == "" and auto("w", 13 * H) == "")
+say("x", "بدور على مشوار", 0); prep(60, go=False); ok("left alone in the reviewed round: left alone by the clock too", auto("x", 12 * H) == "")
+
 real, engine.is_registered = engine.is_registered, lambda c, p: False
 import time
 engine.reply("wa", "z", "بدور على مشوار", llm_factory=lambda h: None, now=time.time() - 3600, check=lambda c, p: False)

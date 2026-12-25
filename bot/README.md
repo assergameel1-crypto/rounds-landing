@@ -205,7 +205,10 @@ Someone pressed the ad's button, got the link and «أو أسجّلك أنا ه�
 
 ## One message to people who wrote and did not finish (25 Dec 2026)
 
-`nudge.py prepare` lets Hadi read every unfinished WhatsApp chat of the last 23 hours and write one message for each, or decide to
-leave the person alone. Nothing is sent: `nudge.py show` prints the texts for a person to read, `drop --id` removes one. The provider
-then posts `{"round": "nudge", "channel", "sender", "lead"}` to `/followup` per contact and gets the prepared text once. Not given out
-when the person registered or wrote again meanwhile, asked for a person or for silence, or had one in the last seven days.
+Automatic: after every WhatsApp message the provider waits twelve hours (going on only between 9:00 and 22:30, so at most 22.5 hours)
+and posts `{"round": "nudge", "channel", "sender", "lead"}` to `/followup`. Hadi reads the chat and writes one message, or leaves the
+person alone. Nothing goes out when they wrote again since (the later wait decides), registered, asked for a person or for silence,
+had one in the last seven days, or more than 23.5 hours passed since their last message (the free window).
+
+Reviewed round: `nudge.py prepare` writes the texts without sending, `show` prints them for a person to read, `drop --id` takes one
+out. The next `/followup` with `"round": "nudge"` for that chat gives out the prepared text.
