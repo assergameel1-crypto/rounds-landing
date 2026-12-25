@@ -566,9 +566,10 @@ def nudge(channel, sender, lead=None, now=None, check=None, llm_factory=None):
         return ""
     if ready is None and now - wrote < NUDGE_MIN or ready is not None and not ready.get("text"):
         return ""
-    found = (check or is_registered)(st.get("code"), own_phone(lead))
-    if found is None:
-        return ""
+    phone = own_phone(lead)
+    found = (check or is_registered)(st.get("code"), phone)
+    if found is None and (st.get("code") or phone):
+        return ""  # the look-up failed. With nothing to look by (a hidden number, no link yet) the text still goes: it never says «you did not register»
     if found:
         st["registered"] = st["form_sent"] = st["reg_status"] = True
         text = ""

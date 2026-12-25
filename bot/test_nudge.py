@@ -41,6 +41,8 @@ st = memory.load("wa", "s", now=T + 9 * M)["state"]; ok("stopped at the birth da
 prep(60); send("s", 61); r = say("s", "15/3/1995", 62); st = memory.load("wa", "s", now=T + 63 * M)["state"]
 ok("the answer carries the sign-up on from there", st["reg"] and st["reg"].get("birth") and st["reg"]["stage"] != "birth", (r["replies"], st["reg"]))
 
+say("hid", "بدور على مشوار", 0); prep(60)
+ok("a hidden number and no link yet: nothing to look by, the message still goes", engine.nudge("wa", "hid", lead={"phone": "", "wa": ""}, now=T + 61 * M, check=lambda c, p: None) == TEXT)
 H = 60
 def auto(who, at, found=False, go=True): return engine.nudge("wa", who, lead=WA, now=T + at * M, check=lambda c, p: found, llm_factory=writer(TEXT, go))
 say("t", "بدور على مشوار", 0); ok("by itself: not after ten minutes", auto("t", 15) == "")
