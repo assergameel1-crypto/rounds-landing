@@ -1081,7 +1081,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             if got is not None:
                 return out + ([no_question(reply)] if "؟" in text or "?" in text else []) + got, st
         missing = next((k for k in ORDER if not s.get(k)), None)
-        if turn.get("says_registered") or st.get("reg_status") is True:
+        again_here = step == "register_here" and st.get("reg_status") is False  # said he had registered, it is not there, and he agrees to do it here
+        if (turn.get("says_registered") and not again_here) or st.get("reg_status") is True:
             # They are done, or say they are. No trip questions, no choice, and the link only if Claude asks for it
             # (it is not in our list, or they want to register someone else).
             st["reg"], st["form_sent"], st["asked"] = None, True, None
