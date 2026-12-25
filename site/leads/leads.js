@@ -206,7 +206,7 @@
     const top = need.slice(0, 3);
     el.innerHTML = `<div class="ladies-head"><h2>راوند للسيدات بس</h2><button type="button" class="link" data-go="ladies-routes">كل مشاويرهم</button></div>
       <ul class="facts"><li>${num(both.length)}<span>مشوار فيه صاحبة عربية وشريكة</span></li><li>${num(ready)}<span>سيدة ليها حد في نفس الميعاد</span></li><li class="need">${num(need.length)}<span>مشوار ناقصه صاحبة عربية</span></li></ul>` +
-      (top.length ? `<h3>أكتر مشاوير محتاجة صاحبة عربية</h3><ul class="mini-list">` + top.map((c) => `<li><button type="button" data-route="${esc(c.k)}" data-g="female"><span>${esc(c.k)}</span><span class="mini-n">${num(c.p.length)} ${c.p.length === 1 ? 'شريكة مستنية' : 'شريكات مستنيين'}</span></button></li>`).join('') + '</ul>' : '');
+      (top.length ? `<h3>أكتر مشاوير محتاجة صاحبة عربية</h3><ul class="mini-list">` + top.map((c) => `<li><button type="button" data-route="${esc(c.k)}" data-g="female"><span>${esc(c.k)}</span><span class="mini-n">${c.p.length === 1 ? 'شريكة مستنية' : c.p.length === 2 ? 'شريكتين مستنيين' : `${num(c.p.length)} شريكات مستنيين`}</span></button></li>`).join('') + '</ul>' : '');
   }
 
   function routes() {
