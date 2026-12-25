@@ -172,6 +172,21 @@ def guard(text):
     return None
 
 
+ARRIVED = re.compile(r"تسجيلك (?:خلاص |كده |عندنا |بقي |كله )?(?:وصل|واصل|موجود|متسجل|اتسجل|تمام|سليم|كامل|مظبوط|متاكد)|(?:^|\s)(?:انت|انتي) (?:خلاص )?مسجله?(?:\s|$)"
+                     r"|(?<!ما )(?:^|\s)لقيت(?:ه|ها)?(?: تسجيلك|$|\s*:)|متاكدين من تسجيلك")
+
+
+def false_arrival(text, st):
+    """We looked, the registration is not there, and the reply says it is. «If the screen showed it» and a question are fine."""
+    if st.get("reg_status") is not False:
+        return None
+    for part in re.split(r"(?<=[.!؟?])\s+|\n+", str(text or "")):
+        f = fold(part)
+        if ARRIVED.search(f) and not re.search(r"[؟?]\s*$", part.strip()) and not re.search(r"(?:^|\s)لو\s", f):
+            return "not registered"
+    return None
+
+
 def slot_value(v, limit):
     """What Claude heard about the trip, in the person's words. Never sent to anyone as a reply, so guard() is not the test: a long
     or oddly worded answer is shortened, not dropped (25 Dec 2026: the two times written in words were over the old limit of 25
@@ -1030,7 +1045,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             if turn:  # what he heard counts even when his wording is refused below: it is never asked for again
                 hear_trip(turn, st, text, had_time)
                 new = new or st["slots"] != before
-            why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved))
+            why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved) or false_arrival(turn.get("reply"), st))
             if known and not why and st.get("blocked") != "known":  # once: if he insists, his reply goes out as it is
                 why = "known"
             if turn and not why and not new and asks_again(turn, st):  # with something new heard, no second call: no_repeat() rewords the question

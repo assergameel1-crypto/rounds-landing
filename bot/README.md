@@ -231,3 +231,9 @@ Past the free 24 hours the owner sends from the WhatsApp app, not from the provi
 is written to `outreach.jsonl` in the data folder (`{"k": SHA-256 of 01xxxxxxxxx, "at": seconds, "text": ...}`) before it is
 sent. When that number answers, the text is put in the chat first, so a bare «أه» is read against what we asked.
 Tests: `test_outreach.py`.
+
+## A number that is not in the registrations (26 Dec 2026)
+
+Every number in a message is looked up (three per chat at most), then the one the person writes from. If none is there, the chat remembers
+it (`not_found`), so the next message does not go back to «unknown», Claude is told to say so and to offer the sign-up here, and
+`brain.false_arrival()` refuses any reply that says the registration arrived. Tests: `test_not_found.py`.

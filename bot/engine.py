@@ -70,6 +70,7 @@ TOOL = {
 BLOCKED = {"known": "سألته معاه عربية ولا لأ، ودي معروفة عندنا خلاص (بصّ على الحالة). رد على رسالته، وسجّل أي ميعاد أو مكان قاله فيها في الحقول، ومتسألش غير عن الناقص",
            "repeat": "نفس السؤال بالحرف اللي سألته في ردك اللي فات، وهو غالباً جاوب. اقرا رسالته ورسايله اللي قبلها تاني، وسجّل الإجابة في الحقول. لو جزء واحد بس مش واضح، اسأله عنه هو بكلام تاني",
            "empty": "فاضي", "too long": "طويل زيادة", "forbidden word": "فيه كلمة ممنوعة", "price or number": "فيه رقم فلوس أو نسبة",
+           "not registered": "قلتله إن تسجيله وصل، وإحنا كشفنا ومالقيناهوش (بصّ على الحالة). قوله الحقيقة بلطف، واعرض عليه تسجّله هنا",
            "promise": "فيه وعد أو عرض ممنوع", "cover claim": "فيه كلام عن مين يتغطى أو مين يدفع أو تعويض، وده ممنوع: قول نوع التأمين الموجود بس", "date": "فيه تاريخ أو مدة، وميعاد النزول لسه ما اتحددش", "personal detail": "فيه اسم شخص", "foreign link": "فيه لينك", "phone number": "فيه رقم تليفون"}
 
 
@@ -154,7 +155,7 @@ def make_llm(key, history, model=MODEL, usage=None):
         stage, known = (st.get("reg") or {}).get("stage"), st.get("reg_status")
         ask = next((brain.ASK[k] for k in brain.ORDER if not s.get(k)), "") if (not st["form_sent"] or st.get("offer") == "first") and not (st.get("registered") or stage) else ""
         context = {
-            "مسجّل عندنا": {True: "أيوه، اتأكدنا دلوقتي إن تسجيله موجود", False: "لأ، مفيش تسجيل بالرقم اللي بيكلمنا منه"}.get(known, "مش معروف"),
+            "مسجّل عندنا": {True: "أيوه، اتأكدنا دلوقتي إن تسجيله موجود", False: "لأ، مفيش تسجيل بالرقم اللي " + ("كتبه لنا" if st.get("not_found") else "بيكلمنا منه")}.get(known, "مش معروف"),
             "اللي نعرفه عن مشواره": {"الدور": s.get("role"), "من": s.get("from"), "إلى": s.get("to"), "الميعاد": s.get("time")},
             "السؤال الجاي": ask,
             "بتكلّم": {"f": "واحدة ست", "m": "راجل"}.get(st.get("gender"), "مش معروف"),
@@ -165,6 +166,9 @@ def make_llm(key, history, model=MODEL, usage=None):
         if st.get("hidden") and known is None and not stage:
             context["رقمه مش ظاهر"] = ("مخبي رقمه في واتساب، فمش قادرين نعرف هو مسجّل ولا لأ. لو قال إنه مسجّل، أو شكله بيرد على رسالة بعتناها "
                                        "(بيقول مواعيد مشواره من غير ما نسأله): اسأله مرة واحدة سجّل برقم موبايل كام، ومتسألوش عن مشواره.")
+        if st.get("not_found") and known is False and not stage:
+            context["كشفنا بالرقم اللي كتبه"] = ("ومالقيناش تسجيل بيه، حتى لو قال إن شاشة «تم التسجيل» ظهرتله. متقولوش إن تسجيله وصل. قوله بلطف إنه مش ظاهر عندنا، "
+                                                 "واعرض عليه تسجّله انت هنا في دقيقة. لو وافق أو بدأ يقول بياناته: register_here.")
         if stage == "choice":
             context["مستنيين يختار"] = "سألناه: يسجّل بنفسه من اللينك (send_link) ولا نسجّله هنا (register_here)؟ لو كلامه مش اختيار، رد على كلامه"
         elif stage:
@@ -382,10 +386,9 @@ NEW_TRIP = re.compile(r"(?:^|\s)(?:عايز\w*|عاوز\w*|بدور|محتاج\w
 MAX_NUMBERS_PER_CHAT = 3  # how many written numbers one chat may have looked up
 
 
-def written_phone(f):
-    """A mobile number inside a longer message (already folded) -> 01xxxxxxxxx or None."""
-    m = WRITTEN_PHONE.search(f)
-    return memory.local_phone(m.group(0)) if m else None
+def written_phones(f):
+    """The mobile numbers inside a message (already folded) -> [01xxxxxxxxx, ...], each once."""
+    return list(dict.fromkeys(p for p in (memory.local_phone(m) for m in WRITTEN_PHONE.findall(f)) if p))
 
 
 def without_phone(text):
@@ -762,16 +765,31 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         conv["history"] = history[-2 * HISTORY_TURNS:]
         memory.save(channel, sender, conv, now=now)
         return {"replies": replies, "events": [{"type": "site_signup"}], "state": st, "menu": False}
-    given = written_phone(f) if open_chat and st.get("reg_status") is not True and (st.get("reg") or {}).get("stage") != "phone" \
-        and st.get("numbers", 0) < MAX_NUMBERS_PER_CHAT else None
-    if given:
-        st["numbers"] = st.get("numbers", 0) + 1
+    wrote_phones = written_phones(f)[:max(0, MAX_NUMBERS_PER_CHAT - st.get("numbers", 0))] if open_chat and st.get("reg_status") is not True \
+        and (st.get("reg") or {}).get("stage") != "phone" else []
+    st["numbers"] = st.get("numbers", 0) + len(wrote_phones)
+    given = None
     if st.get("reg_status") is not True and open_chat:
         # Owner, 2026-12-23: someone who had registered seven minutes earlier was walked through sign-up again.
         # So every message starts with a look at the registrations, until the answer is yes. A "no" counts only when
         # we looked by their own number; by this chat's link code alone it means "we do not know".
-        found = (check or is_registered)(st.get("code"), given or own)
-        st["reg_status"] = True if found else False if found is False and (given or own) else None
+        # 26 Dec 2026: «this number or that one» had only the first looked up, so every number is, and their own one after them.
+        answers = []
+        for phone in wrote_phones + ([own] if own and own not in wrote_phones else []) or [None]:
+            answers.append((check or is_registered)(st.get("code"), phone))
+            if answers[-1]:
+                given = phone if phone in wrote_phones else None
+                break
+        found = True if answers[-1] else False if False in answers and None not in answers else None
+        if found:
+            st.pop("not_found", None)
+        elif found is False and wrote_phones:
+            # The number they said they registered with is not in the list. It stays so in the messages after it: a hidden number
+            # went back to «unknown» on the next message, and he was told his registration had arrived (26 Dec 2026).
+            st["not_found"] = True
+            if not st.get("camp_lead"):
+                st["registered"] = False
+        st["reg_status"] = True if found else False if (found is False and (wrote_phones or own)) or st.get("not_found") else None
         if found:
             st["registered"] = st["form_sent"] = True
             st["asked"] = None
@@ -796,7 +814,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         first = not history and not st.get("registered") and not st.get("reg") and "?" not in text and "؟" not in text
         known = clean_lead({"phone": given}) if given and st.get("reg_status") is True else None
         said = None
-        if first and not given and CAMP_TIME.search(f) and not NEW_TRIP.search(f):  # opens with the times: an answer to our message, from someone we cannot see
+        if first and not wrote_phones and CAMP_TIME.search(f) and not NEW_TRIP.search(f):  # opens with the times: an answer to our message, from someone we cannot see
             st["time_said"], said = text[:500], [ASK_NUMBER]
         elif known and (st.get("time_said") or CAMP_TIME.search(WRITTEN_PHONE.sub(" ", f))):
             memory.log_campaign(known["ref"], st.pop("time_said", None) or WRITTEN_PHONE.sub(" ", f).strip(), now=now)
