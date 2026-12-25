@@ -887,6 +887,17 @@ def handle(text, st, channel="wa", llm=None, register=None, name=None):
     return out, st
 
 
+# «معاك عربية ولا بتدوّر على مشوار؟» in any wording.
+ASKS_ROLE = rx(r"~عربي(?:ه|تك|تكم)\S*(?: \S+){0,4} و?لا ", "صاحب عربيه ولا", "شريك مشوار ولا")
+
+
+def asks_known(turn, st):
+    """Would this turn ask someone whose role we already have whether they have a car? (25 Dec 2026: one model reply in six did.)"""
+    if not st["slots"].get("role") or st.get("registered") or (st.get("reg") or {}).get("stage"):
+        return False
+    return any(ASKS_ROLE.search(q) for q in questions(turn.get("reply")))
+
+
 def asks_again(turn, st):
     """Would this turn put the question of the previous reply once more, without having heard an answer to it?"""
     if (st.get("reg") or {}).get("stage"):
@@ -1001,7 +1012,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         st["form_sent"], st["asked"] = True, None
         return out + ([fixed] if fixed else []) + [link_line(channel) if NAMES_LINK.search(f) else first_link(st, channel, register)], st
 
-    turn, new = None, False  # new: Claude heard something about the trip in this message
+    turn, new, usable = None, False, None  # usable: a reply only sent back to be worded better; new: Claude heard something about the trip in this message
     if llm and not fixed:
         st.pop("blocked", None)
         for _ in range(2):  # a reply the guard refuses gets one more try, with the reason shown to the model
@@ -1015,20 +1026,23 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             if isinstance(turn, str):
                 turn = {"reply": turn}
             before = dict(st["slots"])
+            known = turn and asks_known(turn, st)  # by what we knew before this message
             if turn:  # what he heard counts even when his wording is refused below: it is never asked for again
                 hear_trip(turn, st, text, had_time)
                 new = new or st["slots"] != before
             why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved))
+            if known and not why and st.get("blocked") != "known":  # once: if he insists, his reply goes out as it is
+                why = "known"
             if turn and not why and not new and asks_again(turn, st):  # with something new heard, no second call: no_repeat() rewords the question
                 if st.get("blocked") == "repeat":
                     break  # said it twice: what he heard still counts, and no_repeat() rewords the question
                 why = "repeat"
             if not why:
                 break
-            again, st["blocked"] = turn if why == "repeat" else None, why
-            turn = None
-        if turn is None and st.get("blocked") == "repeat":
-            turn = again  # the second try failed: better his first answer than none
+            if why in ("repeat", "known"):
+                usable = turn
+            turn, st["blocked"] = None, why
+        turn = turn or usable  # the second try failed: better his first answer than none
     if turn:
         s = st["slots"]
         if not s.get("time") and st.get("asked") == "time" and st.get("hour_msg") and all(s.get(k) for k in ORDER[:3]) and asks_again(turn, st):

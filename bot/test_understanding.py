@@ -157,5 +157,14 @@ r, _ = go("m11", [AD, "هسجل من اللينك"], [turn(step="just_reply", re
 ok("chose the link: left alone", r[1]["replies"] == ["تمام 👌"] and not r[1]["menu"], r[1])
 r, _ = go("m12", ["ابعتلي اللينك"], [turn(step="send_link", reply="اتفضل.")])
 ok("asked for the link itself: no question and no buttons", not r[0]["menu"] and brain.OFFER_START not in str(r[0]["replies"]), r[0])
+KNOWN = [("h", "تمام، ومنين لفين؟"), ("c", "من العبور لمدينة نصر، وبدوّر على مشوار"), ("h", "حلو، وبتتحرك الساعة كام؟")]
+ROLE_AGAIN = "تمام 👌 معاك عربية ولا بتدوّر على حد تروح معاه؟"
+TIMES = dict(time="بنزل ستة ونص وبروح خمسه وتلت", depart="06:30", back="17:20")
+r, left = go("m13", ["بنزل ستة ونص وبروح خمسه وتلت"], [turn(reply=ROLE_AGAIN), turn(reply="تمام.", **TIMES)], hist=KNOWN)
+ok("asked for the role he gave long ago: sent back once, the better reply goes out and the times are kept", "عربية" not in str(r[0]["replies"]) and r[0]["state"]["clock"] == {"depart": "06:30", "back": "17:20"} and not left, r[0])
+r, left = go("m14", ["بنزل ستة ونص وبروح خمسه وتلت"], [turn(reply=ROLE_AGAIN), RuntimeError("down")], hist=KNOWN)
+ok("the second try failed: never silence", r[0]["replies"], r[0])
+r, left = go("m15", ["عايز أشترك"], [turn(reply=ROLE_AGAIN)])
+ok("the role is not known: asking for it is fine, one model call", "عربية" in str(r[0]["replies"]) and not left, r[0])
 print("FAILS", fails)
 sys.exit(1 if fails else 0)
