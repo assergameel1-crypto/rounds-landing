@@ -506,9 +506,8 @@ def followup(channel, sender, lead=None, now=None, check=None, llm_factory=None)
 
 
 # Owner, 2026-12-25: «خلي هادي يبعت لكل الناس اللي اتواصلوا معانا ع الواتس ومكملوش تسجيل».
-# One more message to someone who wrote to us and did not finish, inside WhatsApp's free 24 hours. nudge.py writes the texts
-# first, so a person reads them before anything goes out; the provider then asks for each text through /followup.
-NUDGE_QUIET, NUDGE_AGAIN = 10 * 60, 7 * 86400
+# One more message to someone who wrote to us and did not finish, inside WhatsApp's free 24 hours.
+NUDGE_QUIET, NUDGE_MIN, NUDGE_MAX, NUDGE_AGAIN = 10 * 60, 11 * 3600, 23.5 * 3600, 7 * 86400
 NUDGE_TASK = (
     "# المطلوب منك: رسالة لواحد كلمنا ومكمّلش تسجيله\n\n"
     "كلمنا على الواتساب والمحادثة وقفت من شوية، ومفيش تسجيل وصل بالرقم ده. اقرا المحادثة وقرر بأداة hadi_reminder ومتكتبش أي نص براها.\n"
@@ -532,10 +531,10 @@ def nudge_ask(st):
     return "اعرض تكمّل تسجيله انت هنا في المحادثة (سؤال إجابته أيوه أو لأ)."
 
 
-def nudge_text(st, history, llm_factory=None):
+def nudge_text(st, history, llm_factory=None, timeout=60):
     """What Hadi would write now. "" = he judges it is better to leave them. None = no usable text."""
     key = read_key()
-    decide = llm_factory(history) if llm_factory else make_reminder_llm(key, history, st.get("gender"), task=NUDGE_TASK.format(ask=nudge_ask(st)), timeout=60) if key else None
+    decide = llm_factory(history) if llm_factory else make_reminder_llm(key, history, st.get("gender"), task=NUDGE_TASK.format(ask=nudge_ask(st)), timeout=timeout) if key else None
     try:
         turn = decide() if decide else None
     except Exception:
@@ -548,19 +547,25 @@ def nudge_text(st, history, llm_factory=None):
     return None if not text or brain.guard(text) or "http" in text else text
 
 
-def nudge(channel, sender, lead=None, now=None, check=None):
-    """The prepared text for this chat, once. "" when they registered meanwhile, are writing now, or nothing was prepared."""
+def nudge(channel, sender, lead=None, now=None, check=None, llm_factory=None):
+    """One message to someone who wrote and did not finish, while the free 24 hours are open. "" = nothing to send.
+
+    The provider asks about twelve hours after every message they write (between 9:00 and 22:30), and Hadi writes the text
+    then: the owner, 25 Dec 2026, «يفكر اللي مكملش ف الويندو المسموح بها مجانا». A newer message moves the question to its
+    own twelve hours, so nobody is reminded in the middle of a chat. A text or a "leave them" from nudge.py goes first."""
     import time
     now = now or time.time()
     if memory.switched_off():
         return ""
     conv = memory.load(channel, sender, now=now)
     st, history = conv["state"], conv["history"]
+    wrote = max(conv.get("stamps") or [conv.get("updated", 0)])  # their own last message, not our reminder after it
     ready = conv.get("nudge") or {}
-    if not ready.get("text") or not nudge_open(st, history) or now - conv.get("updated", 0) < NUDGE_QUIET:
+    ready = ready if ready.get("for") == conv.get("updated") else None  # they wrote again after it was prepared
+    if not nudge_open(st, history) or now - conv.get("nudged", 0) < NUDGE_AGAIN or not NUDGE_QUIET <= now - wrote <= NUDGE_MAX:
         return ""
-    if ready.get("for") != conv.get("updated") or now - conv.get("nudged", 0) < NUDGE_AGAIN:
-        return ""  # they wrote again after the text was prepared, or already had one this week
+    if ready is None and now - wrote < NUDGE_MIN or ready is not None and not ready.get("text"):
+        return ""
     found = (check or is_registered)(st.get("code"), own_phone(lead))
     if found is None:
         return ""
@@ -568,12 +573,16 @@ def nudge(channel, sender, lead=None, now=None, check=None):
         st["registered"] = st["form_sent"] = st["reg_status"] = True
         text = ""
     else:
-        text = ready["text"]
-        if (st.get("reg") or {}).get("stage") in (None, "choice"):
-            st["reg"], st["offer"] = None, True
-        st["followed"] = True
-        conv["nudged"] = now
-        conv["history"] = (history + [("h", text)])[-2 * HISTORY_TURNS:]
+        text = ready["text"] if ready else ""
+        if not ready and memory.calls_today(now) < MAX_MODEL_CALLS_PER_DAY:
+            text = nudge_text(st, history, llm_factory, timeout=8) or ""
+            memory.count_call(now, 1)
+        conv["nudged"] = now  # asked once, whatever he decided
+        if text:
+            if (st.get("reg") or {}).get("stage") in (None, "choice"):
+                st["reg"], st["offer"] = None, True
+            st["followed"] = True
+            conv["history"] = (history + [("h", text)])[-2 * HISTORY_TURNS:]
     conv.pop("nudge", None)
     memory.save(channel, sender, conv, now=now)
     return text

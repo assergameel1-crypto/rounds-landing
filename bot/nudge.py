@@ -1,4 +1,5 @@
-"""Customer Hadi: prepare one message for each person who wrote to us on WhatsApp and did not finish signing up.
+"""Customer Hadi: the reviewed round. Every day the same message goes out by itself (engine.nudge); this is for a round a
+person reads first: prepare one message for each person who wrote to us on WhatsApp and did not finish signing up.
 
   python3 nudge.py prepare --hours 23     Hadi reads every unfinished chat and writes its message (nothing is sent)
   python3 nudge.py show                   the prepared messages, with the person's last words (long numbers masked)
@@ -59,9 +60,7 @@ def prepare(hours, llm_factory=None, now=None):
             if conv.get("updated") != seen:
                 count["wrote meanwhile"] += 1
                 continue
-            conv.pop("nudge", None)
-            if text:
-                conv["nudge"] = {"text": text, "for": seen}
+            conv["nudge"] = {"text": text or "", "for": seen}  # "" = leave them, remembered until they write again
             write(f, conv)
             count["ready" if text else "left alone" if text == "" else "no text"] += 1
     if todo and not llm_factory:
@@ -79,14 +78,14 @@ def main():
         return print(prepare(a.hours))
     n = 0
     for f, conv in chats():
-        if not conv.get("nudge") or (a.do == "drop" and (len(a.id) < 6 or not f.stem.startswith(a.id))):
+        if not (conv.get("nudge") or {}).get("text") or (a.do == "drop" and (len(a.id) < 6 or not f.stem.startswith(a.id))):
             continue
         n += 1
         if a.do == "show":
             last = next((t for who, t in reversed(conv["history"]) if who == "c"), "")
             print(f"[{f.stem[:8]}] {mask(last)[:90]}\n   => {mask(conv['nudge']['text'])}")
         else:
-            conv.pop("nudge")
+            conv["nudge"]["text"] = ""  # taken out by a person: the automatic reminder leaves them too
             write(f, conv)
     print(a.do, n)
 
