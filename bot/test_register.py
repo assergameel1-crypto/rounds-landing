@@ -118,10 +118,10 @@ def adrun(msgs, llm):
         log.append(out)
     return st, log, saved
 st, log, _ = adrun([AD], says())
-ok("the ad button: the link and the offer to sign up here, in one message", len(log[0]) == 2 and "signup=1&src=hadi_wa" in log[0][1] and log[0][1].endswith(brain.OFFER_HERE) and st["form_sent"], log[0])
+ok("the ad button: the link and the offer to sign up here, in one message", len(log[0]) == 2 and "signup=1&src=hadi_wa" in log[0][1] and log[0][1].endswith(brain.OFFER_START + ". " + brain.ASK["role"]) and st["form_sent"], log[0])
 for yes in ["اه", "سجلني", "هنا", "نبدأ", "ياريت", "معاك"]:
     st, log, _ = adrun([AD, yes], says())
-    ok(f"«{yes}»: signs up here, first question", log[1] == ["تمام 👌 " + brain.ASK["role"]] and not st.get("link_at"), log[1])
+    ok(f"«{yes}»: signs up here, the first question in other words", log[1] == [brain.AGAIN["role"]] and not st.get("link_at"), log[1])
 st, log, saved = adrun([AD, "اه", "معنديش عربية", "من المعادي للشروق", "9 الصبح", "أحمد علي", "15/3/1995", "01012345678", "موافق"], None)
 ok("then all the way to a saved registration, never asked «chat or link?» again", len(saved) == 1 and not any(brain.CHOICE_Q in x for l in log for x in l) and "تم تسجيلك" in log[-1][0], (saved, log[-1]))
 st, log, _ = adrun([AD, "تمام"], says(step="just_reply", reply="بالتوفيق 👌"))
@@ -129,11 +129,11 @@ ok("«تمام» after the link is left for Claude to read", log[1] == ["بال�
 st, log, _ = adrun([AD, "هسجل من اللينك", "اه"], says(step="just_reply", reply="تمام 👌"))
 ok("chose the link: a later «اه» does not start a sign-up", log[2] == ["تمام 👌"], log[2])
 st, log, _ = adrun([AD, "من الشروق للمعادي 8 الصبح"], says(step="register_here", **{"from": "الشروق", "to": "المعادي", "time": "8 الصبح"}))
-ok("gives the trip instead: signed up here, only what is missing is asked", log[1] == ["تمام 👌 " + brain.ASK["role"]], log[1])
+ok("gives the trip instead: signed up here, only what is missing is asked", log[1] == [brain.AGAIN["role"]], log[1])
 st, log, _ = adrun(["ابعتلي اللينك"], says(step="send_link", reply="اتفضل."))
-ok("asked for the link itself: the link alone", brain.OFFER_HERE not in log[0][-1] and "signup=1" in log[0][-1], log[0])
+ok("asked for the link itself: the link alone", brain.OFFER_START not in log[0][-1] and "signup=1" in log[0][-1], log[0])
 st, log, _ = adrun(["عايز اسجل"], says(step="send_link", reply="أكيد."))
-ok("wants to sign up, in their own words: both ways", log[0][-1].endswith(brain.OFFER_HERE), log[0])
+ok("wants to sign up, in their own words: both ways", log[0][-1].endswith(brain.ASK["role"]) and brain.OFFER_START in log[0][-1], log[0])
 ok("the offer reads the same to a man and a woman", brain.feminine(brain.OFFER_HERE) == brain.OFFER_HERE)
 
 # Both times (owner, 2026-12-24): the words are kept for times.py, and the way back is asked for once, after saving

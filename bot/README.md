@@ -15,7 +15,7 @@ any channel yet.
 
 Before any change goes live:
 
-    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py
+    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py && python3 bot/test_understanding.py
     python3 bot/eval_runner.py run --mode rules
     python3 bot/eval_runner.py run --mode model --yes     # on the server, where the key is
 
@@ -166,3 +166,39 @@ Owner: Hadi has information, goals and rules, but he is a language model and can
   invites the person to write to the Page; `comment_guard()` refuses a promise that we will write to them. A refused answer is written again once.
 - The ten-minute reminder is his too: he reads the chat and either writes one line of his own or stays quiet when the person closed it. The choice
   buttons (معايا عربية / بدور على مشوار / عندي سؤال) go once per chat with the first answer; they no longer depend on the greeting's exact words.
+
+## Someone who answered is not asked again (25 Dec 2026)
+
+A customer gave her two times in words («... الي ربع ...»), was asked for them again, gave them again, quoted her own message with
+«اهوه», and got the same sentence a third time. Claude had understood; our code threw his answer away. `brain.py` accepted a time of
+at most 25 letters and dropped anything longer without a trace, and at the `register_here` step it then sent its own fixed question
+in place of Claude's reply. Now:
+
+- Claude returns the times twice: the person's words (`time`) and what he understood (`depart`, `back`, HH:MM). The code checks the
+  clock format, and accepts a clock time only when the person did write an hour in this chat. Long answers are shortened, never
+  dropped (places too). Both clock times are saved with an in-chat registration.
+- One question never goes out twice in a row in the same words, whoever wrote it. Claude is told and looks again (`BLOCKED["repeat"]`);
+  if he still hears nothing, an hour they wrote is kept in their own words for `times.py`, or the question is put differently
+  (`brain.AGAIN`). The sign-up steps (name, birth date...) still come back after a question of theirs, on purpose.
+- Only the missing time is asked for: `ASK_BACK` or the new `ASK_OUT`.
+- **Quoted replies do not reach us.** WhatsApp gives the provider only the id of the quoted message, and Manychat has no field for it:
+  its system fields hold «Last Text Input» and nothing about a reply (checked 25 Dec: help.manychat.com/en/articles/17741980-system-fields).
+  So `/reply` sees «اهوه» alone. Claude is told that, and looks for the answer in the person's earlier messages; if nothing there fits,
+  he says the quoted message is not visible to him and asks for that one thing.
+- Tests: `test_understanding.py`, and eval cases `times_*`, `points_*`, `only_one_time_said`. An eval case can now start inside a chat
+  (`seed`), and every chat of more than one turn is checked for a question asked twice in a row.
+
+## The choices come with the first answer (25 Dec 2026)
+
+Someone pressed the ad's button, got the link and «أو أسجّلك أنا هنا، نبدأ؟» with no buttons, wrote where they work, and only then was asked
+«معاك عربية ولا بتدوّر على مشوار؟» with the buttons. `engine.show_buttons()` refused the buttons in any message that carried the form link. Now:
+
+- The offer ends with its first question (`brain.offer_here()`: the next thing we do not know), and `"menu": "1"` goes out with that same message.
+  Role already known: no buttons, the next missing thing is asked. The buttons still go once per chat, and the question alone works without them.
+- A tap on «معايا عربية» or «بدوّر على مشوار» after the offer starts the sign-up at once, with no model call. Any other trip answer after the offer starts it too.
+- What was said in any earlier message is not asked for: `brain.recall()` reads the kept chat again for the role and the route, Claude is told to look
+  back before he asks, and what he heard counts even when the wording of his reply was refused (`hear_trip()` runs before the guard).
+- **Manychat**: `menu` and `followup` can now both be "1" in one answer. The branch that sends the text with buttons must go on to the same
+  10-minute follow-up step as the branch without buttons.
+- Eval cases: `ad_choices_come_first`, `ad_tap_starts_signup`, `role_said_before_signup`, `role_in_odd_words_long_before`, `workplace_after_offer_fb`,
+  and the check types `menu` and `first_reply`.
