@@ -36,7 +36,10 @@ Nothing else in the app stack changes.
 
 - Three views over one filter (26 Dec 2026): `#sum` (who registered: a gender x role table whose numbers are the filter, ladies-only
   rounds, what is missing, sources), `#routes` (routes with both sides, or missing a car owner / a partner; «same time» = departures
-  within 30 minutes) and `#names` (search, filters, 40 people at a time, Excel of what the filter shows).
+  within 30 minutes) and `#set` (Claude key, places, how numbers are counted), `#names` (search, filters, 30 people at a time, Excel of what the filter shows).
+- WhatsApp on the registration (26 Dec 2026): `wa_in_at` (they wrote), `wa_out_at` (we wrote), `wa_said` (what they say changed), written by
+  `api.wa_seen()` from `bot/wa_status.py` after every WhatsApp turn; `db/wa_backfill.sh` filled the past once. A message sent by hand from
+  the WhatsApp app must call `wa_seen` with `p_out` too.
 - Page: https://rounds-eg.com/leads/ (Arabic): numbers, charts, a table with search and filters,
   mark "contacted", notes, and an Excel (CSV) download. Behind a password set on the server with
   `./leads-password.sh <user-name>` (you type the password; only its hash is kept in `private/`).

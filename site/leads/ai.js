@@ -11,7 +11,7 @@
     let msg;
     if (!s) msg = 'الخدمة مش شغالة دلوقتي.';
     else if (!s.enabled) msg = 'التصنيف متوقف.';
-    else if (!s.has_key) msg = 'محتاج مفتاح Claude API (تحت).';
+    else if (!s.has_key) msg = 'محتاج مفتاح Claude API.';
     else if (s.running) msg = 'بيصنّف دلوقتي…';
     else if (s.last_error) msg = 'آخر محاولة فشلت: ' + s.last_error;
     else if (s.classified != null) msg = `صنّف ${nf.format(s.classified)} مكان · فاضل ${nf.format(s.unclear || 0)} مش واضح`;
@@ -20,6 +20,7 @@
     $('ai-status').classList.toggle('ai-bad', !!(s && s.last_error));
     $('ai-run').disabled = !s || !s.enabled || !s.has_key || s.running;
     $('ai-key-del').hidden = !(s && s.has_key);
+    $('ai-keystate').textContent = !s ? 'الخدمة مش شغالة دلوقتي.' : s.has_key ? `المفتاح محفوظ وشغال${s.key_hint ? '، آخره ' + s.key_hint.replace('…', '') : ''}.` : 'مفيش مفتاح محفوظ.';
     if (s && s.running && !polling) polling = setInterval(refresh, 4000);
     if (s && !s.running && polling) { clearInterval(polling); polling = null; }
     if (s && wasRunning && !s.running && window.RoundsLeadsReload) window.RoundsLeadsReload();

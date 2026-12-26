@@ -59,6 +59,7 @@ TOOL = {
                      "register_here: عايزك انت تسجّله هنا في المحادثة، أو قالك اختار انت. النظام بيبدأ خطوات التسجيل. "
                      "not_now: قال بعدين أو مش مهتم."},
             "says_registered": {"type": "boolean", "description": "true لو بيقول بأي صيغة إنه سجّل قبل كده (سجلت، اورليدي مسجل، عملتها من اللينك...)"},
+            "change": {"type": ["string", "null"], "description": "بس لو «مسجّل عندنا» أيوه، وقال إن حاجة في تسجيله اتغيّرت أو غلط (السكة، المكان، الميعاد، بقى معاه عربية...): كلامه هو عن التغيير، كامل ومفهوم لوحده. غير كده null"},
             "answer": {"type": ["string", "null"], "description": "بس لو «واقفين في التسجيل عند» موجودة ورسالته فيها إجابة الخطوة دي وسط كلام تاني: اكتب الإجابة لوحدها "
                        "(الاسم / التاريخ يوم/شهر/سنة / ذكر أو أنثى / الرقم). من كلامه هو بس، من غير تخمين. غير كده null."},
         },
@@ -739,6 +740,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     f = brain.fold(text)
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
     own = own_phone(lead)
+    st.pop("change_said", None)
     # Owner, 25 Dec 2026: registered people get their first message from the WhatsApp app, which never passes through here.
     # So their «أه» would be the first thing we see. What we wrote goes into the chat first, and the answer is read against it.
     wrote = memory.outreach(own) if channel == "wa" else None
@@ -778,6 +780,8 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         for phone in wrote_phones + ([own] if own and own not in wrote_phones else []) or [None]:
             answers.append((check or is_registered)(st.get("code"), phone))
             if answers[-1]:
+                if phone:
+                    st["who"] = memory.who(phone)
                 given = phone if phone in wrote_phones else None
                 break
         found = True if answers[-1] else False if False in answers and None not in answers else None
