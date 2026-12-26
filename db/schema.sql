@@ -74,10 +74,10 @@ alter table api.leads add column if not exists depart_time text;
 alter table api.leads add column if not exists return_time text;
 alter table api.leads add column if not exists ref_code text;
 do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'leads_depart_time_fmt') then
+  if not exists (select 1 from pg_constraint where conname in ('leads_depart_time_fmt', 'leads_depart_time_hhmm')) then
     alter table api.leads add constraint leads_depart_time_fmt check (depart_time is null or depart_time ~ '^([01][0-9]|2[0-3]):00$');
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'leads_return_time_fmt') then
+  if not exists (select 1 from pg_constraint where conname in ('leads_return_time_fmt', 'leads_return_time_hhmm')) then
     alter table api.leads add constraint leads_return_time_fmt check (return_time is null or return_time ~ '^([01][0-9]|2[0-3]):00$');
   end if;
   if not exists (select 1 from pg_constraint where conname = 'leads_ref_code_fmt') then

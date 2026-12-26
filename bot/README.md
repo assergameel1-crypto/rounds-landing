@@ -246,8 +246,9 @@ Someone sent us our own reel on Instagram with nothing written and heard nothing
   (`engine.WORDLESS`) and writes the answer, with the usual rails; when he is down, a new person gets the owner's hello. In the middle
   of a sign-up it is never taken for the answer. Stickers and lone emoji stay silent. Once per ten minutes per chat.
 - **At the provider:** on Instagram a shared post opens a chat in Manychat («Shared a post with you») but starts no automation, not even the
-  Default Reply (checked 26 Dec; Manychat staff say the same). Its «New contact» rule can tell us instead: Instagram contact > Smart
-  Delay 1 minute > External Request to `/hadi/reply` with `"event": "new_contact"` > send `hadi_reply`. Whoever wrote in that minute was
+  Default Reply (checked 26 Dec; Manychat staff say the same). Its «New contact» rule tells us instead, live since 26 Dec as «Hadi - Instagram
+  first contact without words»: Smart Delay 1 minute > Instagram messaging window is recent > External Request to `/hadi/reply` with
+  `"event": "new_contact"` > send `hadi_reply`. The menu buttons lead to a second External Request without the event. Whoever wrote in that minute was
   answered already, so the server stays silent. Not covered: someone we already know who later shares a post with no words.
 
 Tests: `test_wordless.py`.
