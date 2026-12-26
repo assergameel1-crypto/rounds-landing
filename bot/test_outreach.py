@@ -25,4 +25,18 @@ say("b", "أه", 1, wa="201088888888"); ok("someone we did not write to: nothing
 say("c", "أه", 1, ch="ig"); ok("whatsapp only", TEXT not in hist("c", "ig"))
 (memory.DATA / "outreach.jsonl").write_text("broken\n" + key("01099999999") + "\n", encoding="utf-8")
 ok("a broken file never stops a reply", isinstance(say("d", "أه", 1)["replies"], list))
+
+# 26 Dec 2026: a message sent from the app fires the provider with the person's old «تمام», and Hadi took it for a yes to our question
+import server, time
+engine.is_registered = lambda c, p: False
+now, rows = time.time(), memory.DATA / "outreach.jsonl"
+def old(who, text): engine.reply("wa", who, text, llm_factory=lambda h: None, now=now - 9000, check=lambda c, p: False)
+def ask(who, text, wa=""): return server.handle({"channel": "wa", "sender": who, "text": text, "lead": {"phone": "", "wa": wa}}, llm_factory=lambda h: None)[1]["replies"]
+def wrote(at, **k): rows.write_text(json.dumps({**k, "at": at, "text": TEXT}, ensure_ascii=False) + "\n", encoding="utf-8")
+stem = lambda who: memory._conv_file("wa", who).stem
+old("e1", "تمام"); wrote(now, k=key("01077777777")); ok("their old word right after our message: silence", ask("e1", "تمام", "201077777777") == [])
+ok("a new word is answered at once", ask("e1", "اه عايز اعرف التفاصيل", "201077777777") != [])
+old("e2", "تمام"); wrote(now, c=stem("e2")); ok("a hidden number is found by its chat", ask("e2", "تمام") == [])
+old("e3", "01012345678"); wrote(now, c=stem("e3")); ok("their last word was a number: silence too", ask("e3", "01012345678") == [])
+old("e4", "تمام"); wrote(now - 200, c=stem("e4")); ok("the same word later is a real answer", ask("e4", "تمام") != [])
 print("FAILS", fails); sys.exit(bool(fails))

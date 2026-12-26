@@ -134,6 +134,22 @@ def outreach(phone):
     return last
 
 
+def hand_sent_at(channel, sender, phone=None):
+    """When we last wrote to this person ourselves from the WhatsApp app -> seconds, or 0. A person whose number is hidden
+    is found by "c", the name of their chat file (memory._conv_file), instead of "k"."""
+    d, keys, at = local_phone(phone), {_conv_file(channel, sender).stem}, 0
+    if d:
+        keys.add(hashlib.sha256(d.encode()).hexdigest())
+    try:
+        for line in (DATA / "outreach.jsonl").read_text(encoding="utf-8").splitlines():
+            row = json.loads(line) if any(k in line for k in keys) else {}
+            if keys & {row.get("k"), row.get("c")}:
+                at = max(at, float(row.get("at") or 0))
+    except (OSError, ValueError, TypeError):
+        pass
+    return at
+
+
 def misses():
     """Open questions, most asked first: [{id, text, count}]."""
     done, seen = set(), {}
