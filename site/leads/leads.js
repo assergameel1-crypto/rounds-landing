@@ -12,7 +12,7 @@
   const $ = (id) => document.getElementById(id);
   const nf = new Intl.NumberFormat('en-US');
   const P = window.RoundsPlaces;
-  let all = [];
+  let all = [], hasWa = false; // hasWa: the database already knows what happens on WhatsApp
   // the filter shared by every view; the fields of the names view are read from the page itself
   const st = { tab: 'sum', g: '', r: '', route: '', kind: 'both', rows: PAGE, routes: ROUTES };
 
@@ -92,7 +92,9 @@
       if (r.status === 400) r = await get(COLS); // the WhatsApp columns are not in the database yet
       if (r.status === 401) { location.href = '/leads/login'; return; }
       if (!r.ok) throw new Error(String(r.status));
-      const list = await r.json(), today = cairoDay(new Date());
+      const list = await r.json(); hasWa = !list.length || 'wa_in_at' in list[0];
+      $('f-contacted').closest('.f').hidden = !hasWa;
+      const today = cairoDay(new Date());
       await loadAiPlaces();
       all = list.map((x) => {
         const source = (x.source || '').replace(/^(hadi_[a-z]{2})_[a-z0-9]{8}$/, '$1'), fromA = areaOf(x.from_place), toA = areaOf(x.to_place);
@@ -289,6 +291,7 @@
   // ---- WhatsApp: who answered, who is silent, who was never written to. Filled by Hadi's service, not by hand ----
   const WA = { in: 'ردوا علينا', out: 'كلمناهم وساكتين', no: 'لسه ما كلمناهمش' };
   function whatsapp(rows) {
+    $('wa').hidden = !hasWa; if (!hasWa) return; // no numbers rather than wrong ones
     const n = (k) => rows.filter((x) => x.wa === k).length, all3 = Object.keys(WA).map((k) => [k, n(k)]);
     $('wa').innerHTML = `<h2>الواتساب</h2><div class="stack" aria-hidden="true">${all3.filter(([, v]) => v).map(([k, v]) => `<i class="wa-${k}" style="flex:${v}"></i>`).join('')}</div><div class="wa-3">` +
       all3.map(([k, v]) => `<button type="button" data-wa="${k}"><span><i class="dot wa-${k}" aria-hidden="true"></i>${WA[k]}</span>${num(v)}<small dir="ltr">${esc(pct(v, rows.length))}</small></button>`).join('') + '</div>';
@@ -330,8 +333,8 @@
           <div class="p-name"><b>${esc(x.name)}</b><small>${ROLE[x.role] ? ROLE[x.role][w] : esc(x.role)}${x.age != null ? `، ${x.age} سنة` : ''}${x.brought ? `، ${w ? 'جابت' : 'جاب'} ${nf.format(x.brought)}` : ''}</small></div>
           <a class="round" href="tel:+${esc(intl)}" aria-label="اتصل بـ ${esc(x.name)}">${ic('phone', 20)}</a><a class="round round-wa" href="https://wa.me/${esc(intl)}" target="_blank" rel="noopener noreferrer" aria-label="واتساب ${esc(x.name)}">${ic('chat', 20)}</a></div>
         <div class="line"><span class="line-a">${place(x.from_place, x.fromA)}</span><span class="line-t" aria-hidden="true"></span><span class="sr">إلى</span><span class="line-b">${place(x.to_place, x.toA)}</span></div>
-        <div class="p-times">${ic('clock', 16)}${time('بيخرج', x.depart_time)}${time('بيرجع', x.return_time)}</div>${x.noTime && x.times_said ? `<p class="said">قال: ${esc(x.times_said)}</p>` : ''}${said}
-        <div><span class="tag ${wa[0]}">${ic('chat', 15)}${wa[1]}</span></div>
+        <div class="p-times">${ic('clock', 16)}${time('بيخرج', x.depart_time)}${time('بيرجع', x.return_time)}</div>${x.noTime && x.times_said ? `<p class="said">قال: ${esc(x.times_said)}</p>` : ''}${said}${hasWa ? `
+        <div><span class="tag ${wa[0]}">${ic('chat', 15)}${wa[1]}</span></div>` : ''}
         <div class="p-follow"><label class="check"><input type="checkbox" ${x.contacted_at ? 'checked' : ''} data-act="contacted"><span>كلمته بنفسي</span></label><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></div>
         <div class="p-foot"><bdi class="num">${esc(x.phone)}</bdi><span>${dayAr(x.day)}، <bdi class="num">${cairoStamp(x.created_at).slice(11)}</bdi></span><span>${x.refBy ? `دعوة من ${esc(x.refBy)}` : x.ch === 'meta' ? `إعلان ${esc(adName(x.source))}` : esc(CH[x.ch])}</span></div>
       </li>`;
