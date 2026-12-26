@@ -237,3 +237,17 @@ Tests: `test_outreach.py`.
 Every number in a message is looked up (three per chat at most), then the one the person writes from. If none is there, the chat remembers
 it (`not_found`), so the next message does not go back to «unknown», Claude is told to say so and to offer the sign-up here, and
 `brain.false_arrival()` refuses any reply that says the registration arrived. Tests: `test_not_found.py`.
+
+## A message with no words: a shared post, a photo, a voice note (26 Dec 2026)
+
+Someone sent us our own reel on Instagram with nothing written and heard nothing. Two causes, two parts:
+
+- **On the server:** a bare link (a file, or a post pasted alone) no longer gets one fixed line. Claude is told what happened
+  (`engine.WORDLESS`) and writes the answer, with the usual rails; when he is down, a new person gets the owner's hello. In the middle
+  of a sign-up it is never taken for the answer. Stickers and lone emoji stay silent. Once per ten minutes per chat.
+- **At the provider:** on Instagram a shared post opens a chat in Manychat («Shared a post with you») but starts no automation, not even the
+  Default Reply (checked 26 Dec; Manychat staff say the same). Its «New contact» rule can tell us instead: Instagram contact > Smart
+  Delay 1 minute > External Request to `/hadi/reply` with `"event": "new_contact"` > send `hadi_reply`. Whoever wrote in that minute was
+  answered already, so the server stays silent. Not covered: someone we already know who later shares a post with no words.
+
+Tests: `test_wordless.py`.

@@ -81,7 +81,10 @@ st = "https://manybot-files.s3.eu-central-1.amazonaws.com/1/wa/2026/12/22/origin
 ok("a sticker (bare .webp link): silent, no handoff", call({**m, "sender": "med1", "text": st})[1] == {"text": "", "replies": [], "handoff": False, "menu": "0", "followup": "0"})
 ok("emoji only: silent", call({**m, "sender": "med1", "text": "👍🙏"})[1]["text"] == "")
 ph = st.replace(".webp", ".jpg")
-ok("a photo or voice note: one fixed line, no handoff", call({**m, "sender": "med2", "text": ph})[1] == {"text": server.NO_MEDIA, "replies": [server.NO_MEDIA], "handoff": False, "menu": "0", "followup": "0"})
+r = call({**m, "sender": "med2", "text": ph})[1]  # what Claude writes about it: test_wordless.py. Here there is no key, so Claude is down
+ok("a photo or voice note opens the chat, Claude down: the owner's hello, no handoff", r["text"] == HELLO and not r["handoff"] and r["menu"] == "1", r)
+call({**m, "sender": "med4"}); r = call({**m, "sender": "med4", "text": ph})[1]
+ok("the same in a running chat, Claude down: the plain line", r["text"] == server.engine.NO_MEDIA and not r["handoff"], r)
 ok("more files right after: silent", call({**m, "sender": "med2", "text": ph.replace("ab12", "cd34")})[1]["text"] == "")
 ok("a link inside a sentence still goes to Hadi", call({**m, "sender": "med3", "text": "ده اللينك " + ph + " شوفه"})[1]["text"] != "")
 gr = call({**m, "sender": "menu1", "text": "السلام عليكم"})[1]

@@ -179,6 +179,8 @@ def make_llm(key, history, model=MODEL, usage=None):
                                         "لو هيسجّل بنفسه أو بيشكر وبس: just_reply، اللينك معاه. لو بيسأل، رد على سؤاله")
         if brain.fold(text) in brain.READY_MADE:
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
+        if text in WORDLESS:
+            context["الرسالة دي"] = WORDLESS[text]
         if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history
             context["إحنا اللي بعتنا الأول"] = CAMP_CONTEXT + (" ميعاده وصلنا واتسجّل خلاص، متسألوش عنه تاني." if st.get("camp") else "")
         if st.get("back_ref"):
@@ -222,6 +224,16 @@ def make_llm(key, history, model=MODEL, usage=None):
 
     return turn
 
+
+# Messages with no words in them: what is kept in the chat -> what Claude is told about it (owner, 26 Dec 2026: someone sent us our
+# own reel and heard nothing). Claude writes the answer; there is no ready-made line for it.
+SHARED, FILE = "[بعتلنا بوست أو فيديو من غير ولا كلمة]", "[بعت صورة أو فيديو أو ريكورد من غير ولا كلمة]"
+WORDLESS = {
+    SHARED: "مش كلام مكتوب: شارك معانا بوست أو فيديو وسكت، وغالباً من بوستات راوندز. انت مش شايف محتواه، فمتوصفوش ومتخمّنش هو إيه، ومتقولش إنك مش شايفه. "
+            "رحّب بيه بكلمة طبيعية، وافتح معاه الكلام بالسؤال الجاي لو فيه، أو قوله انت معاه في أي سؤال. step = talk.",
+    FILE: "مش كلام مكتوب: بعت صورة أو فيديو أو ريكورد وسكت، وانت مش بتقدر تفتحهم هنا. قوله كده بلطف على قد نص جملة، واطلب منه يكتب اللي عايزه. "
+          "لو كنتوا في نص موضوع أو مستني منه إجابة، فكّره بيها هي. متخمّنش محتوى اللي بعته. step = talk.",
+}
 
 COMMENT_TOOL = {
     "name": "hadi_comment",
@@ -599,6 +611,9 @@ LOST_HELLO = ("أهلاً بيك في راوندز.\n\nراوندز تطبيق �
               "قولّي رايح منين لفين والساعة كام، وأنا أسجّلك من هنا.")
 
 
+NO_MEDIA = "معلش، مش بقدر أشوف صور ولا أسمع ريكوردات هنا. اكتبلي اللي محتاجه وأنا معاك."  # only when Claude is down
+
+
 def is_new(channel, sender, now=None):
     """Nobody has said anything in this chat yet, neither the person nor Hadi."""
     conv = memory.load(channel, sender, now=now)
@@ -624,6 +639,61 @@ def lost_message(channel, sender, name="", now=None, found=None):
     conv["history"] = [("h", text)]
     memory.save(channel, sender, conv, now=now)
     return text
+
+
+def wordless(channel, sender, kind, llm_factory=None, name="", now=None, found=None, only_new=False):
+    """A post, photo, video or voice note sent with no words. -> {"replies", "menu"}; Claude writes the answer.
+
+    `only_new`: the provider told us of a new contact, not of a message, so a chat that has started meanwhile is left alone."""
+    import time
+    now, quiet = now or time.time(), {"replies": [], "menu": False}
+    if memory.switched_off():
+        return quiet
+    conv = memory.load(channel, sender, now=now)
+    st, history, new = conv["state"], conv["history"], is_new(channel, sender, now=now)
+    if st.get("muted") or st["stopped"] or st["handoff"] or (only_new and not new):
+        return quiet
+    brain.hear_name(st, name)
+    if found:  # already registered: no sign-up questions
+        st["registered"] = st["form_sent"] = st["reg_status"] = True
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if conv.get("model_day") != day:
+        conv["model_day"], conv["model_turns"] = day, 0
+    llm = None
+    if conv["model_turns"] < MAX_MODEL_TURNS_PER_CHAT_PER_DAY and memory.calls_today(now) < MAX_MODEL_CALLS_PER_DAY:
+        llm = llm_factory(history) if llm_factory else (make_llm(read_key(), history) if read_key() else None)
+    said, calls = "", 0
+    st.pop("blocked", None)
+    for _ in range(2 if llm else 0):  # a reply the guard refuses gets one more try, with the reason
+        calls += 1
+        try:
+            turn = llm(kind, st)
+        except Exception:  # the model being down must never leave a person without an answer
+            break
+        text = str((turn or {}).get("reply") or "").strip()
+        why = brain.guard(text) or brain.topic_guard(text, []) or brain.false_arrival(text, st)
+        if not why:
+            said = text
+            break
+        st["blocked"] = why
+    st.pop("blocked", None)
+    if calls:
+        conv["model_turns"] += calls
+        memory.count_call(now, calls)
+    if said:
+        replies = ([] if st.get("greeted") or not new or "هادي" in said else [brain.INTRO]) + [said]
+    else:  # Claude is down: the owner's hello to someone new, the plain line in a running chat
+        replies = [(SITE_HELLO + "\n" + SITE_FULL if found else LOST_HELLO) if new else NO_MEDIA]
+    replies = brain.address(replies, st)
+    st["greeted"] = True
+    history.append(("c", kind))
+    history.extend(("h", r) for r in replies)
+    conv["history"] = history[-2 * HISTORY_TURNS:]
+    menu = bool(new and not conv.get("buttons") and show_buttons(st, replies, first=True))
+    if menu:
+        conv["buttons"] = True
+    memory.save(channel, sender, conv, now=now)
+    return {"replies": replies, "menu": menu}
 
 
 REASONS = {"safety": "بلاغ خطر أو سلامة", "complaint": "شكوى أو عميل متضايق", "asked for a person": "طلب يكلم حد من الفريق",
