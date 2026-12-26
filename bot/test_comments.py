@@ -186,5 +186,27 @@ call, calls = ad_world(); rows = P.run_once(call, now=T0 + 120, mode="live", llm
 ok("a listed ad is answered, and a removed one does not stop it", [r["action"] for r in rows] == ["reply"] and ("POST", "777_1/comments") in [(c[0], c[1]) for c in calls], (rows, calls))
 ok("the deep pass asks for more posts", calls[0][2].get("limit") == 100, calls[0])
 call, calls = ad_world(); ok("once only", P.run_once(call, now=T0 + 240, mode="live", llm_factory=answer) == [])
+# 26 Dec 2026: a comment under an Instagram ad is only in /ordered_comments; one in both lists is handled once
+P.PAGE, P.IG = "", "IG1"
+def ig_ad_world(refuse=False):
+    calls = []
+    def call(method, path, params=None, tok=None):
+        calls.append((method, path, dict(params or {})))
+        both = {"id": "i1", "text": "متوفر في المنصورة؟", "timestamp": iso(T0 + 60), "from": {"id": "v1"}}
+        if method == "GET" and path.endswith("/media"): return {"data": [{"id": "M1"}]}
+        if path == "M1/comments": return {"data": [both]}
+        if path == "M1/ordered_comments":
+            if refuse: raise RuntimeError("Graph 400 code=100")
+            return {"data": [dict(both), {"id": "i9", "text": "وفي المنصورة بكام؟", "timestamp": iso(T0 + 61), "from": {"id": "v9"}},
+                             {"id": "i8", "text": "رد", "timestamp": iso(T0 + 62), "from": {"id": "v8"}, "parent_id": "i9"}]}
+        return {"success": True}
+    return call, calls
+for refuse, want in ((False, ["i1/replies", "i9/replies"]), (True, ["i1/replies"])):
+    tmp7 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp7.name)
+    P.run_once(lambda *a, **k: {"data": []}, now=T0, mode="live")
+    call, calls = ig_ad_world(refuse)
+    P.run_once(call, now=T0 + 120, mode="live", llm_factory=lambda *a, **k: answer(*a, **k))
+    got = [c[1] for c in calls if c[0] == "POST" and c[1].endswith("/replies")]
+    ok("instagram ad comment " + ("list refused: plain ones still answered" if refuse else "answered, each once"), got == want, got)
 print("FAILS", fails)
 sys.exit(1 if fails else 0)
