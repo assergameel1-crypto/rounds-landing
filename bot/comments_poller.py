@@ -185,11 +185,18 @@ def fb_comments(call, limit=None):
 
 
 def ig_comments(call, limit=None):
+    """Two lists per post: /comments leaves out what people write under an ad that uses the post, /ordered_comments has it."""
     out = []
     media = call("GET", f"{IG}/media", {"fields": "id", "limit": limit or POSTS}).get("data", [])
     for m in media:
-        rows = call("GET", f"{m['id']}/comments", {"fields": "id,text,timestamp,from{id},parent_id", "limit": 50}).get("data", [])
-        for c in rows:
+        ask = {"fields": "id,text,timestamp,from{id},parent_id", "limit": 50}
+        rows = {c["id"]: c for c in call("GET", f"{m['id']}/comments", ask).get("data", [])}
+        try:
+            for c in call("GET", f"{m['id']}/ordered_comments", ask).get("data", []):
+                rows.setdefault(c["id"], c)
+        except Exception as e:  # the plain comments are still answered without it
+            print("hadi comments: ad comments not read:", str(e)[:120], flush=True)
+        for c in rows.values():
             if c.get("parent_id") or (c.get("from") or {}).get("id") == IG:
                 continue
             out.append({"id": c["id"], "text": c.get("text") or "", "at": stamp(c.get("timestamp")),
