@@ -230,7 +230,9 @@ posts than the newest 15 are looked at every half hour.
 Past the free 24 hours the owner sends from the WhatsApp app, not from the provider, so Hadi never sees those messages. Each one
 is written to `outreach.jsonl` in the data folder (`{"k": SHA-256 of 01xxxxxxxxx, "at": seconds, "text": ...}`) before it is
 sent. When that number answers, the text is put in the chat first, so a bare «أه» is read against what we asked.
-Tests: `test_outreach.py`.
+Tests: `test_outreach.py`. For 90 seconds after
+that line their old last word, which the provider sends again because of our message, is not answered. When the number is hidden, write
+`"c"` (the name of their chat file, without `.json`) instead of `"k"`.
 
 ## A number that is not in the registrations (26 Dec 2026)
 

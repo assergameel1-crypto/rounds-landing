@@ -50,6 +50,7 @@ MAX_BODY = 8000
 _locks, _locks_guard = {}, Lock()
 _last_text = {}  # chat -> hash of the last text answered (memory only)
 ECHO_SECONDS = 120
+HAND_SECONDS = 90
 PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
 # A sticker, photo or voice note reaches us as one bare file link and nothing else. Hadi cannot open
 # it, and the model once read a thumbs-up sticker as a question it could not answer and called the
@@ -179,6 +180,8 @@ def handle(body, llm_factory=None):
         # The app's own automatic greeting does the same within seconds, so a short text repeated inside
         # ECHO_SECONDS is treated as that echo too (22 Dec: «مساء الخير» was answered twice).
         key, digest, now = channel + ":" + sender, hashlib.sha256(text.encode()).hexdigest(), time.time()
+        if channel == "wa" and now - memory.hand_sent_at(channel, sender, engine.own_phone(body.get("lead"))) < HAND_SECONDS and engine.last_said(channel, sender) == engine.without_phone(text):
+            return 200, silent  # we wrote to them from the app a moment ago: this is their old message again, however short
         last = _last_text.get(key)
         if not last and len(text) >= 12 and engine.last_said(channel, sender) == text[:500]:
             last = (digest, 0)  # after a restart the memory above is empty: the saved chat says what was answered last
