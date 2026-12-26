@@ -86,6 +86,11 @@ def log_campaign(ref, text, now=None):
 _camp = {"mtime": None, "rows": {}}
 
 
+def who(phone):
+    """A number as it is kept with a chat: never the number itself, its SHA-256."""
+    return hashlib.sha256(phone.encode()).hexdigest() if phone else None
+
+
 def local_phone(phone):
     """Any way the provider writes an Egyptian mobile -> 01xxxxxxxxx, or None."""
     d = re.sub(r"\D", "", str(phone or ""))

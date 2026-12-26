@@ -189,3 +189,29 @@ revoke all on function api.set_trip_times(text, text, text, text) from public;
 grant execute on function api.lead_trip(text) to leads_anon;
 grant execute on function api.set_trip_times(text, text, text, text) to leads_anon;
 notify pgrst, 'reload schema';
+
+-- What happens on WhatsApp, on the registration (added 2026-12-26, owner: «اللي بيحصل ف الواتس يسمع ف الموقع»).
+-- When we last wrote to the person, when they last wrote to us, and their own words when they say something in their
+-- registration changed. Hadi writes it by the SHA-256 of the person's number or by his own link's code; like is_registered, reachable
+-- inside the Docker network only, and it answers nothing. Never the messages themselves.
+alter table api.leads add column if not exists wa_out_at timestamptz;
+alter table api.leads add column if not exists wa_in_at timestamptz;
+alter table api.leads add column if not exists wa_said text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'leads_wa_said_len') then
+    alter table api.leads add constraint leads_wa_said_len check (wa_said is null or char_length(wa_said) <= 300);
+  end if;
+end $$;
+create or replace function api.wa_seen(p_who text default null, p_code text default null, p_in boolean default false,
+                                       p_out boolean default false, p_said text default null)
+returns void language sql volatile security definer set search_path = pg_catalog, pg_temp as $$
+  update api.leads set wa_in_at = case when p_in then now() else wa_in_at end,
+                       wa_out_at = case when p_out then now() else wa_out_at end,
+                       wa_said = coalesce(left(nullif(btrim(p_said), ''), 300), wa_said)
+  where (p_who ~ '^[0-9a-f]{64}$' and encode(sha256(convert_to(phone, 'UTF8')), 'hex') = p_who)
+     or (p_code ~ '^[a-z0-9]{8}$' and source ~ ('^hadi_[a-z]{2}_' || p_code || '$'))
+$$;
+revoke all on function api.wa_seen(text, text, boolean, boolean, text) from public;
+grant execute on function api.wa_seen(text, text, boolean, boolean, text) to leads_anon;
+grant update (wa_said) on api.leads to leads_reader;
+notify pgrst, 'reload schema';

@@ -37,6 +37,7 @@ import engine  # noqa: E402
 import memory  # noqa: E402
 import nudge  # noqa: E402
 import times  # noqa: E402
+import wa_status  # noqa: E402
 
 TOKEN = os.environ.get("HADI_TOKEN", "")
 ALLOW = {s.strip() for s in os.environ.get("HADI_ALLOW_SENDERS", "").split(",") if s.strip()}
@@ -152,6 +153,8 @@ def handle(body, llm_factory=None):
             _last_text.clear()
         _last_text[key] = (digest, now)
         out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory, lead=body.get("lead"), name=str(body.get("name") or "")[:60])
+    st, wa = out["state"], channel == "wa"
+    wa_status.note(st.get("who") or memory.who(engine.own_phone(body.get("lead")) if wa else None), st.get("code"), wrote=wa, answered=wa and bool(out["replies"]), said=st.get("change_said"))
     handoff = False
     for ev in out["events"]:
         if ev.get("type") == "handoff":
@@ -176,6 +179,8 @@ def handle_followup(body):
     with chat_lock(channel + ":" + sender):
         # "round": "nudge" = twelve hours after their last message, someone who did not finish signing up
         text = (engine.nudge if body.get("round") == "nudge" else engine.followup)(channel, sender, lead=body.get("lead"))
+    if text and channel == "wa":
+        wa_status.note(memory.who(engine.own_phone(body.get("lead"))), None, answered=True)
     # same shape as /reply, so the provider can hand the text to the same sending steps; "followup": "0" ends the round
     return 200, {"send": "1" if text else "0", "text": text, "menu": "0", "followup": "0"}
 

@@ -1065,6 +1065,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         if turn.get("handoff"):
             st["handoff_note"] = str(turn.get("reason") or "")[:200]
             return hand("escalation", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")
+        if turn.get("change") and st.get("reg_status") is True:
+            st["change_said"] = str(turn["change"]).strip()[:300]  # this turn only: it goes onto the registration, for the team to correct
         if turn.get("unknown"):
             st["unknown"] = text[:300]  # logged for the owner to answer; the chat goes on
         reply = turn["reply"].strip()
