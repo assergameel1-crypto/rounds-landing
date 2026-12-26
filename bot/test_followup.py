@@ -63,7 +63,7 @@ r = say("u", "بدور على مشوار", 0, check=AD, lead=WA); ok("registered
 ok("the campaign answer still needs Manychat's own Phone field", engine.clean_lead(WA) is None)
 # One message, one gender: no masculine word may survive in a line sent to a woman.
 MASC = re.compile(r"خد بالك|(?<!\w)(?:تحب|تسجّل بنفسك|تعمل حاجة|قولّي|اكتبلي|اكتب|محتاج|موافق|معاك|تقدر|متقلقش|لسه عايز|لو سجّلت)(?!\w)")
-lines = [v for v in vars(brain).values() if isinstance(v, str) and "\u0621" <= v[:1] <= "\u064a"] + list(brain.REG_ASK.values()) + list(brain.ASK.values()) + [a for _, a in brain.FAQ] + [engine.CAP_MESSAGE, engine.COMMENT_DM, server.NO_MEDIA]
+lines = [v for v in vars(brain).values() if isinstance(v, str) and "\u0621" <= v[:1] <= "\u064a"] + list(brain.REG_ASK.values()) + list(brain.ASK.values()) + [a for _, a in brain.FAQ] + [engine.CAP_MESSAGE, engine.COMMENT_DM, server.engine.NO_MEDIA]
 left = [(m.group(0), brain.feminine(x)[:70]) for x in lines for m in [MASC.search(brain.feminine(x))] if m]
 ok(f"no masculine word left in {len(lines)} fixed lines sent to a woman", not left, left)
 # Owner, 2026-12-24: no ready-made replies. A father who had just said he would ask his daughter first got the fixed line ten minutes later.

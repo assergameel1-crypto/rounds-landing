@@ -52,11 +52,12 @@ ECHO_SECONDS = 120
 PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
 # A sticker, photo or voice note reaches us as one bare file link and nothing else. Hadi cannot open
 # it, and the model once read a thumbs-up sticker as a question it could not answer and called the
-# team (22 Dec). Stickers and emoji-only messages need no answer; other files get one fixed line.
+# team (22 Dec). Stickers and emoji-only messages need no answer; for anything else Claude is told what
+# happened (engine.WORDLESS) and answers in his own words (owner, 26 Dec: no ready-made replies).
 ATTACHMENT = re.compile(r"https?://\S+")
-NO_MEDIA = "معلش، مش بقدر أشوف صور ولا أسمع ريكوردات هنا. اكتبلي اللي محتاجه وأنا معاك."
+POST_LINK = re.compile(r"^https?://(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|fb\.me|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|threads\.(?:net|com)|x\.com)/", re.I)
 MEDIA_SECONDS = 600
-_last_media = {}  # chat -> when NO_MEDIA was last said (memory only)
+_last_media = {}  # chat -> when a message without words was last answered (memory only)
 LOST_WAIT = 6  # seconds
 
 
@@ -103,6 +104,15 @@ def lost(channel, sender, body):
     return {"text": text, "replies": [text], "handoff": False, "menu": "0", "followup": "0"}
 
 
+def wordless(channel, sender, body, kind, llm_factory=None, only_new=False):
+    """A post, photo or voice note with no words -> the answer Claude writes, in the shape of /reply."""
+    phone = engine.own_phone(body.get("lead"))
+    found = engine.is_registered(None, phone) if phone else None
+    with chat_lock(channel + ":" + sender):
+        out = engine.wordless(channel, sender, kind, llm_factory=llm_factory, name=str(body.get("name") or "")[:60], found=found, only_new=only_new)
+    return {"text": "\n\n".join(out["replies"]), "replies": out["replies"], "handoff": False, "menu": "1" if out["menu"] else "0", "followup": "0"}
+
+
 def handle(body, llm_factory=None):
     """The whole request as a function, so the tests can call it without a socket."""
     channel, sender, text = str(body.get("channel", "")), str(body.get("sender", "")).strip(), body.get("text")
@@ -112,6 +122,12 @@ def handle(body, llm_factory=None):
         return 400, {"error": "bad request"}
     text = text.strip()
     silent = {"text": "", "replies": [], "handoff": False, "menu": "0", "followup": "0"}
+    if body.get("event") == "new_contact":
+        # Instagram: a post shared with us and no words opens a chat but starts no automation at the provider, so the
+        # provider's «New contact» rule calls us a minute later. Whoever did write has been answered by then: silence.
+        if channel == "wa" or (ALLOW and channel not in OPEN and sender not in ALLOW):
+            return 200, silent
+        return 200, wordless(channel, sender, body, engine.SHARED, llm_factory, only_new=True)
     if not text or PLACEHOLDER.fullmatch(text):  # no customer text: a message we sent ourselves, or a first message whose text was lost
         return 200, lost(channel, sender, body) or silent
     if PAIR and len(PAIR) >= 8 and text.lower() == PAIR:
@@ -136,7 +152,7 @@ def handle(body, llm_factory=None):
         if len(_last_media) > 5000:
             _last_media.clear()
         _last_media[key] = now
-        return 200, {"text": NO_MEDIA, "replies": [NO_MEDIA], "handoff": False, "menu": "0", "followup": "0"}
+        return 200, wordless(channel, sender, body, engine.SHARED if POST_LINK.match(text) else engine.FILE, llm_factory)
     with chat_lock(channel + ":" + sender):
         # A message the team sends from the WhatsApp app also fires the automation, carrying the customer's
         # previous text again. Long texts are not repeated word for word by accident; short answers can be.
