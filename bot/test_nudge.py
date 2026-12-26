@@ -67,5 +67,24 @@ engine.reply("wa", "z", "بدور على مشوار", llm_factory=lambda h: None
 nudge.prepare(23, writer(TEXT))
 code, out = server.handle_followup({"channel": "wa", "sender": "z", "lead": WA, "round": "nudge"})
 ok("through the provider's door", code == 200 and out["send"] == "1" and out["text"] == TEXT, out)
+
+# 26 Dec 2026: nine waits of one person ended together at 9:00 and the same text went out nine times, because the
+# provider keeps the answer in one field per person. The provider's side, as it works there:
+from threading import Thread
+def provider(who, gaps):
+    field, sent = {}, []
+    def run(gap):
+        time.sleep(gap)
+        out = server.handle_followup({"channel": "wa", "sender": who, "lead": WA, "round": "nudge"})[1]
+        if out["text"]: field["t"] = out["text"]  # an empty value does not overwrite
+        time.sleep(0.4)
+        if field.get("t"):
+            sent.append(field["t"]); time.sleep(1.0); field.pop("t", None)
+    ts = [Thread(target=run, args=(g,)) for g in gaps]; [t.start() for t in ts]; [t.join() for t in ts]
+    return sent
+def ready(who):
+    engine.reply("wa", who, "بدور على مشوار", llm_factory=lambda h: None, now=time.time() - 3600, check=lambda c, p: False); nudge.prepare(23, writer(TEXT))
+ready("n1"); got = provider("n1", [i * 0.03 for i in range(9)]); ok("nine waits ending together: one message", got == [TEXT], len(got))
+ready("n2"); got = provider("n2", [0, 0.8, 1.9, 3.5, 5.5, 6.5, 9]); ok("spread over some seconds: still one", got == [TEXT], len(got))
 engine.is_registered = real
 print("FAILED" if fails else "all passed", fails or ""); sys.exit(bool(fails))

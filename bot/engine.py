@@ -592,7 +592,7 @@ def nudge(channel, sender, lead=None, now=None, check=None, llm_factory=None):
     else:
         text = ready["text"] if ready else ""
         if not ready and memory.calls_today(now) < MAX_MODEL_CALLS_PER_DAY:
-            text = nudge_text(st, history, llm_factory, timeout=8) or ""
+            text = nudge_text(st, history, llm_factory, timeout=6) or ""
             memory.count_call(now, 1)
         conv["nudged"] = now  # asked once, whatever he decided
         if text:

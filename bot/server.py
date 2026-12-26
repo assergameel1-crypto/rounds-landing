@@ -82,6 +82,25 @@ def chat_lock(key):
         return _locks.setdefault(key, Lock())
 
 
+TOGETHER = 2.5  # seconds without another call for the same person before we speak
+SHOWN = 6  # seconds the provider needs to send a text and empty the field it sits in
+_calls, _given = {}, {}  # chat -> number of the latest call; chat -> when it was last given a text (memory only)
+
+
+def last_of_the_burst(key):
+    """The provider starts one wait per message, and every wait that ends at night comes back at 9:00 together. All of a
+    person's calls share one text field over there, so on 26 Dec one text answered to the first call was sent by all nine.
+    Only the last call of a burst may speak: the earlier ones are let go, empty-handed, as soon as a newer one arrives."""
+    with _locks_guard:
+        if len(_calls) > 5000:
+            _calls.clear()
+        mine = _calls[key] = _calls.get(key, 0) + 1
+    end = time.time() + TOGETHER
+    while _calls.get(key) == mine and time.time() < end:
+        time.sleep(0.05)
+    return _calls.get(key) == mine
+
+
 def lost(channel, sender, body):
     """An event with no text in a WhatsApp chat where nothing was ever said. -> the hello to send, or None for silence.
 
@@ -192,9 +211,18 @@ def handle_followup(body):
         return 400, {"error": "bad request"}
     if ALLOW and channel not in OPEN and sender not in ALLOW:
         return 200, {"send": "0", "text": "", "menu": "0", "followup": "0"}
-    with chat_lock(channel + ":" + sender):
+    key = channel + ":" + sender
+    if not last_of_the_burst(key):
+        return 200, {"send": "0", "text": "", "menu": "0", "followup": "0"}
+    with chat_lock(key):
         # "round": "nudge" = twelve hours after their last message, someone who did not finish signing up
         text = (engine.nudge if body.get("round") == "nudge" else engine.followup)(channel, sender, lead=body.get("lead"))
+        if text:
+            if len(_given) > 5000:
+                _given.clear()
+            _given[key] = time.time()
+    if not text:  # a late call must not find the text of the one before it still in the field
+        time.sleep(max(0, min(SHOWN, _given.get(key, 0) + SHOWN - time.time())))
     if text and channel == "wa":
         wa_status.note(memory.who(engine.own_phone(body.get("lead"))), None, answered=True)
     # same shape as /reply, so the provider can hand the text to the same sending steps; "followup": "0" ends the round
