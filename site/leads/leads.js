@@ -335,7 +335,7 @@
         <div class="line"><span class="line-a">${place(x.from_place, x.fromA)}</span><span class="line-t" aria-hidden="true"></span><span class="sr">إلى</span><span class="line-b">${place(x.to_place, x.toA)}</span></div>
         <div class="p-times">${ic('clock', 16)}${time('بيخرج', x.depart_time)}${time('بيرجع', x.return_time)}</div>${x.noTime && x.times_said ? `<p class="said">قال: ${esc(x.times_said)}</p>` : ''}${said}${hasWa ? `
         <div><span class="tag ${wa[0]}">${ic('chat', 15)}${wa[1]}</span></div>` : ''}
-        <div class="p-follow"><label class="check"><input type="checkbox" ${x.contacted_at ? 'checked' : ''} data-act="contacted"><span>كلمته بنفسي</span></label><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></div>
+        <div class="p-follow"><label class="check"><input type="checkbox" ${x.contacted_at ? 'checked' : ''} data-act="contacted"><span>${w ? 'كلمتها' : 'كلمته'} بنفسي</span></label><input type="text" maxlength="500" value="${esc(x.notes || '')}" placeholder="اكتب ملاحظة" aria-label="ملاحظة عن ${esc(x.name)}" data-act="note"></div>
         <div class="p-foot"><bdi class="num">${esc(x.phone)}</bdi><span>${dayAr(x.day)}، <bdi class="num">${cairoStamp(x.created_at).slice(11)}</bdi></span><span>${x.refBy ? `دعوة من ${esc(x.refBy)}` : x.ch === 'meta' ? `إعلان ${esc(adName(x.source))}` : esc(CH[x.ch])}</span></div>
       </li>`;
     }).join('');
