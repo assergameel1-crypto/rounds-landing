@@ -246,4 +246,20 @@ if os.path.isdir(site):
     y, mo, dd = brain.POLICY_VERSION.split("-"); shown = f"آخر تحديث: {int(dd)} {MONTHS[int(mo) - 1]} {y}"
     pages = [open(os.path.join(site, x, "index.html"), encoding="utf-8").read() for x in ("privacy", "terms")]
     ok("the policy version kept with a consent is the published one", all(shown in x for x in pages) and f"POLICY_VERSION = '{brain.POLICY_VERSION}'" in open(os.path.join(site, "main.js"), encoding="utf-8").read(), shown)
+# 27 Dec 2026, the same real chat: the WhatsApp name was a woman's and the name typed a man's. Hadi wrote «ذكر» on his own.
+def from_profile(profile, msgs):
+    st, log, saved = brain.new_state(), [], []
+    for m in msgs:
+        st["own_phone"] = "01012345678"
+        out, st = brain.handle(m, st, "wa", None, lambda p: saved.append(p) or "ok", name=profile)
+        log.append(out)
+    return st, log, saved
+st, log, saved = from_profile("Sumaya", him)
+ok("the profile name and the typed name disagree: asked", log[-1] == [brain.REG_ASK["gender"]], log[-1])
+st, log, saved = from_profile("Sumaya", him + ["انثى", "موافقة"])
+ok("and her answer is what is saved", saved and saved[0]["gender"] == "female", saved)
+st, log, saved = from_profile("Mohamed Ali", him)
+ok("they agree: not asked", st["reg"]["stage"] == "consent", log[-1])
+st, log, saved = from_profile("🌸", him)
+ok("a profile name that says nothing changes nothing", st["reg"]["stage"] == "consent", log[-1])
 print("FAILS", fails)
