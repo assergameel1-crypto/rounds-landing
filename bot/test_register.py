@@ -176,8 +176,49 @@ st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", "01112345678", 
 ok("another number written at the last step is the one saved", saved and saved[0]["phone"] == "01112345678" and "الواتساب ده" not in log[-2][1], (log[-2], saved))
 st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", "لا رقم تاني", "01112345678", "موافقة"])
 ok("«another number»: asked for it, then saved with it", log[-3] == [brain.REG_ASK["phone"]] and saved and saved[0]["phone"] == "01112345678", (log[-3:], saved))
-st, log, saved = own(start + ["رحاب سعيد", "22/04/1980", "لا"])
-ok("«لا» is still a refusal: nothing saved", not saved and st["reg"] is None, log[-1])
+# Owner, 2026-12-27, on a real chat: «هسجّلك «ذكر»» was said to a woman; her «لا» was about that word, and Hadi dropped the registration.
+him = start + ["محمد سعيد", "22/04/1980"]  # the name says a man; the person writing is a woman
+st, log, saved = own(him + ["لا"])
+ok("a bare «لا» at the last step is asked about, not taken as a refusal", not saved and st["reg"] and "«ذكر» غلط" in log[-1][0] and "مش هسجّلك" not in log[-1][0], log[-1])
+for word in ["انثى", "ايوه", "اه غلط", "انا بنت", "أنا ست", "لا انا بنت مش ولد"]:
+    st, log, saved = own(him + ["لا", word, "موافقة"])
+    ok(f"then «{word}»: put right, and saved as a woman", len(saved) == 1 and saved[0]["gender"] == "female" and "صلّحتها" in log[-2][0] and "«ذكر»" not in log[-2][1] and "اكتبي" in log[-2][1], (log[-2], saved))
+for word in ["مش ذكر", "لا مش ذكر", "لا انا ست", "انا مش راجل", "لا انا بنت مش ولد", "انسة", "النوع غلط انا انثى"]:
+    st, log, saved = own(him + [word, "موافقة"])
+    ok(f"«{word}» straight away: put right", len(saved) == 1 and saved[0]["gender"] == "female" and "صلّحتها" in log[-2][0], (log[-2], saved))
+for words in (["لا", "لا"], ["لا", "مش موافقة"], ["مش موافق"], ["لا شكرا"], ["لا مش عايز"], ["لا مش موافقة"]):
+    st, log, saved = own(him + words)
+    ok(f"{words}: a refusal, nothing saved", not saved and st["reg"] is None and "مش هسجّلك" in log[-1][0], log[-1])
+st, log, saved = own(him + ["لا", "موافق"])
+ok("«لا», then a clear «موافق»: saved as it was", len(saved) == 1 and saved[0]["gender"] == "male", saved)
+st, log, saved = own(him + ["لا", "ايوه"])
+ok("«ايوه» to that question never counts as consent", not saved and st["reg"]["stage"] == "consent", (saved, st["reg"]))
+st, log, saved = own(start + ["نور سعيد", "22/04/1980", "انثى", "لا"])
+ok("only the number was ours: the question is about the number", "الرقم غلط" in log[-1][0] and not saved, log[-1])
+st, log, saved = own(start + ["نور سعيد", "22/04/1980", "انثى", "لا", "ايوه", "01112345678", "موافقة"])
+ok("and the right number is taken", saved and saved[0]["phone"] == "01112345678", (log[-3:], saved))
+st, log, saved = own(start + ["نور سعيد", "22/04/1980", "انثى", "01012345678", "لا"], phone=None)
+ok("nothing filled in by us: «لا» is a refusal", not saved and st["reg"] is None, log[-1])
+
+
+def fixing(words, fix, after="موافقة"):  # Claude read the correction out of a sentence
+    st, log, saved = brain.new_state(), [], []
+    for m in him + [words] + ([after] if after else []):
+        st["own_phone"] = "01012345678"
+        llm = (lambda t, s: {"reply": "معلش، هصلّحها.", "handoff": False, "step": "talk", "says_registered": False, "fix": fix}) if m == words else None
+        out, st = brain.handle(m, st, "wa", llm, lambda p: saved.append(p) or "ok")
+        log.append(out)
+    return st, log, saved
+st, log, saved = fixing("لا انا سميه مش محمد", {"name": "سمية سعيد", "gender": None})
+ok("«لا انا سميه»: her name, and the gender that came from the wrong name", len(saved) == 1 and saved[0]["name"] == "سمية سعيد" and saved[0]["gender"] == "female" and "صلّحتها" in log[-2][0], (log[-2], saved))
+st, log, saved = fixing("لا التاريخ غلط ده 5/10/2000", {"birth": "5/10/2000"})
+ok("a wrong birth date is put right", saved and saved[0]["birth_date"] == "2000-10-05", (log[-2], saved))
+st, log, saved = fixing("لا في حاجة مش مظبوطة", {}, after=None)
+ok("something is wrong but not what: Claude's reply goes out, the registration stays open, nothing is saved", not saved and st["reg"]["stage"] == "consent", log[-1])
+st, log, saved = fixing("معلش التاريخ 5/10/2015", {"birth": "5/10/2015"}, after=None)
+ok("a corrected date under 18 stops there", not saved and st["stopped"], log[-1])
+for said, name in [("سميّة محمد", "سمية محمد"), ("م/ سمية", "م سمية"), ("انا اسمي سمية احمد", "سمية احمد"), ("مدام سمية", "مدام سمية")]:
+    ok(f"«{said}» is a name, and a woman's", brain.read_name(said) == name and brain.name_gender(name) == "f", (brain.read_name(said), brain.name_gender(name)))
 st, log, saved = own(start + ["نور سعيد", "22/04/1980"])
 ok("a name both carry is still asked", log[-1] == [brain.REG_ASK["gender"]], log[-1])
 st, log, saved = own(start + ["رحاب سعيد", "22/04/1980"], phone=None)

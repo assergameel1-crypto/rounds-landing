@@ -329,7 +329,7 @@ hamdy hamada hamed fawzy fares faris fahmy ezz eyad emad emam ebrahim david bass
 mark marco nasser medhat mamdouh taha tawfik safwat sobhy sabry salem saleh selim soliman shawky noureldin haitham hatem ihab ismail ismael khalil maher mansour mohab moussa nagy othman
 omer radwan romany shehab tony younis younes zakaria mohamad mouhamed eissa""").split())
 # Names that both carry, or that are written the same for both, stay out: نور، رضا، آلاء / علاء in Latin letters (alaa)، احسان، وسام، نهاد، جهاد.
-TITLES = set("د م دكتور دكتوره مهندس مهندسه استاذ استاذه dr eng mr mrs ms".split())  # «د احمد»: the name is the next word
+TITLES = set("د م دكتور دكتوره مهندس مهندسه استاذ استاذه مدام انسه السيده السيد الحاج الحاجه حاج حاجه dr eng mr mrs ms miss".split())  # «د احمد»: the name is the next word
 
 
 def name_gender(name):
@@ -391,7 +391,6 @@ EITHER = rx("اي حاجه", "اي واحده", "اي طريقه", "اي حل", 
 YES = rx("~^(?:انا )?(?:موافق|موافقه|اوافق|اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|نعم)(?: .*)?$")
 TROUBLE = rx("مش راضي", "مش بيفتح", "مبيفتحش", "مش شغال", "مش عارف", "مشكله", "بيعلق", "واقف", "ايرور", "error", "مش بيكمل", "مش قادر")
 RETRY_WITHIN = 2  # seconds: the channel gives up on us after 10, so only a quick refusal is worth a second try
-NO = rx("مش موافق", "غير موافق", "~^(?:لا|لأ|no)(?: .*)?$")
 MALE = rx("~^(?:ذكر|راجل|رجل|ولد|male|m)$")
 FEMALE = rx("~^(?:انثي|انثى|بنت|ست|سيده|انسه|female|f)$")
 
@@ -431,7 +430,8 @@ def read_phone(f):
 
 
 def read_name(text):
-    n = re.sub(r"\s+", " ", re.sub(r"^(?:انا|أنا|اسمي|إسمي)\s+", "", text.strip(" .،,!"))).strip()
+    text = re.sub(r"[\u064b-\u0652\u0640]", "", re.sub(r"[./،,!_-]", " ", text))  # «سميّة», «م/ سمية»
+    n = re.sub(r"\s+", " ", re.sub(r"^\s*(?:(?:انا|أنا|(?:ال)?[اإ]سم[يى]?)\s+)+", "", text)).strip()
     return n if 2 <= len(n) <= 80 and len(n.split()) <= 5 and re.fullmatch(r"[^\W\d_]+(?: [^\W\d_]+)*", n) else None
 
 
@@ -596,10 +596,10 @@ def plain_answer(stage, text, f):
         return bool(read_name(text)) and not NOT_NAME.search(f) and not POINTS.search(f)
     if stage == "gender":
         return bool(MALE.search(f) or FEMALE.search(f))
-    if stage in ("phone", "consent") and (FIX_GENDER.search(f) or (stage == "consent" and (OTHER_PHONE.search(f) or read_phone(f)))):
+    if stage in ("phone", "consent") and (fix_gender(f) or (stage == "consent" and (OTHER_PHONE.search(f) or read_phone(f)))):
         return True
     if stage == "consent":  # consent is only ever a clear, short yes or no in their own words
-        return len(f.split()) <= 3 and bool(YES.search(f) or NO.search(f)) and not re.search(r"(?:^|\s)(?:بس|لحظه|ثواني|استني|ليه|لو|لما)(?:\s|$)", f)
+        return len(f.split()) <= 3 and bool(YES.search(f) or BARE_NO.search(f) or REFUSES.search(f)) and not re.search(r"(?:^|\s)(?:بس|لحظه|ثواني|استني|ليه|لو|لما)(?:\s|$)", f)
     if stage == "birth":
         return bool(read_birth(f))
     return len(re.sub(r"\D", "", f)) >= 8 or bool(SAME_PHONE.search(f))  # phone: a wrong one is answered by the step itself
@@ -608,13 +608,37 @@ def plain_answer(stage, text, f):
 # Owner, 2026-12-24, on a real chat: «رحاب» was asked «ذكر ولا أنثى؟», twice, by a Hadi already saying «اكتبيه» to her,
 # and then for the number she was writing from: «مش عاوزين غباوة». What is already clear is not asked. It is said back in
 # the last step instead, where one word puts it right. The names list agreed with all 591 registrations it covers.
-FIX_GENDER = re.compile(r"^(?:(?:لا|لأ|انا|غلط|مش صح) )*(ذكر|راجل|رجل|ولد|انثي|بنت|ست|سيده|انسه)$")
+GENDER_WORDS = {**dict.fromkeys("ذكر راجل رجل ولد شاب".split(), "male"), **dict.fromkeys("انثي انثه بنت ست سيده انسه مدام واحده".split(), "female")}
+SMALL_WORDS = set("لا لأ انا غلط مش صح اصلا بس يا فندم و ده دي ايه معلش سوري اه ايوه عشان لان انتي انت النوع الجنس no".split())
+
+
+def fix_gender(f):
+    """«لا ذكر», «انا بنت مش ولد», «مش ذكر» -> "male" / "female". Any word beyond these: None, and Claude reads it."""
+    yes, no, words = set(), set(), f.split()
+    for i, w in enumerate(words):
+        g = GENDER_WORDS.get(w)
+        if g:
+            (no if i and words[i - 1] in ("مش", "ولا") else yes).add(g)
+        elif w not in SMALL_WORDS and w != "ولا":
+            return None
+    if len(yes) == 1:
+        return yes.pop()
+    return {"male": "female", "female": "male"}[no.pop()] if not yes and len(no) == 1 else None
+
+
+# Owner, 2026-12-27, on a real chat: the last step said «هسجّلك «ذكر»» to a woman and asked for consent in the same message. Her «لا» was
+# about «ذكر»; Hadi took it for a refusal and dropped her registration. A bare no there is asked about once. Only clear words refuse.
+BARE_NO = re.compile(r"^(?:(?:لا|لأ|no|غلط|خطا|مش صح|مش مظبوط|ده غلط|دي غلط)(?: |$))+$")
+REFUSES = rx("مش موافق", "غير موافق", "مش هسجل", "مش هكمل", r"~^(?:لا |لأ )?(?:مش|مو) (?:عايز|عاوز|حابب|حابه|مهتم)\S*(?: (?:اسجل|اكمل|خلاص|شكرا|دلوقتي))*$", "~^(?:لا|لأ|no) (?:شكرا|خلاص|متشكر|متشكره|thanks|thank you)$")
+RIGHT = rx("~^(?:اه|ايوه|ايوا|نعم|صح|بالظبط|بالضبط|اكيد|yes|غلط)(?: .{0,12})?$")
 OTHER_PHONE = rx("رقم تاني", "رقم غير", "غير الرقم", "غيرلي الرقم", "مش الرقم ده", "مش ده الرقم", "الرقم غلط", "الرقم ده غلط", "مش رقمي")
 
 
 def already_known(st, r, key, channel):
     if key == "gender":
         named, heard = r.get("name_g"), st.get("gender")
+        if st.get("gender_sure") and heard:
+            return {"f": "female", "m": "male"}[heard]  # they told us themselves: a name never overrules it
         if named and heard and named != heard:
             return None  # the name and their own words disagree: asked, never guessed
         g = named or (heard if st.get("gender_said") else None)
@@ -624,11 +648,37 @@ def already_known(st, r, key, channel):
     return None
 
 
-def set_gender(st, r, f):
+def set_gender(st, r, g):
     """They corrected it themselves («لا، ذكر»)."""
-    r["gender"] = "male" if MALE.search(FIX_GENDER.search(f).group(1)) else "female"
+    r["gender"] = g
     r["filled"] = [k for k in r.get("filled") or [] if k != "gender"]
     st["gender"], st["gender_said"], st["gender_sure"] = r["gender"][0], True, True
+
+
+def ask_doubt(r):
+    what, right = ("«ذكر»" if r["gender"] == "male" else "«أنثى»", "«أنثى»" if r["gender"] == "male" else "«ذكر»") if r["doubt"] == "gender" else ("الرقم", "الرقم الصح")
+    return f"معلش، قصدك إن {what} غلط؟ لو كده اكتبلي {right} وأصلّحها.\n\nولو مش موافق على التسجيل نفسه، اكتبلي «مش موافق»."
+
+
+def reg_fix(st, fix):
+    """What Claude heard them correct at the last step (their name, birth date or gender). It goes through the same readers, and never counts as consent."""
+    r, done = st["reg"], False
+    n = read_name(str(fix.get("name") or ""))
+    if n and n != r.get("name"):
+        r["name"], r["name_g"], done = n, name_gender(n), True
+        if r["name_g"] and "gender" in (r.get("filled") or []):  # we had read it from the wrong name
+            r["gender"], st["gender"], st["name_g"] = {"f": "female", "m": "male"}[r["name_g"]], r["name_g"], r["name_g"]
+    g = {"ذكر": "male", "انثي": "female"}.get(fold(fix.get("gender")))
+    if g and (g != r.get("gender") or "gender" in (r.get("filled") or [])):
+        set_gender(st, r, g)
+        done = True
+    b = read_birth(fold(str(fix.get("birth") or "").replace("-", "/")))
+    if b and b != r.get("birth"):
+        r["birth"], done = b, True
+    if done:
+        r["tries"] = 0
+        r.pop("doubt", None)
+    return done
 
 
 def reg_ask(st):
@@ -705,28 +755,41 @@ def reg_step(text, f, st, channel, register):
             st["gender"], st["gender_said"], st["gender_sure"] = g[0], True, True
         return advance("gender", g) if g else retry("اكتب «ذكر» أو «أنثى».")
     if stage == "phone":
-        if FIX_GENDER.search(f):
-            set_gender(st, r, f)
+        if fix_gender(f):
+            set_gender(st, r, fix_gender(f))
             return [REG_ASK["phone"]]
         p = read_phone(f) or (st.get("own_phone") if SAME_PHONE.search(f) else None)
         return advance("phone", p) if p else retry("الرقم مش واضح. اكتبه 11 رقم يبدأ بـ 01.")
     if stage == "consent":
-        fix, digits = FIX_GENDER.search(f), len(re.sub(r"\D", "", f)) >= 8
+        fix, digits = fix_gender(f), len(re.sub(r"\D", "", f)) >= 8
+        doubt = r.pop("doubt", None)  # we asked what their «لا» was about
+        if doubt == "gender" and not fix and RIGHT.search(f):
+            fix = "female" if r["gender"] == "male" else "male"
+        elif doubt == "phone" and not digits and RIGHT.search(f):
+            r["filled"], r["stage"] = [k for k in r.get("filled") or [] if k != "phone"], "phone"
+            return [REG_ASK["phone"]]
         if fix or digits or OTHER_PHONE.search(f):  # what we filled in ourselves is put right here
             key = "gender" if fix else "phone"
             r["filled"] = [k for k in r.get("filled") or [] if k != key]
             if fix:
-                set_gender(st, r, f)
+                set_gender(st, r, fix)
             elif read_phone(f):
                 r["phone"] = read_phone(f)
             else:
                 r["stage"] = "phone"
                 return [REG_ASK["phone"]]
             return ["تمام، صلّحتها 👌", reg_ask(st)]
-        if NO.search(f):
+        if BARE_NO.search(f) and not doubt and r.get("filled"):
+            r["doubt"] = "gender" if "gender" in r["filled"] else "phone"
+            return [ask_doubt(r)]
+        if REFUSES.search(f) or BARE_NO.search(f):
             return done("تمام، من غير موافقتك مش هسجّلك. لو غيّرت رأيك، " + link_line(channel))
         if not YES.search(f):
             return retry("لو موافق اكتب «موافق».")
+        r["phone"] = r.get("phone") or st.get("own_phone")
+        if not r["phone"]:
+            r["stage"] = "phone"
+            return [REG_ASK["phone"]]
         who = first_name(r.get("name"))
         row = reg_payload(st, channel)
         try:
@@ -1082,6 +1145,11 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             got = reg_step(answer, fold(answer), st, channel, register)
             if got is not None:
                 return out + ([no_question(reply)] if "؟" in text or "?" in text else []) + got, st
+        if stage == "consent" and isinstance(turn.get("fix"), dict) and reg_fix(st, turn["fix"]):
+            if not is_adult(st["reg"]["birth"]):
+                st["reg"], st["stopped"] = None, True
+                return out + ["شكراً لاهتمامك. راوندز لسن 18 سنة أو أكتر بس."], st
+            return out + ["تمام، صلّحتها 👌", reg_ask(st)], st
         missing = next((k for k in ORDER if not s.get(k)), None)
         again_here = step == "register_here" and st.get("reg_status") is False  # said he had registered, it is not there, and he agrees to do it here
         if (turn.get("says_registered") and not again_here) or st.get("reg_status") is True:
