@@ -270,6 +270,8 @@ def hear_name(st, name, typed=False):
     g = name_gender(name)
     if not g or st.get("gender_sure") or (st.get("name_g") and not typed):
         return
+    if typed and st.get("name_g") and st["name_g"] != g and not st.get("gender_said"):
+        st["names_differ"] = True  # a man's name typed from «Sumaya»'s WhatsApp (real chat, 27 Dec 2026): someone else's phone, or a slip
     st["name_g"] = g
     if not st.get("gender_said"):
         st["gender"] = g
@@ -308,7 +310,7 @@ nermeen nermin karima laila lina farah samar hanan hend neama passant
 تسنيم تغريد تهاني جودي جومانا حنين خديجه دنيا ديما رحمه رزان رقيه رغد روضه ريماس ريتاج زهره زهراء زينه سالي سجده سعاد سعديه سميره سناء سندس سهير سهيله سوزان شاهندا شروق شهيره
 صابرين صفيه عاليه عائشه عايده فاتن فايزه فاديه فيروز فريده كاميليا كوثر لبني لطيفه ليليان ماجده مادونا مارتينا مارينا ماري مشيره منار مهره مياده ميرنا ميريهان ناهد نبيله نجوي نرجس
 نسرين نشوي نعيمه نوال نيره نيفين هانيا هويدا وداد ياسمينا يسرا يسريه رويدا رؤي
-zainab veronia veronica somaya sohaila soha shereen sherin sherine sahar mirna mennatuallah menatallah menna menan hanaa haidy hadeer ghadeer gehan jehan jihan basmala asma alyaa alya aliaa
+zainab veronia veronica somaya sumaya sumayya somayya soumaya somia sumaia sohaila soha shereen sherin sherine sahar mirna mennatuallah menatallah menna menan hanaa haidy hadeer ghadeer gehan jehan jihan basmala asma alyaa alya aliaa
 amal amany amina omnia may mai nadia nahed nevine neveen nivine inji engy ingy enas inas ebtesam tasneem tasnim rahma salwa abeer hayam marina martina mary maria merna mirette lobna loubna
 nagwa naglaa nagla nesma nesreen nourhane nouran noran nada sally suzan shahenda shorouk yomna youmna manar randa rasha roqaya rokaya hanin haneen fayrouz feryal dalal donia dunia carol
 caroline karoline christina christine sandra yasmeen yasmina kenzy farida heidi huda soad samira samia sanaa wafaa""").split())
@@ -639,7 +641,7 @@ def already_known(st, r, key, channel):
         named, heard = r.get("name_g"), st.get("gender")
         if st.get("gender_sure") and heard:
             return {"f": "female", "m": "male"}[heard]  # they told us themselves: a name never overrules it
-        if named and heard and named != heard:
+        if st.get("names_differ") or (named and heard and named != heard):
             return None  # the name and their own words disagree: asked, never guessed
         g = named or (heard if st.get("gender_said") else None)
         return {"f": "female", "m": "male"}.get(g)
