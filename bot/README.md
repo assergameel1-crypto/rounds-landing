@@ -28,7 +28,8 @@ not a decision); channel adapters.
 `POST /hadi/comment` with `{"channel": "fb" | "ig", "sender": "<contact id>", "text": "<the comment>"}` returns what to do with
 one public comment: `reply` ("1"/"0") with `text`, `like` ("1"/"0"), and `dm` ("1"/"0") with `dm_text` when the person should also
 get a private message. Hadi reads the comment himself (same persona and facts): a real question gets a short public answer, a kind
-word or a contest guess gets a like, abuse or a complaint gets nothing in public and a line in `handoffs.jsonl`. Every decision is
+word or a contest guess gets a like, a complaint gets nothing in public and a line in `handoffs.jsonl`, a plain insult is hidden
+and written there with its comment id (blocking and deleting are done by hand: Meta does not tell us the author). Every decision is
 appended to `comments.jsonl` in the data folder (the comment and the action, no name and no id) for the QA review.
 
 Handover rule of 2026-12-23 (owner): Hadi answers everything himself. He hands over, and is then quiet, only when the person asks

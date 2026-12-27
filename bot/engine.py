@@ -241,7 +241,7 @@ COMMENT_TOOL = {
     "input_schema": {
         "type": "object",
         "properties": {
-            "action": {"type": "string", "enum": ["reply", "like", "none", "handoff"]},
+            "action": {"type": "string", "enum": ["reply", "like", "none", "handoff", "hide"]},
             "reply": {"type": ["string", "null"], "description": "الرد العام لو action = reply: جملة أو اتنين بالمصري. غير كده null."},
             "dm": {"type": "boolean", "description": "true لو الشخص واضح إنه مهتم يسجّل أو عايز تفاصيل تخص مشواره، فادعيه في الرد يبعتلنا رسالة"},
             "reason": {"type": ["string", "null"], "description": "سبب التحويل للفريق في جملة، لو action = handoff"},
@@ -257,7 +257,9 @@ COMMENT_TASK = (
     "(نفس الناس ونقطة الالتقاء والميعاد) بدل التدوير كل يوم، من غير ذكر اسم أي تطبيق. لو الإجابة مش عندك: قول له يبعتلنا رسالة على الصفحة، ومتخمّنش.\n"
     "- like: كلام حلو، تشجيع، دعاء، تخمين لسعر الاشتراك (المسابقة)، ضحكة، أو منشن لصاحب. من غير رد. متأكدش ومتنفيش أي رقم حد خمّنه.\n"
     "- none: كلام مالوش علاقة براوندز، إعلان لحاجة تانية، أو مش مفهوم.\n"
-    "- handoff: شتيمة، اتهام، شكوى، كلام عن خطر أو حادثة، أو أي حاجة حساسة. من غير رد عام، والفريق يتصرف. متجادلش حد في العلن.\n\n"
+    "- hide: شتيمة أو إهانة أو تريقة جارحة علينا أو على الفكرة أو على الناس، مفيهاش سؤال ولا سبب ولا مشكلة حصلت. التعليق بيتخفي وصاحبه بيتعمله بلوك، "
+    "فاختارها لما الإهانة تكون واضحة بس. رأي سلبي من غير إهانة، اعتراض، شك، سؤال ناشف، أو هزار خفيف: مش hide.\n"
+    "- handoff: اتهام، شكوى (حتى لو بعصبية)، كلام عن خطر أو حادثة، أو أي حاجة حساسة، ولو محتار بينها وبين hide اختار handoff. من غير رد عام، والفريق يتصرف. متجادلش حد في العلن.\n\n"
     "لو الشخص واضح إنه مهتم يسجّل أو عايز حاجة تخص مشواره هو: dm = true، وجاوبه، وقوله بكلامك يبعتلنا رسالة على الصفحة وانت تكمل معاه. "
     "مفيش رسالة بتتبعت له لوحدها، فممنوع تقول «هبعتلك» أو «هنكلمك في الخاص» أو «شوف الرسايل».\n"
     "ممنوع في الرد العام: أسعار، تواريخ، وعود إنه هيلاقي حد، بيانات شخصية، أسماء تطبيقات تانية، وأي لينك غير rounds-eg.com. "
@@ -320,8 +322,8 @@ def comment(channel, sender, text, llm_factory=None, now=None):
     if called["n"]:
         memory.count_call(now, called["n"])
     events = []
-    if out["action"] == "handoff":
-        events.append({"type": "handoff", "reason": "comment", "channel": channel, "sender": sender, "last_message": text[:300],
+    if out["action"] in ("handoff", "hide"):
+        events.append({"type": "handoff", "reason": "insult" if out["action"] == "hide" else "comment", "channel": channel, "sender": sender, "last_message": text[:300],
                        "summary": [f"تعليق عام على {CHANNELS.get(channel, channel)} محتاج حد من الفريق.", f"التعليق: «{text[:200]}»", "هادي ما ردش عليه في العلن."]})
     dm_text = ""
     if out["dm"] and sender:
