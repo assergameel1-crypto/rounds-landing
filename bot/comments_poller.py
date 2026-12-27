@@ -3,8 +3,9 @@
 The messaging provider can only post one fixed public reply under every comment, so the comments are read
 straight from Meta instead: every two minutes this looks at the newest comments on the Rounds Facebook Page
 (and Instagram account, when its id is set), asks engine.comment() what to do with each new one, and does
-it: a short public answer, a like, or nothing. Abuse and complaints are never answered in public; they are
-written to handoffs.jsonl for the team.
+it: a short public answer, a like, or nothing. Complaints are never answered in public; they are written to
+handoffs.jsonl for the team. A plain insult is hidden at once (owner, 2026-12-27) and written there too with the
+comment's id: Meta does not tell us who wrote it, so the block and the deletion are done by hand on the Page.
 
     HADI_COMMENTS_MODE   off (default) | dry | live      dry decides and logs but posts nothing
     HADI_FB_PAGE_ID      the Page id
@@ -37,6 +38,7 @@ POSTS = int(os.environ.get("HADI_COMMENTS_POSTS", "15"))  # how many of the newe
 ALL_POSTS, DEEP_EVERY = 100, 15  # with five to seven posts a day, older ones are looked at too: every 15th pass (half an hour)
 MAX_ACTIONS_PER_RUN = int(os.environ.get("HADI_COMMENTS_MAX_PER_RUN", "10"))
 MAX_REPLIES_PER_DAY = int(os.environ.get("HADI_COMMENTS_MAX_REPLIES_PER_DAY", "150"))
+MAX_HIDDEN_PER_DAY = 15  # more insults than this in a day is unusual: the rest wait for the team
 OWN_MARKS = ("rounds-eg.com", "جبريا للتكنولوجيا")  # our own link and credit comments are never answered
 
 
@@ -209,6 +211,9 @@ def act(call, c, decision):
     through (the reply itself is already posted then, so that is not treated as a failed comment)."""
     fb = c["channel"] == "fb"
     like = (lambda: call("POST", f"{c['id']}/likes")) if fb else (lambda: call("POST", f"{IG}/likes", {"comment_id": c["id"]}))
+    if decision["action"] == "hide":
+        call("POST", c["id"], {"is_hidden": "true"} if fb else {"hide": "true"})
+        return ""
     if decision["action"] == "like":
         like()
         return ""
@@ -235,7 +240,7 @@ def run_once(call=graph, now=None, mode=None, llm_factory=None, limit=None):
     st = load_state(now)
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
     if st["day"] != day:
-        st["day"], st["replies_today"] = day, 0
+        st["day"], st["replies_today"], st["hidden_today"] = day, 0, 0
     found = (fb_comments(call, limit) if PAGE else []) + (ig_comments(call, limit) if IG else [])
     fresh = sorted((c for c in found if c["id"] not in st["seen"] and c["at"] >= st["since"]), key=lambda c: c["at"])
     done, actions = [], 0
@@ -250,20 +255,24 @@ def run_once(call=graph, now=None, mode=None, llm_factory=None, limit=None):
         d = dict(d, dm=False, dm_text="")  # the private follow-up belongs to the messaging provider, not to this
         if d["action"] == "reply" and st["replies_today"] >= MAX_REPLIES_PER_DAY:
             d = dict(d, action="none", text="", capped=True)
+        if d["action"] == "hide" and st.get("hidden_today", 0) >= MAX_HIDDEN_PER_DAY:  # something is off: the team looks first
+            d = dict(d, action="handoff", capped=True)
         error, like_error = "", ""
-        if mode == "live" and d["action"] in ("reply", "like"):
+        if mode == "live" and d["action"] in ("reply", "like", "hide"):
             try:
                 like_error = act(call, c, d)
             except Exception as e:  # one failed comment must not stop the rest
                 error = str(e)[:120]
-        if d["action"] in ("reply", "like"):
+        if d["action"] in ("reply", "like", "hide"):
             actions += 1
+            st["hidden_today"] = st.get("hidden_today", 0) + (d["action"] == "hide" and not error)
             st["replies_today"] += d["action"] == "reply" and not error
         for ev in d.get("events", []):
             if ev.get("type") == "handoff":
                 with (Path(memory.DATA) / "handoffs.jsonl").open("a", encoding="utf-8") as f:
                     f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now)), "channel": c["channel"],
-                                        "reason": "comment", "summary": ev.get("summary")}, ensure_ascii=False) + "\n")
+                                        "reason": ev.get("reason"), "summary": ev.get("summary"),
+                                        "comment_id": c["id"], "hidden": d["action"] == "hide" and mode == "live" and not error}, ensure_ascii=False) + "\n")
         row = {"at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now)), "channel": c["channel"], "mode": mode,
                "comment": text[:300], "action": d["action"], "reply": d["text"]}
         if error:

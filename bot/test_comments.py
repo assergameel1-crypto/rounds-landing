@@ -208,5 +208,33 @@ for refuse, want in ((False, ["i1/replies", "i9/replies"]), (True, ["i1/replies"
     P.run_once(call, now=T0 + 120, mode="live", llm_factory=lambda *a, **k: answer(*a, **k))
     got = [c[1] for c in calls if c[0] == "POST" and c[1].endswith("/replies")]
     ok("instagram ad comment " + ("list refused: plain ones still answered" if refuse else "answered, each once"), got == want, got)
+# 27 Dec 2026 (owner): an insult is hidden at once; a complaint, an accusation or danger is not
+m1 = lambda act: (lambda text: {"action": act, "dm": False})
+ok("insult: hide, no text", brain.comment("ايه شغل الشحاتين ده", m1("hide")) == {"action": "hide", "text": "", "dm": False})
+ok("insult with a word from the fixed list: the model may hide it", brain.comment("يا زباله", m1("hide"))["action"] == "hide")
+ok("accusation stays with the team", brain.comment("انتو نصابين", m1("handoff"))["action"] == "handoff")
+ok("fixed list: the model may never answer or like", [brain.comment("انتو نصابين", m1(a))["action"] for a in ("reply", "like", "none")] == ["handoff"] * 3)
+ok("danger is never hidden", brain.comment("واحد اتحرش بيا", m1("hide"))["action"] == "handoff")
+def rude(n, ch):
+    calls = []
+    def call(method, path, params=None, tok=None):
+        calls.append((method, path, dict(params or {})))
+        rows = [{"id": f"r{i}", "message": "شغل شحاتين", "text": "شغل شحاتين", "created_time": iso(T0 + 60 + i), "timestamp": iso(T0 + 60 + i)} for i in range(n)]
+        if path.endswith("/published_posts") or path.endswith("/media"): return {"data": [{"id": "X1"}]}
+        if method == "GET": return {"data": rows if path == "X1/comments" else []}
+        return {"success": True}
+    return call, calls
+for ch, field in (("fb", "is_hidden"), ("ig", "hide")):
+    tmp8 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp8.name)
+    P.PAGE, P.IG = ("PG", "") if ch == "fb" else ("", "IG1")
+    P.run_once(lambda *a, **k: {"data": []}, now=T0, mode="live")
+    call, calls = rude(1, ch)
+    P.run_once(call, now=T0 + 200, mode="live", llm_factory=lambda: m1("hide"))
+    row = json.loads((memory.DATA / "handoffs.jsonl").read_text(encoding="utf-8"))
+    ok(ch + ": hidden on the platform and noted for the block", [c for c in calls if c[0] == "POST"] == [("POST", "r0", {field: "true"})] and row["reason"] == "insult" and row["comment_id"] == "r0" and row["hidden"], (calls, row))
+tmp9 = tempfile.TemporaryDirectory(); memory.DATA = Path(tmp9.name); P.PAGE, P.IG = "PG", ""; P.MAX_ACTIONS_PER_RUN, P.MAX_HIDDEN_PER_DAY = 50, 3
+P.run_once(lambda *a, **k: {"data": []}, now=T0, mode="live")
+call, calls = rude(5, "fb"); rows = P.run_once(call, now=T0 + 200, mode="live", llm_factory=lambda: m1("hide"))
+ok("hiding has a daily limit", [r["action"] for r in rows] == ["hide"] * 3 + ["handoff"] * 2, rows)
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

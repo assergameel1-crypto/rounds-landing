@@ -1162,7 +1162,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
 # ---- Public comments on the Rounds pages (owner, 2026-12-23) ----
 # Hadi reads every comment himself: a real question gets a short public answer, a kind word gets a like,
 # anything hostile or sensitive goes to the team with no public reply (never argue in public).
-# comment(text, llm) -> {"action": "reply" | "like" | "none" | "handoff", "text": str, "dm": bool}
+# comment(text, llm) -> {"action": "reply" | "like" | "none" | "handoff" | "hide", "text": str, "dm": bool}
 NICE = rx("حلو", "حلوه", "جميل", "جميله", "ممتاز", "تحفه", "بالتوفيق", "ربنا يوفق", "موفقين", "عظيم", "برافو", "جامد", "جامده", "رائع", "رائعه",
           "شكرا", "تسلم", "ما شاء الله", "ماشاء الله", "احسنت", "great", "nice", "good luck")
 GUESS = re.compile(r"\D{0,15}\d{1,5}\D{0,15}")  # a bare number: a guess in the price contest
@@ -1216,6 +1216,13 @@ def comment_guard(reply, topics=()):
 def comment(text, llm=None):
     text = str(text or "").strip()[:1000]
     fixed = comment_rules(text)
+    if fixed and fixed["action"] == "handoff" and llm and not DANGER.search(fold(text)):
+        try:  # an insult is hidden, a complaint or an accusation waits for the team: only that is asked, never an answer
+            turn = llm(text)
+            if isinstance(turn, dict) and turn.get("action") == "hide":
+                return dict(fixed, action="hide")
+        except Exception:
+            pass
     if fixed:
         return fixed
     f, turn = fold(text), None
@@ -1228,7 +1235,7 @@ def comment(text, llm=None):
             continue
         if not isinstance(turn, dict) or turn.get("action") != "reply" or not comment_guard(turn.get("reply"), topics):
             break
-    if not isinstance(turn, dict) or turn.get("action") not in ("reply", "like", "none", "handoff"):
+    if not isinstance(turn, dict) or turn.get("action") not in ("reply", "like", "none", "handoff", "hide"):
         return comment_fallback(text)
     action, reply = turn["action"], str(turn.get("reply") or "").strip()
     if action == "reply":
