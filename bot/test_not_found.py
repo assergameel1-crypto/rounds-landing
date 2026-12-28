@@ -1,7 +1,7 @@
 """26 Dec 2026: the number a person says they registered with. Every number they write is looked up, and «not there» is not forgotten."""
 import os, tempfile
 tmp = tempfile.TemporaryDirectory(); os.environ["HADI_DATA_DIR"] = tmp.name
-import brain, engine
+import brain, engine, memory
 bad = 0
 def ok(name, cond, got=""):
     global bad
@@ -47,4 +47,11 @@ for t in ["تسجيلك وصل عندنا.", "أيوه تسجيلك موجود."
     ok("refused when absent: " + t, brain.false_arrival(t, no) and not brain.false_arrival(t, yes) and not brain.false_arrival(t, {}))
 for t in [brain.SAY_REG_CHECK, TRUE, "تسجيلك مش موجود بالرقم ده.", "مالقيتش تسجيلك بالرقم ده.", "عشان تسجيلك يوصل محتاج دقيقة.", "إنت مسجّل برقم تاني؟", "مش لاقي تسجيلك. سجّلت برقم تاني؟"]:
     ok("allowed: " + t, not brain.false_arrival(t, no), brain.false_arrival(t, no))
+# 28 Dec 2026: offered the sign-up, he registered on the site and we found him; his «تمام» was taken as a yes and he was asked his name
+f, seen = says("تمام، تسجيلك عندنا.")
+engine.reply("wa", "z", "01000000111", llm_factory=f, lead=HID, check=lambda c, p: True)
+c = memory.load("wa", "z"); c["state"]["offer"] = True; c["state"]["slots"] = {"role": "car_owner", "from": "اوسيم", "to": "مكرم عبيد", "time": "6"}; memory.save("wa", "z", c)
+f, seen = says("العفو، أنا معاك.")
+r = engine.reply("wa", "z", "تمام", llm_factory=f, lead=HID, check=lambda c, p: True, register_fn=lambda row: "ok")
+ok("registered and found: «تمام» never starts the sign-up again", not r["state"].get("reg") and "اسمك" not in str(r["replies"]), r["replies"])
 print("FAILS", bad)
