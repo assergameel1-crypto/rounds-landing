@@ -211,6 +211,9 @@ def fixing(words, fix, after="موافقة"):  # Claude read the correction out 
     return st, log, saved
 st, log, saved = fixing("لا انا سميه مش محمد", {"name": "سمية سعيد", "gender": None})
 ok("«لا انا سميه»: her name, and the gender that came from the wrong name", len(saved) == 1 and saved[0]["name"] == "سمية سعيد" and saved[0]["gender"] == "female" and "صلّحتها" in log[-2][0], (log[-2], saved))
+# QA 28 Dec 2026: we wrote «ذكر», he answered «ذكر», and was told «صلّحتها» with the whole step again
+saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "01012345678", "ذكر", "موافق"])
+ok("he says back what is already written: agreed, nothing was «put right»", "صلّحتها" not in " ".join(log[-2]) and "موافق" in log[-2][-1] and len(log[-2]) == 1 and len(saved) == 1 and saved[0]["gender"] == "male", (log[-2], saved))
 st, log, saved = fixing("لا التاريخ غلط ده 5/10/2000", {"birth": "5/10/2000"})
 ok("a wrong birth date is put right", saved and saved[0]["birth_date"] == "2000-10-05", (log[-2], saved))
 st, log, saved = fixing("لا في حاجة مش مظبوطة", {}, after=None)

@@ -59,9 +59,14 @@ SAY_OFFERS = "العروض بنعلن عنها على صفحاتنا، تابع�
 FOLLOW = "وتابعنا وشارك صفحاتنا مع اللي رايحين نفس سكتك:\n" + SOCIAL
 
 
+# «6.30» and «٦٫٣٠» are half past six: read as «6:30» everywhere. It used to be heard as 6, and counted as two hours (QA, 28 Dec 2026). Dates (15.03.1995) stay as they are.
+DOT_TIME = re.compile(r"(?<![\d./])([01]?\d|2[0-3])[.,٫](?=[0-5]\d(?![\d./]))")
+
+
 def fold(s):
     s = re.sub(r"[\u064b-\u0652\u0640]", "", str(s or "").lower())
     s = s.translate(str.maketrans("أإآٱىةؤئ٠١٢٣٤٥٦٧٨٩", "ااااىهوي0123456789".replace("ى", "ي")))
+    s = DOT_TIME.sub(r"\1:", s)
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s:]", " ", s)).strip()
 
 
@@ -476,13 +481,18 @@ def hear_times(turn, st, text, had=False):
     if new.get("depart") and new.get("depart") == new.get("back"):
         new.pop("back")
     words = slot_value(turn.get("time"), 150)
-    if had and not (st.get("back_ref") and any(k not in clock for k in new)):
+    # One of the two came in an earlier message and the other one now (QA, 28 Dec 2026: «وبرجع 4» at the name question was
+    # answered «ميعاد الرجوع اتسجّل», never saved, and asked for again after the sign-up).
+    late = had and not st.get("back_ref")
+    if had and not (any(k not in clock for k in new) and (not late or HOURS.search(fold(text)))):
         return False  # their times are known since before this message
     if not new and not words:
         return False
-    st["clock"] = {**clock, **new}
+    st["clock"] = {**new, **clock} if late else {**clock, **new}
     s["time"] = s.get("time") or words or " / ".join(new.values())
-    st["times_raw"] = text[:300] if HOURS.search(fold(text)) or not hour else hour
+    said = text[:300] if HOURS.search(fold(text)) or not hour else hour
+    before = st.get("times_raw") if late else None  # both messages go to the reader of times
+    st["times_raw"] = f"{before} / {said}"[:300] if before and said not in before else said
     return True
 
 
@@ -520,11 +530,17 @@ def times_missing(st, said):
     """After a registration: "back", "depart" or None, whichever of the two times we still do not have."""
     clock = st.get("clock") or {}
     if clock.get("depart") or clock.get("back"):
-        return None if clock.get("depart") and clock.get("back") else "depart" if clock.get("back") else "back"
+        if clock.get("depart") and clock.get("back") or not clock.get("back") and BACK_ANY.search(fold(said or "")):
+            return None
+        return "depart" if clock.get("back") else "back"
     return None if says_back(said) or no_fixed_times(said or st["slots"].get("time")) else "back"
 
 
 NO_TIMES = re.compile(r"(?:مفيش|مافيش|ماليش|مليش|معنديش|مش|غير|ملهاش|مالهاش) (?:ليا |ليها |في |فيه )?(?:مواعيد|ميعاد|منتظم|ثابت|محدد)|مختلف|متغير|حسب")
+
+
+# «وارجع في اي وقت», «والرجوع على حسب الشغل»: the way back was answered, there is just no hour in it
+BACK_ANY = re.compile(r"(?:راجع|رجوع|[اب]رجع)\S*(?: \S+){0,3} (?:اي وقت|اي ساعه|حسب|متغير|مختلف|(?:مش|غير|ملهوش|مالوش) (?:ميعاد|ثابت|محدد))")
 
 
 def no_fixed_times(said):
@@ -773,6 +789,9 @@ def reg_step(text, f, st, channel, register):
         if fix or digits or OTHER_PHONE.search(f):  # what we filled in ourselves is put right here
             key = "gender" if fix else "phone"
             r["filled"] = [k for k in r.get("filled") or [] if k != key]
+            if fix and fix == r.get("gender") and not doubt:  # he says back what we wrote: agreed, nothing was wrong (QA, 28 Dec 2026)
+                set_gender(st, r, fix)
+                return ["تمام 👌 لو موافق على التسجيل اكتب «موافق»."]
             if fix:
                 set_gender(st, r, fix)
             elif read_phone(f):
