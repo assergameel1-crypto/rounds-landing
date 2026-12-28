@@ -52,4 +52,12 @@ masked("m4", "1/1/1990", marked=False); wrote(now - 40, c=stem("m4")); ok("and a
 old("m5", "اهلا"); c5 = memory.load("wa", "m5", now=now); c5["state"]["reg"] = {"stage": "birth"}; memory.save("wa", "m5", c5, now=now - 9000)
 old("m5", "3/4/1991"); saved = memory._conv_file("wa", "m5").read_text(encoding="utf-8")
 ok("the real path keeps the mark, never the birth date", engine.mark("3/4/1991") in saved and "3/4/1991" not in saved, saved[-600:])
+# 28 Dec 2026: the same person pressed the ad again on two later days and got no answer
+rows.write_text("", encoding="utf-8")
+AD, LADIES = "أهلاً، شفت فيديو راوندز وعايز أسجّل مشواري", "أهلا، عايزة أسجّل في راوند للسيدات بس، ومعنديش عربية"
+for n, t in (("p1", AD), ("p2", LADIES)):
+    old(n, t); ok("the ad pressed again hours later is answered", ask(n, t) != [], t)
+    ok("its echo right after is not", ask(n, t) == [], t)
+old("p3", "انا عايز اعرف تفاصيل المشوار"); ok("any other old text is still an echo", ask("p3", "انا عايز اعرف تفاصيل المشوار") == [])
+old("p4", AD); wrote(now, c=stem("p4")); ok("the ad's text right after our own message: silence", ask("p4", AD) == [])
 print("FAILS", fails); sys.exit(bool(fails))
