@@ -33,6 +33,7 @@ from pathlib import Path
 from threading import Lock, Thread
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import brain  # noqa: E402
 import engine  # noqa: E402
 import memory  # noqa: E402
 import nudge  # noqa: E402
@@ -50,6 +51,7 @@ MAX_BODY = 8000
 _locks, _locks_guard = {}, Lock()
 _last_text = {}  # chat -> hash of the last text answered (memory only)
 ECHO_SECONDS = 120
+AD_AGAIN = 3600  # seconds: an ad's ready text again after this is a new press on the ad, not the app's echo
 HAND_SECONDS = 90
 PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
 # A sticker, photo or voice note reaches us as one bare file link and nothing else. Hadi cannot open
@@ -186,7 +188,8 @@ def handle(body, llm_factory=None):
         last = _last_text.get(key)
         if not last and len(text) >= 12 and engine.last_said(channel, sender) == text[:500]:
             last = (digest, 0)  # after a restart the memory above is empty: the saved chat says what was answered last
-        if last and last[0] == digest and (len(text) >= 12 or now - last[1] < ECHO_SECONDS):
+        pressed = brain.fold(text) in brain.AD_BUTTONS and now - memory.load(channel, sender)["updated"] > AD_AGAIN  # 28 Dec: pressed the ad on three days, answered once
+        if last and last[0] == digest and not pressed and (len(text) >= 12 or now - last[1] < ECHO_SECONDS):
             return 200, silent
         if len(_last_text) > 5000:
             _last_text.clear()
