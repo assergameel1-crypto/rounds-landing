@@ -974,6 +974,8 @@ def handle(text, st, channel="wa", llm=None, register=None, name=None):
     """One customer message -> (replies, state). The wording follows who Hadi is talking to, once known."""
     hear_name(st, name)
     hear_gender(st, fold(text))
+    if st.get("reg_status") is True:
+        st["offer"] = None  # found in the registrations: a «تمام» after that is no yes to an older offer to sign up (28 Dec 2026)
     just_offered = st.get("offer") == "first"
     f = fold(text)
     if HOURS.search(f) and not st.get("reg") and (st.get("asked") == "time" or ABOUT_TIMES.search(f)):
