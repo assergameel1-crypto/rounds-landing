@@ -11,6 +11,8 @@ reply(channel, sender, text) -> {"replies": [...], "events": [...]}. Channel cod
 Messenger...) only delivers the replies and acts on events; it holds no logic of its own.
 Standard library only. The key is read from a file and never logged.
 """
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -634,6 +636,23 @@ def last_said(channel, sender, now=None):
     return next((t for who, t in reversed(memory.load(channel, sender, now=now)["history"]) if who == "c"), None)
 
 
+REG_DATA = "[بيانات تسجيل]"  # kept in the saved chat instead of a name, a birth date or a number given at sign-up
+
+
+def mark(text):
+    """A fingerprint of a message kept as REG_DATA. Keyed, so a birth date or a name cannot be guessed back from it."""
+    return hmac.new(os.environ.get("HADI_TOKEN", "").encode(), text.encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def same_as_last(channel, sender, text, since):
+    """Is this the person's own last message again? since = seconds after we wrote to them from the app."""
+    kept = last_said(channel, sender)
+    if kept != REG_DATA:
+        return kept == without_phone(text)
+    was = memory.load(channel, sender)["state"].get("last_mark")
+    return was == mark(text) if was else since < 20  # chats from before 28 Dec 2026 have no mark: the repeat comes within seconds
+
+
 def lost_message(channel, sender, name="", now=None, found=None):
     """The hello for a first message that arrived empty. -> the text, or "" when the chat has started meanwhile."""
     if memory.switched_off() or not is_new(channel, sender, now=now):
@@ -976,7 +995,11 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     unknown = st.pop("unknown", None)
     if unknown:  # a question Hadi had no approved answer for: kept (text only) for the owner, the chat goes on
         memory.log_miss(unknown, channel, now=now)
-    history.append(("c", "[بيانات تسجيل]" if private and "؟" not in text and "?" not in text else without_phone(text)))
+    kept = REG_DATA if private and "؟" not in text and "?" not in text else without_phone(text)
+    st.pop("last_mark", None)
+    if kept == REG_DATA:
+        st["last_mark"] = mark(text)
+    history.append(("c", kept))
     history.extend(("h", r) for r in replies)
     conv["history"] = history[-2 * HISTORY_TURNS:]
     memory.save(channel, sender, conv, now=now)

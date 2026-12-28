@@ -180,7 +180,8 @@ def handle(body, llm_factory=None):
         # The app's own automatic greeting does the same within seconds, so a short text repeated inside
         # ECHO_SECONDS is treated as that echo too (22 Dec: «مساء الخير» was answered twice).
         key, digest, now = channel + ":" + sender, hashlib.sha256(text.encode()).hexdigest(), time.time()
-        if channel == "wa" and now - memory.hand_sent_at(channel, sender, engine.own_phone(body.get("lead"))) < HAND_SECONDS and engine.last_said(channel, sender) == engine.without_phone(text):
+        since = now - memory.hand_sent_at(channel, sender, engine.own_phone(body.get("lead"))) if channel == "wa" else HAND_SECONDS
+        if since < HAND_SECONDS and engine.same_as_last(channel, sender, text, since):
             return 200, silent  # we wrote to them from the app a moment ago: this is their old message again, however short
         last = _last_text.get(key)
         if not last and len(text) >= 12 and engine.last_said(channel, sender) == text[:500]:
