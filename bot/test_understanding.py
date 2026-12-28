@@ -86,6 +86,25 @@ ok("only the way back was said: only the way out is asked", out[-1] == brain.fem
 p, out, st = signed("s3", said="سبعه ونص الصبح", time="سبعه ونص الصبح", depart="07:30")
 ok("only the way out was said: only the way back is asked", out[-1] == brain.feminine(brain.ASK_BACK) and p["depart_time"] == "07:30", out)
 
+# QA 28 Dec 2026: the way back came one message later, at the name question. Hadi said he had it, then asked for it again after the sign-up.
+def signed_late(sender, late, **k):
+    saved, conv = [], memory.load("wa", sender)
+    conv["state"].update({"greeted": True, "slots": dict(TRIP), "asked": "time", "chat_ok": True}); memory.save("wa", sender, conv)
+    log, st, _ = chat(sender, ["بتحرك 6.30 الصبح", late, "منى سعيد", "15/3/1995", "01000000009", "موافق"],
+                      [turn(step="register_here", time="بتحرك 6.30 الصبح", depart="06:30"), turn(reply="تمام، ميعاد الرجوع اتسجّل 👌", step="just_reply", **k)] + [turn()] * 4, register_fn=lambda p: saved.append(p) or "ok")
+    return saved[0], log[-1], rows()[-1]["text"]
+rows = lambda: [json.loads(x) for x in (memory.DATA / "campaign.jsonl").read_text(encoding="utf-8").splitlines()]
+p, out, said = signed_late("late1", "وبرجع الساعة 4", back="16:00")
+ok("the way back told at the name question is saved, not asked for again", p["return_time"] == "16:00" and p["depart_time"] == "06:30" and not asks(out), (p, out))
+ok("...and both of their messages go to the reader of times", "6.30" in said and "وبرجع الساعة 4" in said, said)
+p, out, said = signed_late("late2", "وبرجع الساعة 4")
+ok("heard without a clock time: still asked, nothing invented", p["return_time"] is None and asks(out), (p, out))
+for words in ("الساعه 10 وارجع ف اي وقت", "بخرج 9 والرجوع على حسب الشغل"):
+    p, out, st = signed("any" + words[-4:], said=words, time=words, depart="10:00")
+    ok(f"«{words}»: the way back has no hour, so it is not asked for", not asks(out) and not st.get("back_ref"), out)
+p, out, st = signed("s4", said="بخرج في اي وقت بين 7 و8", time="بخرج في اي وقت بين 7 و8", depart="07:00")
+ok("«any time» about the way out: the way back is still asked for", asks(out), out)
+
 # registered people: the times reach the registration however they are written
 rows = lambda: [json.loads(x) for x in (memory.DATA / "campaign.jsonl").read_text(encoding="utf-8").splitlines()]
 def waiting(sender, **k):
@@ -102,6 +121,9 @@ ok("pointed at, and Claude read them: saved too, and no longer waited for", rows
 for t, n in [("سبعه الي ربع", 1), ("سبعة إلا ربع وأربعة", 2), ("بخرج ٧ وبرجع ٤", 2), ("7:30 و 4", 2), ("تسعه الا خمسه", 1), ("5 ايام في الاسبوع", 0), ("اربع ايام", 0), ("يوم الاربع", 0),
              ("عندي 2 عربية", 0), ("انا ست", 0), ("01000000009", 0), ("سنة 1995", 0), ("وبرجع لخمسه", 1)]:
     ok(f"hours in «{t}»: {n}", len(brain.HOURS.findall(brain.fold(t))) == n, brain.HOURS.findall(brain.fold(t)))
+for t, want in [("بتحرك 6.30 الصبح", "6:30 الصبح"), ("٦.٣٠", "6:30"), ("٦٫١٠ ص", "6:10 الصبح"), ("7", "7")]:
+    got = brain.read_time(brain.fold(t)); ok(f"«{t}» is one hour, with its minutes", got == want and len(brain.HOURS.findall(brain.fold(t))) == 1, got)
+ok("a birth date with dots is still a date", [brain.read_birth(brain.fold(x)) for x in ("15.3.1995", "15.03.1995", "15 . 3 . 1995")] == ["1995-03-15"] * 3)
 ok("a slot refuses links, prices and phone numbers, and shortens the rest", [brain.slot_value(x, 80) for x in ("http://evil.com", "ب50 جنيه", "01000000009")] == [None] * 3 and len(brain.slot_value("ا" * 200, 80)) == 80)
 long = "التجمع الخامس عند الجامعة الأمريكية جنب البوابة رقم 4 قدام المول"
 log, st, _ = chat("l1", ["رايح " + long], [turn(reply="ومنين؟", role="partner", to=long)])

@@ -192,7 +192,7 @@ def handle(body, llm_factory=None):
         _last_text[key] = (digest, now)
         out = engine.reply(channel, sender, text[:2000], llm_factory=llm_factory, lead=body.get("lead"), name=str(body.get("name") or "")[:60])
     st, wa = out["state"], channel == "wa"
-    wa_status.note(st.get("who") or memory.who(engine.own_phone(body.get("lead")) if wa else None), st.get("code"), wrote=wa, answered=wa and bool(out["replies"]), said=st.get("change_said"))
+    wa_status.note(st.get("who") or memory.who(engine.own_phone(body.get("lead")) if wa else None), st.get("code"), wrote=wa, answered=wa and bool(out["replies"]), said=out.get("said") or None)
     handoff = False
     for ev in out["events"]:
         if ev.get("type") == "handoff":

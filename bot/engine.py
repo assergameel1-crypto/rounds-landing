@@ -410,6 +410,9 @@ def written_phones(f):
     return list(dict.fromkeys(p for p in (memory.local_phone(m) for m in WRITTEN_PHONE.findall(f)) if p))
 
 
+NUMBER_CHANGE = re.compile(r"رقم|موبايل|تليفون")
+
+
 def without_phone(text):
     """What is kept of a message in the saved chat: the words, never a mobile number."""
     return WRITTEN_PHONE.sub("[رقم موبايل]", text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")))[:500]
@@ -817,6 +820,7 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
     own = own_phone(lead)
     st.pop("change_said", None)
+    was_registered = st.get("reg_status") is True and not st.get("reg")  # before this message
     # Owner, 25 Dec 2026: registered people get their first message from the WhatsApp app, which never passes through here.
     # So their «أه» would be the first thing we see. What we wrote goes into the chat first, and the answer is read against it.
     wrote = memory.outreach(own) if channel == "wa" else None
@@ -938,6 +942,15 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
         replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
         if lead and len(replies) > 1 and replies[0] in (brain.INTRO, brain.address([brain.INTRO], st)[0]):
             replies = replies[1:]  # our message already said «معاك هادي من راوندز»
+    # A registered person sends another number to be reached on: it goes onto the registration with this message, because the saved
+    # chat never keeps a number and their «اه» after it has none (QA, 28 Dec 2026). It is returned, never put in the state.
+    said_change = st.get("change_said")
+    if was_registered and st.get("registered"):
+        other = [p for p in written_phones(f) if p != own]
+        if other:
+            said_change = f"{without_phone(said_change) if said_change else 'كتب رقم موبايل تاني'}: {'، '.join(other)}"[:300]
+        elif said_change and NUMBER_CHANGE.search(brain.fold(said_change)) and any(w == "c" and "[رقم موبايل]" in t for w, t in history[-6:]):
+            said_change = None  # the number itself is on the registration already: these words must not take its place
     st.pop("own_phone", None)
     if st.get("times_out"):
         memory.log_campaign(*st.pop("times_out"), now=now)
@@ -974,4 +987,4 @@ def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, l
     if menu:
         conv["buttons"] = True
         memory.save(channel, sender, conv, now=now)
-    return {"replies": replies, "events": events, "state": st, "menu": menu, "followup": wants_followup(st)}
+    return {"replies": replies, "events": events, "state": st, "menu": menu, "followup": wants_followup(st), "said": said_change}
