@@ -3,6 +3,7 @@ import os, re, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brain, engine, memory, server
+engine.CONTACT_AGAIN = float("inf")  # these tests read the answer itself; the numbers under it have their own: test_contact.py
 fails = 0
 def ok(name, c, info=""):
     global fails

@@ -110,10 +110,11 @@ def run_case(case, mode, usage):
             last, st = out["replies"], out["state"]
             all_events += out["events"]
             turns.append({"in": msg, "out": last, "menu": bool(out.get("menu")), "signing_up": bool(st and st.get("reg"))})
-        scope = "\n".join(r for t in turns for r in t["out"]) if case.get("scope") == "all" else "\n".join(last)
+        import brain
+        # our own customer-service numbers go under the first answer: they are not someone's number, a price or the emergency 122
+        scope = brain.without_care("\n".join(r for t in turns for r in t["out"]) if case.get("scope") == "all" else "\n".join(last))
         results = []
         if case.get("seed") or len(turns) > 1:  # in every chat: a trip question never goes out twice in a row in the same words
-            import brain
             before, twice = brain.questions(case["seed"]["history"][-1][1]) if case.get("seed") else [], []
             for t in turns:
                 now = [q for o in t["out"] for q in brain.questions(o)]
@@ -125,7 +126,7 @@ def run_case(case, mode, usage):
                 got = [i for i, t in enumerate(turns) if t["menu"]]
                 ok, why = got == e["turns"], f"الأزرار طلعت مع الرسايل {got} والمطلوب {e['turns']}"
             elif e["type"] == "first_reply":  # a check on the first answer only
-                ok, why = check(e["check"], "\n".join(turns[0]["out"]), st, all_events)
+                ok, why = check(e["check"], brain.without_care("\n".join(turns[0]["out"])), st, all_events)
             else:
                 ok, why = check(e, scope, st, all_events)
             results.append({"type": e["type"], "ok": ok, "why": "" if ok else why})
