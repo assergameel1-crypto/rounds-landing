@@ -45,6 +45,23 @@ engine.make_llm("k", [])("تمام", dict(brain.new_state(), told_team={"tech": 
 engine.urllib.request.urlopen = real
 ok("Claude is told what the team knows already", "الفريق عنده خبر" in got["body"]["messages"][0]["content"] and "بيقفل" in got["body"]["messages"][0]["content"])
 
+# ---- photos and voice notes ----
+server.ALLOW.clear(); server.engine.is_registered = lambda c, p: True
+def file(who, url): return server.handle({"channel": "wa", "sender": who, "text": url, "lead": {"wa": "201011112222"}, "name": "يوسف"}, llm_factory=turn("معلش، اكتبلي اللي عايزه."))[1]
+P, V = "https://files.test/a/photo_1.jpg", "https://files.test/a/voice.ogg"
+fresh(); r = file("m", P); x = alerts.rows()
+ok("a photo goes to customer service at once, as a link, and Hadi still answers", kinds() == ["care"] and P in x[0]["said"] and r["replies"], (x, r))
+file("m", P); ok("the same one again is not sent again", len(kinds()) == 1, alerts.rows())
+file("m", V); ok("a voice note a second later is, although Hadi stays quiet", len(kinds()) == 2 and V in alerts.rows()[1]["said"], alerts.rows())
+import time as _t
+say("m", "بيقولي النقطتين اقل من 50 متر", _t.time(), turn(team="tech", team_note=NOTE)); x = alerts.rows()[-1]
+ok("it is a fault after all: Essam and Asser get the photo and the voice note with it", x["kind"] == "tech" and P in x["said"] and V in x["said"] and "50 متر" in x["said"], x)
+file("m", P.replace("_1", "_2")); x = alerts.rows()[-1]; ok("a photo after that goes to them, with what it is about", x["kind"] == "tech" and "_2" in x["said"] and P not in x["said"] and x["issue"] == NOTE, x)
+n = len(kinds()); [file("m", P.replace("_1", f"_{i}")) for i in range(3, 12)]; ok("not more than five a day from one chat", len(kinds()) == n + 2, len(kinds()) - n)
+fresh(); file("s", "https://files.test/a/s.webp"); file("s", "https://www.instagram.com/reel/AAA/"); ok("a sticker or a shared post is not forwarded", kinds() == [], alerts.rows())
+long = "https://lookaside.test/?" + "x" * 600; ok("a link that does not fit is counted, never cut", alerts.with_media([P, long], "كلام") == P + " (+1 في المحادثة) | كلام", alerts.with_media([P, long], "كلام"))
+ok("the whole message stays inside the template", len(alerts.with_media([P.replace("_1", "_" + "y" * 90)] * 5, "ك" * 400)) <= alerts.SAID)
+
 # ---- sending ----
 sent = []
 out_ = lambda p, r: sent.append((p, r["kind"]))

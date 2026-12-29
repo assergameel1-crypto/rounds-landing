@@ -174,6 +174,9 @@ def handle(body, llm_factory=None):
         return 200, silent  # the button under an alert: one of us, not a customer
     if ATTACHMENT.fullmatch(text):
         key, now = channel + ":" + sender, time.time()
+        if not re.search(r"\.webp(?:[?#]|$)", text, re.I) and not POST_LINK.match(text):  # every one of them, also when Hadi stays quiet
+            with chat_lock(key):
+                engine.media_in(channel, sender, text, body.get("lead"), str(body.get("name") or "")[:60])
         if re.search(r"\.webp(?:[?#]|$)", text, re.I) or now - _last_media.get(key, 0) < MEDIA_SECONDS:
             return 200, silent
         if len(_last_media) > 5000:

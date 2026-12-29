@@ -280,4 +280,7 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
   utility template with those four; an automation that sends it with «Send outside 24-hour window». Then in `hadi.env`:
   `HADI_TEAM_TECH`, `HADI_TEAM_CARE`, `HADI_ALERT_FLOW`, and the API key in `ai-data/manychat.key`. Until all are there nothing is sent.
 - Check: `docker exec rounds-landing-hadi python /bot/alerts.py status`, then `... alerts.py test tech` and `... alerts.py test care`.
+- **Photos and voice notes** are forwarded at once as links (`engine.media_in`), five a day from one chat: to whoever was told about the chat already, or
+  to customer service. If the matter turns out to be technical, the links go with that alert too. Links, because a template cannot carry a file that
+  changes and the provider's API does not send audio on WhatsApp (manychat.github.io/dynamic_block_docs/channels, read 29 Dec 2026).
 - Public comments are not part of this. Tests: `test_alerts.py`, eval cases `team_*` (real model only).
