@@ -259,7 +259,7 @@ logged = lambda: [json.loads(x) for x in (memory.DATA / "campaign.jsonl").read_t
 FULL = {"from": "الشروق", "to": "المعادي", "depart": "07:00", "return": "16:00"}
 r, calls = site("site1", HELLO, FULL, T0)
 ok("code from the site, nothing missing: one short message, no sign-up, no model call", r["replies"] == [engine.SITE_HELLO + "\n" + engine.SITE_FULL] and not calls and not r["menu"] and r["state"]["registered"], (r["replies"], calls))
-ok("the trip is never read back: the code is in links people pass around", "المعادي" not in r["replies"][0] and "7" not in r["replies"][0], r["replies"])
+ok("the trip is never read back: the code is in links people pass around", "المعادي" not in r["replies"][0] and "7" not in r["replies"][0].replace(brain.APP_IOS, ""), r["replies"])
 r, calls = site("site2", HELLO, dict(FULL, depart=None, **{"return": None}), T0)
 ok("both times missing: asked for together", r["replies"][0].endswith(engine.SITE_BOTH), r["replies"])
 n = len(logged()); r, calls = site("site2", "8 الصبح", None, T0 + 70)

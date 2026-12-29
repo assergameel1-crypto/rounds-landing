@@ -89,7 +89,7 @@ trip_m = ["معنديش عربية", "من المعادي للشروق", "9 ال
 FEM_LEFT = ("معاكي", "تابعينا", "شاركي", "بيكي", "سجّلي")
 st, log = runn(trip_m + ["احمد سمير", "١٥-٣-١٩٩٠", "ذكر", "01012345678", "موافقه"])  # invented details; the order of answers is what matters
 end = "\n".join(log[-1])
-ok("a man who writes «موافقه» stays a man", st["gender"] == "m" and "هنتواصل معاك " in end and not any(w in end for w in FEM_LEFT), log[-1])
+ok("a man who writes «موافقه» stays a man", st["gender"] == "m" and "معاك أندرويد" in end and not any(w in end for w in FEM_LEFT), log[-1])
 ok("confirmed by his first name", "تم تسجيلك يا احمد ✅" in end, log[-1])
 st, log = runn(trip_m + ["احمد سمير", "15/3/1990", "01012345678", "موافقه", "طيب والعربيه رايحه فين", "انا محتاجه اعرف"])
 ok("nothing after the registration turns him into a woman", st["gender"] == "m", st)

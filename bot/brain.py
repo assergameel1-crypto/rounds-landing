@@ -48,8 +48,11 @@ AGAIN = {
 SOCIAL = ("فيسبوك: https://facebook.com/rounds.egypt\n"
           "إنستجرام: https://instagram.com/rounds.egypt\n"
           "تيك توك: https://tiktok.com/@rounds.egypt")
-SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش، وهيتعلن وقت نزول التطبيق. البحث عن مشوار وإرسال الطلب مجاناً."
-SAY_LAUNCH = "التطبيق نازل قريب جداً إن شاء الله 🙌 استنانا وتابعنا على صفحاتنا عشان تعرف أول واحد:\n" + SOCIAL
+SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش. البحث عن مشوار وإرسال الطلب مجاناً."
+# The iPhone app is out in the Egypt store since 29 Dec 2026; Android is not public yet. When it is: change LIVE, SAY_LAUNCH and BUSINESS.md.
+APP_IOS = "https://apps.apple.com/eg/app/id6850695557"
+LIVE = f"التطبيق نزل على الآيفون، حمّله من هنا:\n{APP_IOS}\nولو معاك أندرويد، هينزل قريب جداً وهنبلغك."
+SAY_LAUNCH = LIVE
 SAY_INSURANCE = ("التأمين هو التأمين المتعارف عليه على العربية نفسها: التأمين الإجباري، وأي تأمين اختياري "
                  "صاحب العربية عامله مع شركة تأمين.")
 SAY_KIDS = "كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال."
@@ -168,7 +171,7 @@ def guard(text):
         return "personal detail"
     for u in LINK.findall(t.replace("info@rounds-eg.com", "")):
         u = u.rstrip(".,،؛!؟?)»\"'")
-        if OUR_PAGES.fullmatch(u):
+        if OUR_PAGES.fullmatch(u) or u.rstrip("/") == APP_IOS:
             continue
         if not re.match(r"^(?:https?://)?(?:www\.)?rounds-eg\.com(?:[/?#]|$)", u, re.I):
             return "foreign link"
@@ -229,7 +232,7 @@ def no_repeat(out, st):
 
 def topic_guard(text, approved):
     """The extra rail when the message is about something not announced yet: no number after a price question, no date after a launch one, no word on who is covered or who pays after an insurance one."""
-    f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(text))  # the company papers and the age rule are not prices or dates
+    f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(str(text or "").replace(APP_IOS, " ")))  # the company papers and the age rule are not prices or dates
     if SAY_PRICE in approved and NUMBERS.search(f):
         return "price or number"
     if SAY_LAUNCH in approved and DATES.search(f):
@@ -291,7 +294,7 @@ def first_name(name):
 
 
 FEMININE = [(re.compile(a), b) for a, b in [
-    (r"أهلاً بيك(?!ي)", "أهلاً بيكي"), (r"معاك عربية وعايز تشارك", "معاكي عربية وعايزة تشاركي"), (r"بتدوّر(?!ي)", "بتدوّري"), (r"ورايح فين", "ورايحة فين"), (r"رايح منين", "رايحة منين"),
+    (r"حمّله من هنا", "حمّليه من هنا"), (r"أهلاً بيك(?!ي)", "أهلاً بيكي"), (r"معاك عربية وعايز تشارك", "معاكي عربية وعايزة تشاركي"), (r"بتدوّر(?!ي)", "بتدوّري"), (r"ورايح فين", "ورايحة فين"), (r"رايح منين", "رايحة منين"),
     (r"بتتحرك(?!ي)", "بتتحركي"), (r"بتخرج(?!ي) الساعة", "بتخرجي الساعة"), (r"بترجع(?!ي) الساعة", "بترجعي الساعة"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تحب نكمّل", "تحبي نكمّل"), (r"قولّي", "قوليلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
     (r"اكتبلي", "اكتبيلي"), (r"اكتبه", "اكتبيه"), (r"اكتب(?= )", "اكتبي"), (r"اتفضل، اسأل", "اتفضلي، اسألي"),
     (r"تابعنا وشارك(?= )", "تابعينا وشاركي"), (r"استنانا وتابعنا", "استنينا وتابعينا"), (r"تابعنا هناك", "تابعينا هناك"),
@@ -370,10 +373,10 @@ _REG = r"(?:سجلت|اتسجلت|مسجل|مسجله)"
 SAY_HERE = "أنا معاك وهساعدك، قولّي محتاج إيه؟ ولو لسه عايز حد من الفريق، اكتبلي تاني وهوصّلك."
 REG_CHECK = re.compile(rf"\b{_REG}(?: كده)? (?:صح|ولا لا|ولا لسه|ولا ايه)\b|\b(?:كده|هل) (?:انا )?{_REG}\b"
                        rf"|(?:تتاكد|تشوف|تاكد|اتاكد)\w*(?: \S+){{0,3}} (?:{_REG}|تسجيلي)\b|\b(?:التسجيل|تسجيلي) (?:تم|وصل|نجح|اتقبل)\b")
-SAY_REG_CHECK = "لو ظهرتلك شاشة «تم التسجيل» يبقى تسجيلك وصل. هنتواصل معاك أول ما التطبيق ينزل."
-SAY_DONE = "تمام ✅ شكراً لتسجيلك. هنتواصل معاك أول ما التطبيق ينزل."
+SAY_REG_CHECK = "لو ظهرتلك شاشة «تم التسجيل» يبقى تسجيلك وصل. " + LIVE
+SAY_DONE = "تمام ✅ شكراً لتسجيلك. " + LIVE
 # Real chat, 2026-12-23: «أنا سجلت اللينك ومفيش حد تواصل معايا» got the thank-you line above. The owner's own words for it:
-SAY_WAITING = "متقلقش، إحنا مش ناسيينك. التطبيق نازل قريب إن شاء الله، وأول ما ينزل هنتواصل معاك على طول."
+SAY_WAITING = "متقلقش، إحنا مش ناسيينك. " + LIVE
 WAITING = re.compile(r"(?:محدش|ماحدش|مفيش حد|مافيش حد|ولا حد|لسه محدش).{0,25}(?:تواصل|اتواصل|كلم|رد|اتصل|بعت|عبر)|(?:مستني|منتظر)|(?:متكلمتش|مجاليش|مجانيش|ماجاليش|موصلنيش|ماوصلنيش)")
 # Not a name, though it is made of letters only: «مش عايز اكمل دلوقتي» was about to be saved as one.
 NOT_NAME = rx(r"~(?:^|\s)(?:مش|عايز|عايزه|عاوز|عاوزه|سجلت|مسجل|مسجله|متسجل|متسجله|ليه|ازاي|ايه|اللينك|لينك|بعدين|دلوقتي|هنا|لا|لأ|كده|التطبيق|راوندز|استني|ثواني|طيب|بس|هو|ممكن|محتاج|محتاجه)(?:\s|$)")
@@ -827,11 +830,11 @@ def reg_step(text, f, st, channel, register):
                 st["times_out"] = [row["ref_code"], said]  # engine.py hands it to times.py, which reads both times from it
             lacks = times_missing(st, said)
             if not lacks:
-                return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
+                return done(f"تم تسجيلك{who} ✅ " + LIVE, FOLLOW)
             st["back_ref"], st["back_what"] = row["ref_code"], "بيخرج الساعة كام" if lacks == "depart" else None
-            return done(f"تم تسجيلك{who} ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW, ASK_OUT if lacks == "depart" else ASK_BACK)
+            return done(f"تم تسجيلك{who} ✅ " + LIVE, FOLLOW, ASK_OUT if lacks == "depart" else ASK_BACK)
         if result == "dup":
-            return done("رقمك متسجّل عندنا قبل كده ✅ هنتواصل معاك أول ما التطبيق ينزل.", FOLLOW)
+            return done("رقمك متسجّل عندنا قبل كده ✅ " + LIVE, FOLLOW)
         return done("حصلت مشكلة عندنا في التسجيل. " + link_line(channel))
     return None
 
@@ -851,7 +854,7 @@ def finish(st, channel, register):
 # Real chat, 2026-12-23: a woman who had registered from an ad 16 minutes earlier was told «خد بالك، تسجيلك لسه ماوصلناش».
 # So the line never claims a registration is missing (we cannot see every way in) and never warns.
 SAY_NOT_YET = "لو سجّلت خلاص، يبقى تمام ومش محتاج تعمل حاجة. ولو لسه، أقدر أسجّلك أنا هنا في دقيقة، تحب نكمّل؟"
-SAY_FOUND = "أيوه، تسجيلك وصل ✅ هنتواصل معاك أول ما التطبيق ينزل."
+SAY_FOUND = "أيوه، تسجيلك وصل ✅ " + LIVE
 OFFER_YES = rx("~^(?:اه|ايوه|ايوا|تمام|ماشي|اوك|ok|yes|يلا|نعم|ياريت|اكيد|احب|حابب|حابه)(?: (?:يا هادي|شكرا|ماشي|يلا))?$",
                "نكمل", "كمل معايا", "اكمل معاك", "سجلني", "سجلي انت", "سجلهالي", "~^(?:هنا|معاك|انت)(?: (?:هنا|معاك|انت))?$", "~^(?:يلا )?(?:نبدا|ابدا)$")
 MAYBE_OK = rx("~^(?:تمام|ماشي|اوك|ok)(?: |$)")  # right after the link it can also mean «I will use the link»: Claude judges
@@ -1283,7 +1286,7 @@ def comment_fallback(text):
     if PRICE.search(f):
         return {"action": "reply", "text": SAY_PRICE, "dm": False}
     if LAUNCH.search(f):
-        return {"action": "reply", "text": "التطبيق نازل قريب جداً إن شاء الله 🙌 تابعنا هنا عشان تعرف أول واحد.", "dm": False}
+        return {"action": "reply", "text": f"التطبيق نزل على الآيفون: {APP_IOS} وعلى أندرويد قريب جداً إن شاء الله.", "dm": False}
     for r, a in FAQ:
         if r.search(f) and not guard(a) and len(a) <= COMMENT_MAX:
             return {"action": "reply", "text": a, "dm": False}
