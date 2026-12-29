@@ -272,7 +272,7 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
 
 - Claude fills `team` (`tech` / `care` / nothing) and `team_note` in `hadi_reply`. What he answers himself is sent to nobody. A question with no
   approved answer, a complaint and a request for a person are `care`; danger goes to all three.
-- `engine.tell_team()` puts one line in `alerts.jsonl`; `alerts.py` sends it, tries again when the provider is down, and removes the number once
+- `engine.tell_team()` puts one line in `alerts.jsonl`; `alerts.py` sends it, tries again when the provider is down, and removes the number (the name stays) once
   everyone has it. The same matter is not sent twice in six hours. A hidden number that is written later is sent after it.
 - Hadi may say the team was told only when it is (`brain.nobody_told`), and never when they will answer.
 - **Turn on:** `bash alerts-setup.sh TECH_IDS CARE_IDS FLOW` on the server; it asks for the key.
@@ -292,4 +292,7 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
   `tech` in 6.5 seconds (a dry run, nothing sent). Not seen yet: a voice note, and a photo from Instagram or Messenger. Known host:
   `manychatuserdomainold.com`. A file from another address is forwarded unread, with a warning in the alert: add the host to `photos.TRUSTED` if it is
   the provider's. Photos sent by one of the three team members are read but not forwarded.
+- **One of the three writes back** (owner, 29 Dec 2026): within two days of an alert, `engine.colleague` gives Claude the alerts that person got and the
+  customers' chats, and he answers as a colleague, or not at all when no answer is needed. It is kept apart from the customer chat and tells nobody. If they
+  are trying him as a customer, they are treated as one. He cannot write to the customer or close anything, and says so. «تم الاستلام» stays silent.
 - Public comments are not part of this. Tests: `test_alerts.py`, eval cases `team_*` (real model only).

@@ -32,6 +32,18 @@ def _conv_file(channel, sender):
     return DATA / "conversations" / f"{h}.json"
 
 
+def chat_ref(channel, sender):
+    """The chat's file name: finds the chat again, and says nothing about who it is."""
+    return _conv_file(channel, sender).stem
+
+
+def chat_by_ref(ref):
+    try:
+        return [tuple(x) for x in json.loads((DATA / "conversations" / f"{ref}.json").read_text(encoding="utf-8")).get("history", [])] if ref else []
+    except (OSError, ValueError):
+        return []
+
+
 def load(channel, sender, now=None):
     now = now or time.time()
     f = _conv_file(channel, sender)
