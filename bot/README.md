@@ -288,6 +288,8 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
   already, or to customer service. If the matter turns out to be technical, the links go with that alert too. Five files a day from one chat. Links,
   because a template cannot carry a file that changes and the provider's API does not send audio on WhatsApp
   (manychat.github.io/dynamic_block_docs/channels, read 29 Dec 2026).
-- Not tested with a real photo and the real model yet; the address was seen in one real WhatsApp chat (`manychatuserdomainold.com`). A photo from another
-  address is forwarded unread, with a warning in the alert: add the host to `photos.TRUSTED` if it is the provider's.
+- Live since 29 Dec 2026. Tried that day: the test alerts reached all three on WhatsApp within 25 seconds, and one real error screenshot was read and marked
+  `tech` in 6.5 seconds (a dry run, nothing sent). Not seen yet: a voice note, and a photo from Instagram or Messenger. Known host:
+  `manychatuserdomainold.com`. A file from another address is forwarded unread, with a warning in the alert: add the host to `photos.TRUSTED` if it is
+  the provider's. Photos sent by one of the three team members are read but not forwarded.
 - Public comments are not part of this. Tests: `test_alerts.py`, eval cases `team_*` (real model only).
