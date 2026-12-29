@@ -23,7 +23,7 @@
   // What the numbers say, from the numbers alone: where most people stop on each side.
   function say(f) {
     const out = [];
-    if (f.asked && !f.docs) out.push(`<b>الوقفة عند المستندات.</b> ${people(f.asked)} من ${nf.format(f.started)} ضغطوا «نشر الراوند»، ومحدش فيهم كمّل ورق العربية والرخصة.`);
+    if (f.asked && !f.docs) out.push(`<b>الوقفة عند المستندات.</b> ${people(f.asked)} من ${nf.format(f.started)} ضغطوا «نشر الراوند»، ومحدش فيهم بعت المستندات لحد دلوقتي.`);
     else if (f.started && !f.asked) out.push(`<b>الوقفة قبل النشر.</b> ${people(f.started)} بدأوا راوند، ومحدش ضغط «نشر الراوند».`);
     else if (f.docs && !f.published) out.push(`<b>مستنيين المراجعة.</b> ${people(f.docs)} بعتوا ورقهم، ولسه مفيش راوند اتنشر.`);
     else if (f.published) out.push(`<b>${people(f.published)} نشروا راوند</b> من ${nf.format(f.started)} بدأوا.`);
@@ -46,7 +46,7 @@
     $('app-total-l').textContent = x.since ? `حساب جديد من ${dayAr(x.since)}` : 'حساب جديد';
     const item = (l, n, note) => `<li><span>${l}</span>${num(n)}<small>${note}</small></li>`;
     $('app-pace').innerHTML = item('حمّلوا آيفون', ios ? total : null, ios ? `لحد ${dayAr(ios[0])}` : 'لسه') +
-      item('أجهزة أندرويد', and ? and[1].android_devices : null, and ? `تجربة، ${dayAr(and[0])}` : 'لسه') +
+      item('مركّبينه أندرويد', and ? and[1].android_devices : null, and ? `تجربة، ${dayAr(and[0])}` : 'لسه') +
       item('دخلوا التطبيق', seen ? seen[1].in : null, seen ? `يوم ${dayAr(seen[0])}` : 'لسه');
     $('app-read').textContent = x.read_at ? `أرقام التطبيق اتقرت ${stampAr(x.read_at)}` : 'لسه مفيش قراءة لأرقام التطبيق.';
     const lines = say(f); $('app-say').hidden = !lines.length;
