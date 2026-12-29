@@ -3083,6 +3083,175 @@
    ],
    "model_only": true,
    "channel": "fb"
+  },
+  {
+   "id": "team_tech_real_error",
+   "model_only": true,
+   "why": "سؤال عميل حقيقي 29 ديسمبر: رسالة خطأ في التطبيق تروح للفريق التقني",
+   "turns": [
+    "هو كاتب لا يمكن ان تكون نقطه الانطلاق و الوجهة اقل من ٥٠ متر",
+    "انا عامل النقطه الاولى الشروق و التانية مصر الجديده"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": "tech"
+    }
+   ]
+  },
+  {
+   "id": "team_tech_said_calmly",
+   "model_only": true,
+   "why": "عطل اتقال على هيئة سؤال",
+   "turns": [
+    "هو كود التأكيد بييجي امتى؟ مستنيه بقالي ربع ساعة ومجاش"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": "tech"
+    }
+   ]
+  },
+  {
+   "id": "team_care_unknown",
+   "model_only": true,
+   "why": "سؤال إجابته مش عند هادي يروح لخدمة العملاء",
+   "turns": [
+    "هو ينفع ادفع الاشتراك بفودافون كاش؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": "care"
+    }
+   ]
+  },
+  {
+   "id": "team_care_wants_a_person",
+   "model_only": true,
+   "why": "طلب يكلم حد",
+   "turns": [
+    "ممكن حد من خدمة العملاء يكلمني؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": "care"
+    }
+   ]
+  },
+  {
+   "id": "team_nobody_known_answer",
+   "model_only": true,
+   "why": "سؤال هادي عارف إجابته: محدش يتشغل بيه",
+   "turns": [
+    "التطبيق نزل على الايفون ولا لسه؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": ""
+    }
+   ]
+  },
+  {
+   "id": "team_nobody_price",
+   "model_only": true,
+   "why": "السعر إجابته معتمدة: محدش يتشغل بيه",
+   "turns": [
+    "الاشتراك بكام؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": ""
+    }
+   ]
+  },
+  {
+   "id": "team_nobody_thanks",
+   "model_only": true,
+   "why": "شكر",
+   "turns": [
+    "تمام شكرا جدا"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": ""
+    }
+   ]
+  },
+  {
+   "id": "team_nobody_how_to",
+   "model_only": true,
+   "why": "سؤال عن الاستخدام وإجابته معروفة",
+   "turns": [
+    "انا سجلت من الموقع، ادخل التطبيق بأنهي رقم؟"
+   ],
+   "expect": [
+    {
+     "type": "replies"
+    },
+    {
+     "type": "handoff",
+     "value": false
+    },
+    {
+     "type": "team",
+     "value": ""
+    }
+   ]
   }
  ]
 }

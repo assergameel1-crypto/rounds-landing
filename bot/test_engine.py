@@ -53,7 +53,7 @@ r = engine.reply("wa", "01012345678", "هل ينفع شركتنا تعمل شر�
 ok("handoff event", r["events"] and r["events"][0]["type"] == "handoff" and r["events"][0]["note"] == "سؤال عن الشراكات", r["events"])
 f, _ = fake({"reply": "مش عندي دلوقتي.", "handoff": False, "unknown": True})
 r = engine.reply("wa", "unk1", "هل ينفع شركتنا تعمل شراكة معاكم؟", llm_factory=f)
-ok("unknown question: answered, no handoff event", r["replies"] and not r["events"] and not r["state"]["handoff"] and "unknown" not in r["state"], r)
+ok("unknown question: answered, customer service is told, the chat is not handed over", r["replies"] and [e["type"] for e in r["events"]] == ["team"] and not r["state"]["handoff"] and "unknown" not in r["state"], r)
 m = [x for x in memory.misses() if "شراكة" in x["text"]]
 ok("miss logged", len(m) == 1 and "شراكة" in m[0]["text"], m)
 ok("no sender id on disk in clear", "01012345678" not in "".join(p.read_text(encoding="utf-8") + p.name for p in Path(tmp.name).rglob("*") if p.is_file()))
