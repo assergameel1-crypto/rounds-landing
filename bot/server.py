@@ -38,6 +38,7 @@ import brain  # noqa: E402
 import engine  # noqa: E402
 import memory  # noqa: E402
 import nudge  # noqa: E402
+import photos  # noqa: E402
 import times  # noqa: E402
 import wa_status  # noqa: E402
 
@@ -63,6 +64,7 @@ PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
 ATTACHMENT = re.compile(r"https?://\S+")
 POST_LINK = re.compile(r"^https?://(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|fb\.me|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|threads\.(?:net|com)|x\.com)/", re.I)
 MEDIA_SECONDS = 600
+TOGETHER = 30
 _last_media = {}  # chat -> when a message without words was last answered (memory only)
 LOST_WAIT = 6  # seconds
 
@@ -129,12 +131,12 @@ def lost(channel, sender, body):
     return {"text": text, "replies": [text], "handoff": False, "menu": "0", "followup": "0"}
 
 
-def wordless(channel, sender, body, kind, llm_factory=None, only_new=False):
+def wordless(channel, sender, body, kind, llm_factory=None, only_new=False, **photo):
     """A post, photo or voice note with no words -> the answer Claude writes, in the shape of /reply."""
     phone = engine.own_phone(body.get("lead"))
     found = engine.is_registered(None, phone) if phone else None
     with chat_lock(channel + ":" + sender):
-        out = engine.wordless(channel, sender, kind, llm_factory=llm_factory, name=str(body.get("name") or "")[:60], found=found, only_new=only_new)
+        out = engine.wordless(channel, sender, kind, llm_factory=llm_factory, name=str(body.get("name") or "")[:60], found=found, only_new=only_new, lead=body.get("lead"), **photo)
     return {"text": "\n\n".join(out["replies"]), "replies": out["replies"], "handoff": False, "menu": "1" if out["menu"] else "0", "followup": "0"}
 
 
@@ -174,10 +176,22 @@ def handle(body, llm_factory=None):
         return 200, silent  # the button under an alert: one of us, not a customer
     if ATTACHMENT.fullmatch(text):
         key, now = channel + ":" + sender, time.time()
-        if not re.search(r"\.webp(?:[?#]|$)", text, re.I) and not POST_LINK.match(text):  # every one of them, also when Hadi stays quiet
+        if photos.kind(text) == "sticker":
+            return 200, silent
+        photo, just = None, now - _last_media.get(key, 0)
+        if not POST_LINK.match(text):  # every file is read or sent to the team, also when Hadi stays quiet
             with chat_lock(key):
-                engine.media_in(channel, sender, text, body.get("lead"), str(body.get("name") or "")[:60])
-        if re.search(r"\.webp(?:[?#]|$)", text, re.I) or now - _last_media.get(key, 0) < MEDIA_SECONDS:
+                kept = engine.keep_media(channel, sender, text)
+            if kept == "again":
+                return 200, silent
+            photo = photos.read(text) if kept == "new" else None
+            if kept == "new" and not photo:
+                with chat_lock(key):
+                    engine.media_in(channel, sender, text, body.get("lead"), str(body.get("name") or "")[:60])
+        if photo:  # a photo he can read is a message like any other; only several sent together get one answer
+            _last_media[key] = now
+            return 200, wordless(channel, sender, body, engine.PHOTO, llm_factory, look=photo, url=text, hush=just < TOGETHER)
+        if just < MEDIA_SECONDS:
             return 200, silent
         if len(_last_media) > 5000:
             _last_media.clear()

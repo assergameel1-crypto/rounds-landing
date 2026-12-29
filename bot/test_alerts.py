@@ -56,11 +56,60 @@ file("m", V); ok("a voice note a second later is, although Hadi stays quiet", le
 import time as _t
 say("m", "بيقولي النقطتين اقل من 50 متر", _t.time(), turn(team="tech", team_note=NOTE)); x = alerts.rows()[-1]
 ok("it is a fault after all: Essam and Asser get the photo and the voice note with it", x["kind"] == "tech" and P in x["said"] and V in x["said"] and "50 متر" in x["said"], x)
-file("m", P.replace("_1", "_2")); x = alerts.rows()[-1]; ok("a photo after that goes to them, with what it is about", x["kind"] == "tech" and "_2" in x["said"] and P not in x["said"] and x["issue"] == NOTE, x)
+file("m", P.replace("_1", "_2")); x = alerts.rows()[-1]; ok("a photo after that goes to them, with what it is about", x["kind"] == "tech" and "_2" in x["said"] and P not in x["said"] and x["issue"].startswith(NOTE), x)
 n = len(kinds()); [file("m", P.replace("_1", f"_{i}")) for i in range(3, 12)]; ok("not more than five a day from one chat", len(kinds()) == n + 2, len(kinds()) - n)
 fresh(); file("s", "https://files.test/a/s.webp"); file("s", "https://www.instagram.com/reel/AAA/"); ok("a sticker or a shared post is not forwarded", kinds() == [], alerts.rows())
 long = "https://lookaside.test/?" + "x" * 600; ok("a link that does not fit is counted, never cut", alerts.with_media([P, long], "كلام") == P + " (+1 في المحادثة) | كلام", alerts.with_media([P, long], "كلام"))
 ok("the whole message stays inside the template", len(alerts.with_media([P.replace("_1", "_" + "y" * 90)] * 5, "ك" * 400)) <= alerts.SAID)
+
+# ---- photos he can read ----
+import base64, io, photos
+JPG, asked = b"\xff\xd8\xff\xe0" + b"0" * 50, []
+photos.fetch = lambda url: JPG
+W = "https://manychatuserdomainold.com/1/wa/1/12/29/{}.jpeg"
+def eyes(**kw):  # Claude, with the photo in front of him
+    def factory(history):
+        def t(text, st, look=None):
+            asked.append((text, look)); return dict({"reply": "شايفها، ثانية واحدة.", "handoff": False, "step": "talk", "says_registered": False}, **kw)
+        return t
+    return factory
+def photo(who, n, llm=None, ch="wa", url=None): return server.handle({"channel": ch, "sender": who, "text": url or W.format(n), "lead": {"wa": "201011112222"}, "name": "يوسف"}, llm_factory=llm or eyes())[1]
+SEEN = "شاشة البحث وفيها: نقطة الانطلاق والوجهة ضمن مسافة أقل من 50 متراً"
+fresh(); r = photo("p1", "a", eyes(team="tech", team_note="رسالة: أقل من 50 متراً", seen=SEEN)); x = alerts.rows()
+ok("a screenshot of a fault goes straight to Essam and Asser, with the photo", kinds() == ["tech"] and W.format("a") in x[0]["said"] and "50 متراً" in x[0]["issue"] and r["replies"], (x, r))
+ok("Claude was given the photo itself", asked[-1] == (engine.PHOTO, ("image/jpeg", base64.b64encode(JPG).decode())), asked[-1][0])
+hist = memory.load("wa", "p1")
+ok("the chat keeps what was in it, not the photo", SEEN in hist["history"][0][1] and "look" not in json.dumps(hist) and base64.b64encode(JPG).decode() not in json.dumps(hist), hist["history"])
+r = photo("p1", "b", eyes(team="tech", team_note="خريطة فاضية", seen="خريطة")); ok("a second one sent with it: read, forwarded, and not answered twice", len(kinds()) == 2 and W.format("b") in alerts.rows()[1]["said"] and not r["replies"], (alerts.rows(), r))
+server._last_media["wa:p1"] -= server.TOGETHER + 1; r = photo("p1", "c", eyes(seen="شاشة رحلاتي")); ok("a minute later it is a message like any other", r["replies"] and len(kinds()) == 2, r)
+n = len(asked); r = photo("p1", "c"); ok("the same photo repeated by the provider: nothing", len(asked) == n and not r["replies"], r)
+fresh(); photo("p2", "a", eyes(seen="شاشة الاشتراك")); ok("a photo with a question he answered bothers nobody", kinds() == [], alerts.rows())
+fresh(); photo("p3", "a", eyes(unknown=True, seen="ورقة")); ok("one he has no answer to goes to Younes", kinds() == ["care"], alerts.rows())
+fresh(); photo("p4", "a", eyes(handoff=True, seen="عربية بعد حادثة", team_note="عمل حادثة")); ok("danger in a photo goes to all three", kinds() == ["danger"], alerts.rows())
+fresh(); photo("p5", "a", eyes(seen="رقمه 01099998888")); ok("a number seen in a photo is not kept", "01099998888" not in json.dumps(memory.load("wa", "p5")["history"]))
+def broken(history):
+    def t(text, st, look=None): raise RuntimeError("Claude 529")
+    return t
+fresh(); r = photo("p6", "a", broken); ok("Claude is down: Younes gets it unread, and the customer is answered", kinds() == ["care"] and W.format("a") in alerts.rows()[0]["said"] and r["replies"], (alerts.rows(), r))
+photos.fetch = lambda url: (_ for _ in ()).throw(OSError("timeout")); fresh(); r = photo("p7", "a"); ok("the photo does not open: the same", kinds() == ["care"] and r["replies"] and asked[-1] == (engine.FILE, None), (alerts.rows(), asked[-1][0]))
+photos.fetch = lambda url: b"<html>login</html>"; ok("a page is not a photo", photos.read(W.format("z")) is None)
+photos.fetch = lambda url: b"\xff\xd8\xff" + b"0" * photos.MAX_BYTES; ok("a very large file is not opened", photos.read(W.format("z")) is None)
+tried = []; photos.fetch = lambda url: tried.append(url) or JPG
+bad = ["https://evil.test/x.jpg", "https://manychatuserdomainold.com.evil.test/x.jpg", "http://manychatuserdomainold.com/x.jpg", "https://manychatuserdomainevil.com/x.jpg", "https://evil.test/https://lookaside.fbsbx.com/x.jpg", "https://169.254.169.254/x.jpg", "https://manychatuserdomainold.com@evil.test/x.jpg"]
+ok("an address somebody typed is never opened", all(photos.read(u) is None for u in bad) and not tried, tried)
+fresh(); photo("p8", 0, url=bad[0]); ok("it is passed on with a warning", kinds() == ["care"] and "بحذر" in alerts.rows()[0]["issue"], alerts.rows())
+fresh(); photo("p9", 0, url=W.format("v").replace(".jpeg", ".ogg")); ok("a voice note is not opened, it goes to Younes", not tried and kinds() == ["care"] and "فويس" in alerts.rows()[0]["issue"], (tried, alerts.rows()))
+fresh(); photo("i1", 0, eyes(team="tech", team_note="خطأ", seen="خطأ"), ch="ig", url="https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=1&signature=x"); ok("Instagram: an address with no file type is opened to see", kinds() == ["tech"] and tried, alerts.rows())
+try: photos._SameHouse().redirect_request(None, None, 302, "", {}, "https://evil.test/x.jpg"); moved = True
+except engine.urllib.error.URLError: moved = False
+ok("a redirect to another address is refused", not moved)
+conv = memory.load("wa", "p10"); conv["state"]["handoff"] = "asked for a person"; memory.save("wa", "p10", conv)
+fresh(); r = photo("p10", "a"); ok("a person has the chat: the photo still goes to them, Hadi stays quiet", kinds() == ["care"] and not r["replies"], (alerts.rows(), r))
+conv = memory.load("wa", "p11"); conv["state"]["muted"] = True; memory.save("wa", "p11", conv)
+fresh(); tried.clear(); r = photo("p11", "a"); ok("a muted chat: not opened, not forwarded", not tried and kinds() == [] and not r["replies"], (tried, alerts.rows()))
+engine.urllib.request.urlopen = catch; engine.make_llm("k", [])(engine.PHOTO, brain.new_state(), ("image/png", "QUJD")); engine.urllib.request.urlopen = real
+c = got["body"]["messages"][0]["content"]
+ok("what is sent to Claude: the image, then the words", c[0] == {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}} and c[1]["type"] == "text" and "وانت شايفها" in c[1]["text"], c)
 
 # ---- sending ----
 sent = []

@@ -280,7 +280,14 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
   utility template with those four; an automation that sends it with «Send outside 24-hour window». Then in `hadi.env`:
   `HADI_TEAM_TECH`, `HADI_TEAM_CARE`, `HADI_ALERT_FLOW`, and the API key in `ai-data/manychat.key`. Until all are there nothing is sent.
 - Check: `docker exec rounds-landing-hadi python /bot/alerts.py status`, then `... alerts.py test tech` and `... alerts.py test care`.
-- **Photos and voice notes** are forwarded at once as links (`engine.media_in`), five a day from one chat: to whoever was told about the chat already, or
-  to customer service. If the matter turns out to be technical, the links go with that alert too. Links, because a template cannot carry a file that
-  changes and the provider's API does not send audio on WhatsApp (manychat.github.io/dynamic_block_docs/channels, read 29 Dec 2026).
+- **Photos: Hadi reads them** (owner, 29 Dec 2026). `photos.read` opens the link for one answer, only from ManyChat's and Meta's file addresses, and saves
+  nothing. Claude sees the photo, answers, and marks `team` as for words: an error screen goes at once to Essam and Asser with the link, a question he
+  answered goes to nobody. The chat keeps one line of what was in it (`seen`), without names, numbers or anything from an ID. Photos within 30 seconds of
+  each other get one answer, and each is still read and routed.
+- **Voice notes, videos, and a photo that did not open** (or Claude is down) go unread as links (`engine.media_in`): to whoever was told about the chat
+  already, or to customer service. If the matter turns out to be technical, the links go with that alert too. Five files a day from one chat. Links,
+  because a template cannot carry a file that changes and the provider's API does not send audio on WhatsApp
+  (manychat.github.io/dynamic_block_docs/channels, read 29 Dec 2026).
+- Not tested with a real photo and the real model yet; the address was seen in one real WhatsApp chat (`manychatuserdomainold.com`). A photo from another
+  address is forwarded unread, with a warning in the alert: add the host to `photos.TRUSTED` if it is the provider's.
 - Public comments are not part of this. Tests: `test_alerts.py`, eval cases `team_*` (real model only).
