@@ -81,7 +81,7 @@ ok("Claude was given the photo itself", asked[-1] == (engine.PHOTO, ("image/jpeg
 hist = memory.load("wa", "p1")
 ok("the chat keeps what was in it, not the photo", SEEN in hist["history"][0][1] and "look" not in json.dumps(hist) and base64.b64encode(JPG).decode() not in json.dumps(hist), hist["history"])
 r = photo("p1", "b", eyes(team="tech", team_note="خريطة فاضية", seen="خريطة")); ok("a second one sent with it: read, forwarded, and not answered twice", len(kinds()) == 2 and W.format("b") in alerts.rows()[1]["said"] and not r["replies"], (alerts.rows(), r))
-server._last_media["wa:p1"] -= server.TOGETHER + 1; r = photo("p1", "c", eyes(seen="شاشة رحلاتي")); ok("a minute later it is a message like any other", r["replies"] and len(kinds()) == 2, r)
+server._last_media["wa:p1"] -= server.PHOTOS_TOGETHER + 1; r = photo("p1", "c", eyes(seen="شاشة رحلاتي")); ok("a minute later it is a message like any other", r["replies"] and len(kinds()) == 2, r)
 n = len(asked); r = photo("p1", "c"); ok("the same photo repeated by the provider: nothing", len(asked) == n and not r["replies"], r)
 fresh(); photo("p2", "a", eyes(seen="شاشة الاشتراك")); ok("a photo with a question he answered bothers nobody", kinds() == [], alerts.rows())
 fresh(); photo("p3", "a", eyes(unknown=True, seen="ورقة")); ok("one he has no answer to goes to Younes", kinds() == ["care"], alerts.rows())

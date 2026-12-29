@@ -20,6 +20,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from threading import Lock
 
 import brain
 
@@ -144,6 +145,43 @@ def outreach(phone):
     except (OSError, ValueError):
         pass
     return last
+
+
+_outreach_lock = Lock()
+
+
+def log_outreach(phones, text, echo=True, now=None):
+    """A batch about to be sent by hand from the WhatsApp app -> how many numbers were written to outreach.jsonl.
+    `echo`: their old last word may still come back because of our message (see owed_echo); False for a batch already sent."""
+    keys = list(dict.fromkeys(who(d) for d in map(local_phone, phones) if d))
+    DATA.mkdir(parents=True, exist_ok=True)
+    with _outreach_lock, (DATA / "outreach.jsonl").open("a", encoding="utf-8") as f:
+        for k in keys:
+            f.write(json.dumps({"k": k, "at": now or time.time(), "text": text, **({"echo": 1} if echo else {})}, ensure_ascii=False) + "\n")
+    return len(keys)
+
+
+ECHO_OWED = 6 * 3600  # seconds a batch written down in advance may take to be sent
+
+
+def owed_echo(channel, sender, phone=None, now=None):
+    """The batch line whose echo this chat has not had yet -> its time, or 0. One message of ours brings one echo, so it is spent once."""
+    now, conv = now or time.time(), load(channel, sender, now=now)
+    keys, at = {who(local_phone(phone)), conv["state"].get("who")} - {None}, 0  # a hidden number is known from the one they gave us
+    try:
+        for line in (DATA / "outreach.jsonl").read_text(encoding="utf-8").splitlines() if keys else ():
+            row = json.loads(line) if any(k in line for k in keys) else {}
+            if row.get("echo") and row.get("k") in keys and now - ECHO_OWED < float(row.get("at") or 0) <= now:
+                at = max(at, float(row["at"]))
+    except (OSError, ValueError, TypeError):
+        pass
+    return at if at > conv.get("echo_spent", 0) else 0
+
+
+def spend_echo(channel, sender, at):
+    conv = load(channel, sender)
+    conv["echo_spent"] = at
+    save(channel, sender, conv, now=conv["updated"])  # they said nothing new: the time of their last message stays
 
 
 def hand_sent_at(channel, sender, phone=None):

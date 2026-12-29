@@ -60,4 +60,34 @@ for n, t in (("p1", AD), ("p2", LADIES)):
     ok("its echo right after is not", ask(n, t) == [], t)
 old("p3", "انا عايز اعرف تفاصيل المشوار"); ok("any other old text is still an echo", ask("p3", "انا عايز اعرف تفاصيل المشوار") == [])
 old("p4", AD); wrote(now, c=stem("p4")); ok("the ad's text right after our own message: silence", ask("p4", AD) == [])
+
+# 29 Dec 2026: 250 messages sent by hand and none written down; Mervat's old ad text came back and was answered under our message
+P = "01066666666"; wa = "2" + P
+def batch(phones, **k): return server.handle_sent({"phones": phones, "text": TEXT, **k})
+def again(w): server._last_text.clear(); return ask(w, AD if w in ("b1", "b6") else "تمام", wa)
+rows.write_text("", encoding="utf-8")
+old("b1", AD); ok("without a line the old ad text is answered: the bug", again("b1") != [])
+old("b1", AD); r = batch([P, "+20 10 6666 6666", "123"]); ok("a batch is written down, each number once, a wrong one left out", r == (200, {"saved": 1}), r)
+kept_file = rows.read_text(encoding="utf-8"); ok("no number in the file", P not in kept_file and P[1:] not in kept_file, kept_file)
+was = memory.load("wa", "b1")["updated"]
+ok("the old ad text after a batch: silence", again("b1") == [])
+ok("the time of their last message has not moved", memory.load("wa", "b1")["updated"] == was)
+ok("what they write next is answered, and he knows what we wrote", ask("b1", "اه", wa) != [] and TEXT in [t for w, t in memory.load("wa", "b1")["history"]])
+old("b2", "تمام"); rows.write_text("", encoding="utf-8"); memory.log_outreach([P], TEXT, now=now - 200)
+ok("a short old word: silence once", again("b2") == []); ok("the same word again is theirs", again("b2") != [])
+old("b3", "تمام"); batch([P]); ok("another word first: answered", ask("b3", "عايز اعرف التفاصيل", wa) != [])
+old("b4", "تمام"); memory.log_outreach([P], TEXT, now=now - 7 * 3600); rows.write_text(rows.read_text(encoding="utf-8").splitlines()[-1] + "\n", encoding="utf-8")
+ok("six hours later nothing is owed", again("b4") != [])
+old("b5", "تمام"); rows.write_text("", encoding="utf-8"); batch([P], sent=True); server.HAND_SECONDS, hs = 0, server.HAND_SECONDS
+ok("a batch already sent: no echo waited for", again("b5") != [] and memory.outreach(wa) == TEXT); server.HAND_SECONDS = hs
+old("b6", AD); c6 = memory.load("wa", "b6"); c6["state"]["who"] = memory.who(P); memory.save("wa", "b6", c6, now=now - 9000); batch([P]); wa = ""
+ok("a hidden number is known from the one they gave us", again("b6") == [])
+import threading, urllib.request, urllib.error
+srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+def post(**h):
+    q = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/sent", json.dumps({"phones": [P], "text": TEXT}).encode(), {"Content-Type": "application/json", **h})
+    try: return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(q).status
+    except urllib.error.HTTPError as e: return e.code
+ok("over HTTP: only with the page's header", (post(), post(**{"X-Rounds": "1"})) == (403, 200)); srv.shutdown()
+ok("bad requests are refused", all(server.handle_sent(b)[0] == 400 for b in ({}, {"phones": [], "text": "x"}, {"phones": ["0"] * 101, "text": "x"}, {"phones": [P], "text": " "}, {"phones": P, "text": "x"})))
 print("FAILS", fails); sys.exit(bool(fails))
