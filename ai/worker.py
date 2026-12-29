@@ -6,6 +6,10 @@ put each typed place into an area and a zone, computes the numbers itself, and a
 short Arabic report about those numbers. Results go to api.place_ai and api.ai_reports, which the
 registrations page reads.
 
+It also keeps the figures of the app section of that page (/app): counts only, in /data/app_stats.json. The
+store figures are typed on the page; the app's own counts are posted from the server by hand (README, «App
+figures»). This worker has no access to the app's database.
+
 Standard library only. The Anthropic key is pasted by the owner on the page and kept in
 /data/anthropic.key (mode 600); it is never logged and never sent back (only its last 4 characters).
 """
@@ -160,6 +164,71 @@ def write_key(k):
         f.write(k)
     os.replace(tmp, KEY_FILE)
     os.chmod(KEY_FILE, 0o600)
+
+
+# ---------------- app figures (counts only, never a person) ----------------
+APP_FILE = os.path.join(DATA, "app_stats.json")
+APP_DAY = ("accounts", "in", "rounds", "published", "searched", "found", "requests")
+APP_FUNNEL = ("accounts", "idle", "searched", "found", "requested", "started", "asked", "docs", "published", "confirmed")
+APP_STORE = ("ios_downloads", "ios_views", "android_devices")
+APP_MAX_DAYS = 400
+_DAY = re.compile(r"20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")
+_STAMP = re.compile(r"20[2-9][0-9]-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(Z|[+-][0-9]{2}:[0-9]{2})")
+app_lock = threading.Lock()
+
+
+def read_app():
+    try:
+        with open(APP_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _counts(d, names):
+    """Only the known names, each a whole number of zero or more; anything else refuses the whole request."""
+    if not isinstance(d, dict) or not d or set(d) - set(names):
+        raise ValueError("fields")
+    for v in d.values():
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10_000_000:
+            raise ValueError("number")
+    return d
+
+
+def merge_app(cur, new):
+    """New figures over the kept ones. «in» only grows: a person seen again later leaves the day they were seen on."""
+    if not isinstance(new, dict) or not new or set(new) - {"read_at", "since", "days", "funnel", "store"}:
+        raise ValueError("fields")
+    out = json.loads(json.dumps(cur))
+    for k in ("read_at", "since"):
+        if k in new:
+            if not isinstance(new[k], str) or not _STAMP.fullmatch(new[k]):
+                raise ValueError(k)
+            out[k] = new[k]
+    if "funnel" in new:
+        out["funnel"] = _counts(new["funnel"], APP_FUNNEL)
+    for part, names in (("days", APP_DAY), ("store", APP_STORE)):
+        rows = new.get(part, {})
+        if not isinstance(rows, dict) or len(rows) > APP_MAX_DAYS:
+            raise ValueError(part)
+        kept = out.setdefault(part, {})
+        for day, d in rows.items():
+            if not _DAY.fullmatch(day):
+                raise ValueError("day")
+            old, row = kept.get(day, {}), _counts(d, names)
+            kept[day] = {**old, **row}
+            if "in" in old and "in" in row:
+                kept[day]["in"] = max(old["in"], row["in"])
+        out[part] = dict(sorted(kept.items())[-APP_MAX_DAYS:])
+    return out
+
+
+def write_app(doc):
+    tmp = APP_FILE + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(doc, f)
+    os.replace(tmp, APP_FILE)
 
 
 # ---------------- HTTP helpers ----------------
@@ -526,6 +595,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == "/status":
             return self.send(200, self.status())
+        if self.path.split("?")[0] == "/app":
+            return self.send(200, read_app())
         self.send(404, {"error": "not found"})
 
     def do_DELETE(self):
@@ -562,6 +633,18 @@ class H(BaseHTTPRequestHandler):
                 log("key check skipped: " + msg[:120])
             write_key(k)
             return self.send(200, self.status())
+        if path == "/app":
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 65536:
+                    return self.send(413, {"error": "too big"})
+                body = json.loads(self.rfile.read(n) or b"{}")
+                with app_lock:
+                    doc = merge_app(read_app(), body)
+                    write_app(doc)
+            except ValueError as e:
+                return self.send(400, {"error": f"bad figures: {e}"[:80]})
+            return self.send(200, doc)
         if path == "/run":
             if not ENABLED:
                 return self.send(409, {"error": "التحليل متوقف (AI_ENABLED=0)"})

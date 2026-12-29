@@ -8,7 +8,7 @@
   const ROLE = { car_owner: ['صاحب عربية', 'صاحبة عربية'], partner: ['شريك مشوار', 'شريكة مشوار'] };
   const AGE_BANDS = [[18, 24], [25, 34], [35, 44], [45, 54], [55, 200]];
   const SAME_TIME = 30; // minutes between two departures that still count as «the same time»
-  const PAGE = 30, ROUTES = 8, TABS = ['sum', 'routes', 'names', 'set'];
+  const PAGE = 30, ROUTES = 8, TABS = ['sum', 'app', 'routes', 'names', 'set'];
   const $ = (id) => document.getElementById(id);
   const nf = new Intl.NumberFormat('en-US');
   const P = window.RoundsPlaces;
@@ -148,7 +148,7 @@
     if ($('f-from').value) chips.push(['f-from', 'من ' + dayAr($('f-from').value)]);
     if ($('f-to').value) chips.push(['f-to', 'لحد ' + dayAr($('f-to').value)]);
     if ($('q').value.trim()) chips.push(['q', `«${$('q').value.trim()}»`]);
-    const el = $('active'); if (st.tab === 'set') chips.length = 0; el.hidden = !chips.length;
+    const el = $('active'); if (st.tab === 'set' || st.tab === 'app') chips.length = 0; el.hidden = !chips.length;
     el.innerHTML = chips.length ? `<div class="active-in"><span class="active-n">${num(n)} من ${nf.format(all.length)}</span>` +
       chips.map(([k, l]) => `<button type="button" class="chip" data-drop="${k}" aria-label="شيل ${esc(l)}">${esc(l)}${ic('x', 14)}</button>`).join('') +
       (chips.length > 1 ? '<button type="button" class="link" data-clear>امسح الكل</button>' : '') + '</div>' : '';
@@ -410,7 +410,7 @@
   FIELDS.slice(1).forEach((id) => $(id).addEventListener('change', () => { st.rows = PAGE; render(); }));
   $('rows-more').addEventListener('click', () => { st.rows += PAGE; render(); });
   $('route-more').addEventListener('click', () => { st.routes += 20; render(); });
-  $('refresh').addEventListener('click', load);
+  $('refresh').addEventListener('click', () => { load(); if (window.RoundsAppReload) window.RoundsAppReload(); });
   window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.includes(t) && t !== st.tab) show(t); });
   show(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'sum');
   load();

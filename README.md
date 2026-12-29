@@ -47,6 +47,16 @@ Nothing else in the app stack changes.
   `notes` only); Nginx adds that role's token, so the browser never holds it. Not indexed.
 - On the server: `./leads.sh > leads.csv` prints them as CSV.
 
+## App figures (29 Dec 2026)
+
+- `#app` on the registrations page: downloads, accounts, who got in, and where people stop. Counts only, never a person.
+- Kept by `rounds-landing-ai` in `ai-data/app_stats.json` (server only) and served at `/leads/ai/app`, behind the page's sign-in. Never
+  under `site/`, and no real figure goes in this repository.
+- Store figures are typed on the page («سجّل أرقام المتاجر»), each with its own day: neither store sends them here.
+- The app's own counts are posted by a reading run by hand on the server (`private/app-snapshot.sh`, not in git: it names the app's
+  tables). Nothing runs it by itself: this stack has no access to the app's database. To make it automatic, the CTO gives a
+  read-only role that sees the counts alone.
+
 ## Claude analysis (`ai/worker.py`, container `rounds-landing-ai`)
 
 - What it does: once a day (about 05:00 UTC) or on «حلّل دلوقتي» on the registrations page, it

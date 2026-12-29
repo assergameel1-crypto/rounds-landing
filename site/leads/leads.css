@@ -209,6 +209,15 @@ small { font-size: 13px; font-weight: 500; color: var(--muted); }
 .p-follow input[type=text] { flex: 1; min-width: 0; height: 46px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: #F6F9FA; font-size: 16px; }
 .p-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: -4px; font-size: 13.5px; color: var(--muted); }
 
+/* ---- the app ---- */
+.app-read { font-size: 14px; color: var(--on-navy); border-top: 1px solid rgba(255,255,255,.16); padding-top: 12px; }
+.app-say { background: var(--amber-tint); box-shadow: none; display: grid; gap: 8px; font-size: 16px; line-height: 1.6; } .app-say b { font-weight: 800; }
+.dt { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; table-layout: fixed; }
+.dt th, .dt td { padding: 10px 2px; text-align: center; font-weight: 500; } .dt th:first-child { text-align: start; width: 25%; }
+.dt thead th { font-size: 13px; font-weight: 700; color: var(--muted); padding-block: 4px 8px; vertical-align: bottom; line-height: 1.25; } .dt tbody tr { border-top: 1px solid var(--line); }
+.dt b { font-weight: 800; } .na { color: var(--muted); }
+#app-form { align-items: end; } #app-form .btn { grid-column: 1 / -1; }
+
 /* ---- settings ---- */
 .set .card { display: grid; gap: 12px; align-content: start; } .set h2 .i { color: var(--teal); } .set h3 { margin-top: 8px; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; } .btns .btn { flex: 1 1 140px; }
@@ -240,6 +249,7 @@ small { font-size: 13px; font-weight: 500; color: var(--muted); }
   .route-list, .people { grid-template-columns: repeat(2, minmax(0, 1fr)); } .people { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .segs { grid-template-columns: 1fr 1.25fr; margin: 0; } .filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #v-sum .grid > .src { grid-row: span 2; }
+  #v-app .grid > .card { grid-column: span 3; } #v-app .grid > .app-say { grid-column: 1 / -1; }
   .fill { display: flex; flex-direction: column; } .fill .vcols { flex: 1; min-height: 176px; }
   .wide { max-width: 320px; margin-inline: auto; display: flex; }
 }
