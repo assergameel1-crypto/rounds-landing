@@ -49,6 +49,8 @@ SOCIAL = ("فيسبوك: https://facebook.com/rounds.egypt\n"
           "إنستجرام: https://instagram.com/rounds.egypt\n"
           "تيك توك: https://tiktok.com/@rounds.egypt")
 SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش. البحث عن مشوار وإرسال الطلب مجاناً."
+# owner, 29 Dec 2026: the amount beside «للكرسي» in the app is what the car owner writes himself, for one trip in one direction. Not our price.
+SAY_SEAT = "مبلغ الكرسي في التطبيق صاحب العربية هو اللي بيحدده بنفسه، وهو مساهمة شريك واحد في المشوار الواحد، رايح بس أو راجع بس. ده مش اشتراك راوندز."
 # The iPhone app is out in the Egypt store since 29 Dec 2026; Android is not public yet. When it is: change LIVE, SAY_LAUNCH and BUSINESS.md.
 APP_IOS = "https://apps.apple.com/eg/app/id6850695557"
 LIVE = f"التطبيق نزل على الآيفون، حمّله من هنا:\n{APP_IOS}\nولو معاك أندرويد، هينزل قريب جداً وهنبلغك."
@@ -97,6 +99,8 @@ ANGRY = rx(r"~(?:^|\s)(?:نصب|نصاب\w*|زفت)(?:\s|$)", "حراميه", "�
 ACCUSES = rx(r"~(?:^|\s)(?:نصب|نصاب\w*)(?:\s|$)", "حراميه", "شكوى", "شكوي", "اشتكي")
 STOP = rx("متبعتوش", "ماتبعتوش", "مش عايز رسايل", "وقف الرسايل", "~^(stop|وقف|الغاء)$")
 PRICE = rx("السعر", "سعر", "بكام", "كام جنيه", "الاشتراك كام", "تكلفه", "هدفع كام", "رسوم", "how much", "price", "bkam", "be kam")
+SEAT = rx("كرسي", "كراسي", "seat")
+SUBSCRIPTION = rx("اشتراك", "اشترك", "عضويه", "subscription")
 PRICE_MORE = rx("كام", "تقريبا", "حدود", "رقم")
 MINOR = re.compile(r"(?:سني|عمري)\s*(\d{1,2})(?!\d)|(?:عندي|انا)\s*(\d{1,2})\s*(?:سنه|سنين)")
 KIDS = rx("ولادي", "عيالي", "ابني", "بنتي", r"~(?:^|\s)ولاد(?:\s|$)", "اطفال")
@@ -236,6 +240,11 @@ def no_repeat(out, st):
             line = " ".join(kept) or line
         lines.append(line)
     return lines
+
+
+def price_line(f):
+    """Which money the question is about: the seat amount that the car owner writes, or our subscription."""
+    return SAY_SEAT if SEAT.search(f) and not SUBSCRIPTION.search(f) else SAY_PRICE
 
 
 def topic_guard(text, approved):
@@ -1085,7 +1094,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
     if KIDS.search(f):
         approved.append(SAY_KIDS)
     if PRICE.search(f) or (st.get("price_asked") and st.get("asked") != "time" and PRICE_MORE.search(f)):
-        approved.append(SAY_PRICE)
+        approved.append(price_line(f))
     if INSURANCE.search(f):
         approved.append(SAY_INSURANCE)
     if LAUNCH.search(f):
@@ -1292,7 +1301,7 @@ def comment_fallback(text):
     """Model down or its reply blocked: a known question still gets its fixed answer, a kind word its like."""
     f = fold(text)
     if PRICE.search(f):
-        return {"action": "reply", "text": SAY_PRICE, "dm": False}
+        return {"action": "reply", "text": price_line(f), "dm": False}
     if LAUNCH.search(f):
         return {"action": "reply", "text": f"التطبيق نزل على الآيفون: {APP_IOS} وعلى أندرويد قريب جداً إن شاء الله.", "dm": False}
     for r, a in FAQ:
@@ -1329,7 +1338,7 @@ def comment(text, llm=None):
     if fixed:
         return fixed
     f, turn = fold(text), None
-    topics = [line for r, line in ((PRICE, SAY_PRICE), (LAUNCH, SAY_LAUNCH), (INSURANCE, SAY_INSURANCE)) if r.search(f)]
+    topics = [line for r, line in ((PRICE, price_line(f)), (LAUNCH, SAY_LAUNCH), (INSURANCE, SAY_INSURANCE)) if r.search(f)]
     for _ in range(2 if llm else 0):  # a reply the rails refuse is written once more before a fixed line is used
         try:
             turn = llm(text)

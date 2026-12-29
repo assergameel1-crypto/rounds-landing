@@ -67,6 +67,13 @@ l, s = talk(W); ok("same, Claude down: the owner's words", l[0][1][-1] == SAY_WA
 for t, bad_ in [("تابعنا: facebook.com/rounds.egypt", 0), ("https://tiktok.com/@rounds.egypt", 0), ("facebook.com/rounds.egypt.evil", 1), ("facebook.com/someone", 1)]: ok("our pages only: " + t, bool(guard(t)) == bool(bad_), guard(t))
 l, s = talk("انا مسجلة ومحدش كلمني"); ok("same, to a woman", "متقلقيش" in l[0][1][-1] and "معاكي" in l[0][1][-1], l)
 l, s = talk("أنا سجلت"); ok("just «I registered», Claude down: the short thanks", SAY_DONE in l[0][1], l)
+# owner, 29 Dec 2026: the seat amount in the app is the car owner's own number, for one trip. It is not our price.
+for t in ["سعر الكرسي ده لليوم ولا للشهر؟", "هو الكرسي بكام؟", "احط سعر كام للكرسي؟"]:
+    l, s = talk(t); ok("seat amount, Claude down: " + t, SAY_SEAT in l[0][1] and SAY_PRICE not in str(l), l)
+    got.clear(); l, s = talk(t, llm=reader); ok("seat amount, Claude is told what it is: " + t, got[-1][1] == [SAY_SEAT], got)
+for t in ["الاشتراك بكام للكرسي؟", "الاشتراك بكام؟"]: got.clear(); l, s = talk(t, llm=reader); ok("the subscription is still the subscription: " + t, got[-1][1] == [SAY_PRICE], got)
+l, s = talk("معايا عربية فيها 3 كراسي"); ok("seats with no money asked: no line about money", SAY_SEAT not in str(l), l)
+ok("under a post too", comment("سعر الكرسي لليوم ولا الشهر؟")["text"] == SAY_SEAT and not comment_guard(SAY_SEAT), comment("سعر الكرسي لليوم ولا الشهر؟"))
 # owner, 2026-12-24: «مش عايز ردود جاهزة». With Claude there, no approved line goes out by itself, however short the question.
 for t in ["بكام؟", "التطبيق هينزل امتى؟", "في تأمين؟", "انتو مين؟", "في عروض؟", "عايز اكلم حد", "انت بوت؟", "أنا سجلت", "عندي سؤال", "سجلت ولا لا؟"]:
     got.clear(); l, s = talk(t, llm=reader); ok("Claude writes it: " + t, got and "متقلقش خالص" in " ".join(l[0][1]) and not any(x in l[0][1] for x in (SAY_PRICE, SAY_LAUNCH, SAY_INSURANCE, SAY_COMPANY, SAY_OFFERS, SAY_HERE, SAY_DONE, SAY_REG_CHECK)), l)
