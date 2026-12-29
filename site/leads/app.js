@@ -56,10 +56,12 @@
     const total = Object.values(x.store || {}).reduce((a, r) => a + (r.ios_downloads || 0), 0);
     $('app-total').textContent = f.accounts == null ? '—' : nf.format(f.accounts);
     $('app-total-l').textContent = onIos ? 'حساب من آيفون، على الأقل' : 'حساب جديد' + (x.since ? ` من ${dayAr(x.since)}` : '');
+    // Apple publishes a day's downloads a day or more later: while its total is under the accounts we already count, it is not the total yet
+    const late = !!onIos && ios && total < onIos.accounts;
     const item = (l, n, note) => `<li><span>${l}</span>${num(n)}<small>${note}</small></li>`;
-    $('app-pace').innerHTML = item('حمّلوا آيفون', ios ? total : null, ios ? `أبل، لحد ${dayAr(ios[0])}` : 'لسه') +
-      (ANDROID ? item('مركّبينه أندرويد', and ? and[1].android_devices : null, and ? dayAr(and[0]) : 'لسه') : item('كل الحسابات', every.accounts, x.since ? `من ${dayAr(x.since)}` : '')) +
-      item('دخلوا التطبيق', seen ? seen[1].in : null, seen ? `يوم ${dayAr(seen[0])}` : 'لسه');
+    $('app-pace').innerHTML = item('حمّلوا آيفون', ios && !late ? total : null, late ? 'أبل لسه ما نشرتش' : ios ? `أبل، لحد ${dayAr(ios[0])}` : 'لسه') +
+      (ANDROID ? item('مركّبينه أندرويد', and ? and[1].android_devices : null, and ? dayAr(and[0]) : 'لسه') : item('حسابات جديدة', every.accounts, x.since ? `من ${dayAr(x.since)}` : '')) +
+      item('دخلوا التطبيق', seen ? seen[1].in : null, seen ? `${dayAr(seen[0])}، مع القدام` : 'لسه');
     readLine(x, note);
     const lines = say(f); $('app-say').hidden = !lines.length;
     $('app-say').innerHTML = (onIos ? '<small>من حسابات الآيفون</small>' : '') + lines.map((l) => `<p>${l}</p>`).join('');
