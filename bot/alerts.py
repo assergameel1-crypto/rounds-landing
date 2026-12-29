@@ -69,6 +69,22 @@ def one_line(s, n):
     return " ".join(str(s or "").split())[:n].strip() or "-"
 
 
+SAID = 500  # the whole template may hold 1,024 characters
+
+
+def with_media(links, words):
+    """The customer's words, after the links to what he sent. A link is never cut: one that does not fit is counted instead."""
+    words = one_line(words, 200)
+    out, room = [], SAID - len(words) - 40
+    for u in links:
+        if len(u) + 1 <= room:
+            out.append(u)
+            room -= len(u) + 1
+    left = len(links) - len(out)
+    head = " ".join(out + ([f"(+{left} في المحادثة)"] if left else []))
+    return f"{head} | {words}" if head and words != "-" else head or words
+
+
 def queue_file():
     return memory.DATA / "alerts.jsonl"
 
@@ -91,7 +107,7 @@ def write(all_rows):
 def add(kind, who, issue, said, now=None):
     """Kept in the file first, so a restart or the provider being down loses nothing. Old lines leave with the chats (RETENTION_DAYS)."""
     now = now or time.time()
-    row = {"id": os.urandom(6).hex(), "at": int(now), "kind": kind, "who": one_line(who, 120), "issue": one_line(issue, 250), "said": one_line(said, 300), "done": [], "tries": 0}
+    row = {"id": os.urandom(6).hex(), "at": int(now), "kind": kind, "who": one_line(who, 120), "issue": one_line(issue, 250), "said": one_line(said, SAID), "done": [], "tries": 0}
     with _lock:
         write([r for r in rows() if now - r["at"] < memory.RETENTION_DAYS * 86400] + [row])
     return row

@@ -760,6 +760,43 @@ def handoff_summary(channel, st, history, text):
             f"آخر رد من هادي قبلها: «{said[:160]}»"]
 
 
+def who_is(channel, phone, name):
+    return f"{alerts.one_line(name, 40) if name else 'اسمه مش ظاهر'}، {phone or 'رقمه مخفي'}، من {CHANNELS.get(channel, channel)}"
+
+
+def links_for(st, kind, now):
+    """What he sent in the last day and this part of the team has not had yet. Marked as sent to them."""
+    new = [m for m in st.get("media") or [] if now - m["at"] < 86400 and kind not in m["to"]]
+    for m in new:
+        m["to"].append(kind)
+    return [m["url"] for m in new]
+
+
+MEDIA_PER_DAY = 5  # photos and voice notes forwarded from one chat
+
+
+def media_in(channel, sender, url, lead=None, name="", now=None):
+    """A photo or a voice note (owner, 29 Dec 2026: «يبعته على طول»). Its link goes to the team at once: to whoever was told about this chat
+    already, or to customer service, who can open it. Hadi cannot. If it turns out to be a technical problem the link goes with that alert too."""
+    import time
+    now = now or time.time()
+    if memory.switched_off() or alerts.is_team(sender):
+        return None
+    conv = memory.load(channel, sender, now=now)
+    st = conv["state"]
+    media = [m for m in st.get("media") or [] if now - m["at"] < 86400]
+    if st.get("muted") or st.get("stopped") or len(media) >= MEDIA_PER_DAY or any(m["url"] == url for m in media):
+        return None
+    st["media"] = media + [{"at": now, "url": url, "to": []}]
+    told = {k: v for k, v in (st.get("told_team") or {}).items() if now - v["at"] < alerts.AGAIN}
+    kind = max(told, key=lambda k: told[k]["at"]) if told else "care"
+    note = told[kind]["note"] if told else "بعت صورة أو فويس من غير كلام، محتاج حد يفتحه"
+    last = next((t for w, t in reversed(conv["history"]) if w == "c" and not t.startswith("[")), "")
+    alerts.add(kind, who_is(channel, own_phone(lead), name), note, alerts.with_media(links_for(st, kind, now), last), now=now)
+    memory.save(channel, sender, conv, now=now)
+    return kind
+
+
 def tell_team(channel, st, history, text, events, phone, name, now):
     """Queue the WhatsApp message to the person in the team who should know (alerts.py). -> its kind, or None.
     A hand-over goes always; what Claude marked goes unless the same words were sent for this chat in the last hours."""
@@ -780,9 +817,8 @@ def tell_team(channel, st, history, text, events, phone, name, now):
     before = st["told_team"].get(kind)
     if before and not hand and brain.fold(before["note"]) == brain.fold(note) and (before["phone"] or not phone):
         return None
-    who = f"{alerts.one_line(name, 40) if name else 'اسمه مش ظاهر'}، {phone or 'رقمه مخفي'}، من {CHANNELS.get(channel, channel)}"
-    said = [t for w, t in history if w == "c"][-2:] + [text]
-    alerts.add(kind, who, note, " | ".join(alerts.one_line(t, 160) for t in said)[-300:], now=now)
+    said = [t for w, t in history if w == "c" and not t.startswith("[")][-2:] + [text]
+    alerts.add(kind, who_is(channel, phone, name), note, alerts.with_media(links_for(st, kind, now), " | ".join(alerts.one_line(t, 160) for t in said)[-200:]), now=now)
     st["told_team"][kind] = {"at": now, "note": alerts.one_line(note, 200), "phone": bool(phone)}
     return kind
 
