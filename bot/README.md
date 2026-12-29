@@ -235,6 +235,12 @@ Tests: `test_outreach.py`. For 90 seconds after
 that line their old last word, which the provider sends again because of our message, is not answered. When the number is hidden, write
 `"c"` (the name of their chat file, without `.json`) instead of `"k"`.
 
+**A batch (29 Dec 2026).** Before sending, from the registrations page signed in as the team:
+`fetch('/leads/hadi/sent', {method: 'POST', headers: {'X-Rounds': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({phones, text})})`
+(100 numbers at most). It writes the lines above with `"echo": 1`: for six hours, the first time a person's old last word comes back it
+is taken for the echo of our message and not answered, once; anything else they write is answered as usual. Add `"sent": true` for a
+batch that has already gone out: Hadi learns what we wrote and waits for no echo.
+
 ## A number that is not in the registrations (26 Dec 2026)
 
 Every number in a message is looked up (three per chat at most), then the one the person writes from. If none is there, the chat remembers

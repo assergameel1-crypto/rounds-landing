@@ -64,7 +64,7 @@ PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
 ATTACHMENT = re.compile(r"https?://\S+")
 POST_LINK = re.compile(r"^https?://(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|fb\.me|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|threads\.(?:net|com)|x\.com)/", re.I)
 MEDIA_SECONDS = 600
-TOGETHER = 30
+PHOTOS_TOGETHER = 30  # photos sent within these seconds get one answer
 _last_media = {}  # chat -> when a message without words was last answered (memory only)
 LOST_WAIT = 6  # seconds
 
@@ -190,7 +190,7 @@ def handle(body, llm_factory=None):
                     engine.media_in(channel, sender, text, body.get("lead"), str(body.get("name") or "")[:60])
         if photo:  # a photo he can read is a message like any other; only several sent together get one answer
             _last_media[key] = now
-            return 200, wordless(channel, sender, body, engine.PHOTO, llm_factory, look=photo, url=text, hush=just < TOGETHER)
+            return 200, wordless(channel, sender, body, engine.PHOTO, llm_factory, look=photo, url=text, hush=just < PHOTOS_TOGETHER)
         if just < MEDIA_SECONDS:
             return 200, silent
         if len(_last_media) > 5000:
@@ -206,6 +206,13 @@ def handle(body, llm_factory=None):
         since = now - memory.hand_sent_at(channel, sender, engine.own_phone(body.get("lead"))) if channel == "wa" else HAND_SECONDS
         if since < HAND_SECONDS and engine.same_as_last(channel, sender, text, since):
             return 200, silent  # we wrote to them from the app a moment ago: this is their old message again, however short
+        # A batch is written down before it is sent, so the seconds are unknown: the first repeat of their last word is the echo.
+        # 29 Dec 2026: an ad pressed three days earlier came back this way and was answered under our own message.
+        owed = memory.owed_echo(channel, sender, engine.own_phone(body.get("lead")), now=now) if channel == "wa" else 0
+        if owed and engine.same_as_last(channel, sender, text, 0):
+            memory.spend_echo(channel, sender, owed)
+            _last_text[key] = (digest, now)
+            return 200, silent
         last = _last_text.get(key)
         if not last and len(text) >= 12 and engine.last_said(channel, sender) == text[:500]:
             last = (digest, 0)  # after a restart the memory above is empty: the saved chat says what was answered last
@@ -255,6 +262,18 @@ def handle_followup(body):
         wa_status.note(memory.who(engine.own_phone(body.get("lead"))), None, answered=True)
     # same shape as /reply, so the provider can hand the text to the same sending steps; "followup": "0" ends the round
     return 200, {"send": "1" if text else "0", "text": text, "menu": "0", "followup": "0"}
+
+
+def handle_sent(body):
+    """The team is about to send one text by hand from the WhatsApp app (called from the registrations page, team cookie).
+
+        POST /sent   header X-Rounds: 1   body {"phones": ["01...", ...], "text": "...", "sent": false}   ->  {"saved": 50}
+
+    "sent": true = the batch has gone out already: Hadi learns what we wrote, and no echo is waited for."""
+    phones, text = body.get("phones"), body.get("text")
+    if not isinstance(phones, list) or not 0 < len(phones) <= 100 or not isinstance(text, str) or not text.strip():
+        return 400, {"error": "bad request"}
+    return 200, {"saved": memory.log_outreach(phones, text.strip(), echo=body.get("sent") is not True)}
 
 
 _seen_comments = {}  # comment key -> when (memory only): the provider can deliver one comment twice
@@ -322,10 +341,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {"ok": True}) if self.path == "/health" else self.send(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path not in ("/reply", "/comment", "/followup"):
+        if self.path not in ("/reply", "/comment", "/followup", "/sent"):
             return self.send(404, {"error": "not found"})
         given = self.headers.get("X-Hadi-Token", "")
-        if not TOKEN or not hmac.compare_digest(given.encode(), TOKEN.encode()):
+        if self.path == "/sent":  # web/default.conf lets only the team's cookie reach it; the header stops a foreign page from posting
+            if self.headers.get("X-Rounds") != "1":
+                return self.send(403, {"error": "forbidden"})
+        elif not TOKEN or not hmac.compare_digest(given.encode(), TOKEN.encode()):
             return self.send(401, {"error": "unauthorized"})
         try:
             n = int(self.headers.get("Content-Length", "0"))
@@ -335,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n).decode("utf-8"), strict=False)
             if not isinstance(body, dict):
                 return self.send(400, {"error": "bad request"})
-            code, obj = {"/comment": handle_comment, "/followup": handle_followup}.get(self.path, handle)(body)
+            code, obj = {"/comment": handle_comment, "/followup": handle_followup, "/sent": handle_sent}.get(self.path, handle)(body)
         except (ValueError, UnicodeDecodeError):
             return self.send(400, {"error": "bad request"})
         except Exception:  # never leak details; the provider just sends nothing
