@@ -121,7 +121,7 @@ keyf = Path(tmp.name) / "k"; keyf.write_text("1:abc")
 os.environ.update(HADI_TEAM_TECH="11, 12", HADI_TEAM_CARE="21", HADI_ALERT_FLOW="content1", HADI_ALERT_KEY_FILE=str(keyf))
 ok("set up: he says so to the customer", "وصّلت المشكلة للفريق التقني" in engine.system_prompt())
 alerts.pump(T, out_); ok("technical: Essam and Asser", sent == [("11", "tech"), ("12", "tech")], sent)
-alerts.pump(T + 60, out_); ok("once each, and the number is not kept", len(sent) == 2 and alerts.rows()[0]["who"] == "-", alerts.rows())
+alerts.pump(T + 60, out_); ok("once each", len(sent) == 2, sent)
 sent.clear(); alerts.add("care", "x", "س", "z", now=T + 100); alerts.pump(T + 100, out_); ok("customer service: Younes alone", sent == [("21", "care")], sent)
 sent.clear(); alerts.add("danger", "x", "خ", "z", now=T + 200); alerts.pump(T + 200, out_); ok("danger: all three", sorted(p for p, _ in sent) == ["11", "12", "21"], sent)
 sent.clear(); alerts.add("care", "x", "1", "z", now=T + 300); alerts.add("care", "x", "2", "z", now=T + 300)
@@ -133,6 +133,28 @@ sent.clear(); alerts.add("care", "x", "4", "z", now=T + 700); alerts.pump(T + 70
 calls = []; keep = alerts.call; alerts.call = lambda p, b: calls.append((p, b)); alerts.send("11", alerts.add("tech", "يوسف\n010", "سطر\nتاني", "", now=T)); alerts.call = keep
 f = {x["field_name"]: x["field_value"] for x in calls[0][1]["fields"]}
 ok("fields first, then the automation; no line breaks and nothing empty", [c[0] for c in calls] == ["/subscriber/setCustomFields", "/sending/sendFlow"] and calls[1][1] == {"subscriber_id": 11, "flow_ns": "content1"} and all(v and "\n" not in v for v in f.values()), calls)
+
+# ---- one of the team writes back ----
+N = _t.time(); alerts._last.clear()
+fresh(); say("cust", "الخريطة فاضية", N, turn("وصّلت المشكلة للفريق التقني.", team="tech", team_note="الخريطة فاضية معاه")); alerts.pump(N + 60, lambda p, r: None); row = alerts.rows()[0]
+ok("once sent, the name stays and the number does not", row["who"] == "يوسف" and "01011112222" not in json.dumps(row), row)
+heard = []
+def says(about, reply): return lambda content: heard.append(content) or {"about": about, "reply": reply}
+before = len(alerts.rows()); out = engine.reply("wa", "11", "ده مين وايه المشكلة", llm_factory=turn(), now=N + 90, ask=says("alert", "يوسف، الخريطة بتطلعله فاضية."))
+ok("Essam asks about an alert: answered as a colleague, no hello, no customer-service numbers", out["replies"] == ["يوسف، الخريطة بتطلعله فاضية."] and not out["events"], out)
+ok("Hadi has the alert and the customer's own chat in front of him", "الخريطة فاضية معاه" in heard[0] and "العميل: الخريطة فاضية" in heard[0] and "ده مين" in heard[0], heard[0])
+ok("nobody is told, and no customer chat is opened for him", len(alerts.rows()) == before and memory.load("wa", "11")["history"] == [], alerts.rows())
+out = engine.reply("wa", "11", "تمام هشوفها", now=N + 120, ask=says("alert", None)); ok("«هشوفها» needs no answer", out["replies"] == [] and "ده مين" in heard[-1], out)
+out = engine.reply("wa", "11", "العميل في خطر؟", now=N + 130, ask=says("alert", "لا، دي مشكلة خريطة بس.")); ok("a word like danger from him is a question, not a report", out["replies"] and len(alerts.rows()) == before, out)
+out = engine.reply("wa", "12", "التطبيق بيقفل معايا", llm_factory=turn(team="tech", team_note="بيقفل"), now=N + 140, ask=says("customer", None), lead={"wa": "201286049999"}, check=lambda c, p: True); ok("Asser tries him as a customer: treated as one", out["replies"] and len(alerts.rows()) == before + 1, out)
+def off(content): raise RuntimeError("Claude 529")
+ok("Claude is down: as before", engine.reply("wa", "11", "مين ده", llm_factory=turn(), now=N + 150, ask=off, check=lambda c, p: True)["replies"])
+n = len(heard); engine.reply("wa", "21", "صباح الخير", llm_factory=turn(), now=N + 160, ask=says("alert", "x"), check=lambda c, p: True); engine.reply("wa", "cust", "شكرا", llm_factory=turn(), now=N + 170, ask=says("alert", "x"), check=lambda c, p: True)
+engine.reply("wa", "11", "صباح الخير", llm_factory=turn(), now=N + 3 * 86400, ask=says("alert", "x"), check=lambda c, p: True); ok("one of us with no recent alert, and a customer: the usual way", len(heard) == n, heard[n:])
+engine.urllib.request.urlopen = catch; engine.make_colleague_llm("k")("اهلا"); engine.urllib.request.urlopen = real
+ok("the request is well formed", got["body"]["tools"][0]["name"] == "hadi_colleague" and got["body"]["messages"][0]["content"] == "اهلا", got["body"])
+fresh()
+
 server.ALLOW.clear()
 ok("«تم الاستلام» from one of us is not answered", server.handle({"channel": "wa", "sender": "11", "text": "تم الاستلام"})[1]["replies"] == [])
 print("FAILS", fails); sys.exit(bool(fails))

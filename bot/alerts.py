@@ -85,6 +85,11 @@ def with_media(links, words):
     return f"{head} | {words}" if head and words != "-" else head or words
 
 
+def told(person, now):
+    """The alerts this person got in the last two days, the newest first."""
+    return [r for r in reversed(rows()) if str(person) in r["done"] and now - r["at"] < 2 * 86400]
+
+
 def queue_file():
     return memory.DATA / "alerts.jsonl"
 
@@ -104,10 +109,10 @@ def write(all_rows):
     os.replace(tmp, f)
 
 
-def add(kind, who, issue, said, now=None):
+def add(kind, who, issue, said, now=None, chat=None):
     """Kept in the file first, so a restart or the provider being down loses nothing. Old lines leave with the chats (RETENTION_DAYS)."""
     now = now or time.time()
-    row = {"id": os.urandom(6).hex(), "at": int(now), "kind": kind, "who": one_line(who, 120), "issue": one_line(issue, 250), "said": one_line(said, SAID), "done": [], "tries": 0}
+    row = {"id": os.urandom(6).hex(), "at": int(now), "kind": kind, "who": one_line(who, 120), "issue": one_line(issue, 250), "said": one_line(said, SAID), "chat": chat, "done": [], "tries": 0}
     with _lock:
         write([r for r in rows() if now - r["at"] < memory.RETENTION_DAYS * 86400] + [row])
     return row
@@ -159,7 +164,7 @@ def pump(now=None, sender=send):
                 r["wait"] = now + min(3600, 60 * 2 ** min(r["tries"], 6))
                 print("alerts:", type(e).__name__, str(e)[:60], flush=True)
         if not set(people(r["kind"])) - set(r["done"]):
-            r["who"] = "-"  # delivered: the number is not kept here
+            r["who"] = r["who"].split("،")[0]  # delivered: the name stays, the number is not kept here
         with _lock:  # something may have been added meanwhile: only this line changes
             write([r if x["id"] == r["id"] else x for x in rows()])
     return n
