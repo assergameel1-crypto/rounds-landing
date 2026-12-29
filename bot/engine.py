@@ -78,7 +78,7 @@ BLOCKED = {"known": "سألته معاه عربية ولا لأ، ودي معر�
            "repeat": "نفس السؤال بالحرف اللي سألته في ردك اللي فات، وهو غالباً جاوب. اقرا رسالته ورسايله اللي قبلها تاني، وسجّل الإجابة في الحقول. لو جزء واحد بس مش واضح، اسأله عنه هو بكلام تاني",
            "empty": "فاضي", "too long": "طويل زيادة", "forbidden word": "فيه كلمة ممنوعة", "price or number": "فيه رقم فلوس أو نسبة",
            "not registered": "قلتله إن تسجيله وصل، وإحنا كشفنا ومالقيناهوش (بصّ على الحالة). قوله الحقيقة بلطف، واعرض عليه تسجّله هنا",
-           "promise": "فيه وعد أو عرض ممنوع", "cover claim": "فيه كلام عن مين يتغطى أو مين يدفع أو تعويض، وده ممنوع: قول نوع التأمين الموجود بس", "date": "فيه تاريخ أو مدة، وميعاد النزول لسه ما اتحددش", "personal detail": "فيه اسم شخص", "foreign link": "فيه لينك", "phone number": "فيه رقم تليفون"}
+           "promise": "فيه وعد أو عرض ممنوع", "cover claim": "فيه كلام عن مين يتغطى أو مين يدفع أو تعويض، وده ممنوع: قول نوع التأمين الموجود بس", "date": "فيه تاريخ أو مدة، وميعاد النزول لسه ما اتحددش", "personal detail": "فيه اسم شخص", "foreign link": "فيه لينك", "phone number": "فيه رقم تليفون غير رقمين خدمة العملاء"}
 
 
 def read(name):
@@ -409,7 +409,7 @@ MAX_NUMBERS_PER_CHAT = 3  # how many written numbers one chat may have looked up
 
 def written_phones(f):
     """The mobile numbers inside a message (already folded) -> [01xxxxxxxxx, ...], each once."""
-    return list(dict.fromkeys(p for p in (memory.local_phone(m) for m in WRITTEN_PHONE.findall(f)) if p))
+    return list(dict.fromkeys(p for p in (memory.local_phone(m) for m in WRITTEN_PHONE.findall(f)) if p and p not in (brain.CARE_WA, brain.CARE_CALL)))
 
 
 NUMBER_CHANGE = re.compile(r"رقم|موبايل|تليفون")
@@ -721,7 +721,7 @@ def wordless(channel, sender, kind, llm_factory=None, name="", now=None, found=N
     if menu:
         conv["buttons"] = True
     memory.save(channel, sender, conv, now=now)
-    return {"replies": replies, "menu": menu}
+    return add_contact(channel, sender, {"replies": replies, "menu": menu, "state": st}, now=now)
 
 
 REASONS = {"safety": "بلاغ خطر أو سلامة", "complaint": "شكوى أو عميل متضايق", "asked for a person": "طلب يكلم حد من الفريق",
@@ -802,7 +802,40 @@ def show_buttons(st, replies, first):
     return (first and not st["form_sent"]) or bool(ROLE_ASKED.search(replies[-1]))
 
 
-def reply(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None, check=None, trip_of=None):
+CONTACT_AGAIN = 7 * 86400
+
+
+def add_contact(channel, sender, out, now=None):
+    """The customer-service numbers under Hadi's answer, for everyone who writes (owner, 29 Dec 2026), and not under every line:
+    with the first answer, then again only in a chat that is still going a week later. Never in the middle of the sign-up steps
+    (it waits for the first answer after them), after an opt-out, or under the emergency number."""
+    import time
+    now = now or time.time()
+    st = out.get("state") or {}
+    if not out["replies"] or st.get("stopped") or st.get("handoff") == "safety" or (st.get("reg") or {}).get("stage") not in (None, "choice"):
+        return out
+    conv = memory.load(channel, sender, now=now)
+    told = any(brain.CARE_CALL in r for r in out["replies"])  # they asked for a number and Hadi wrote it himself
+    if not told and now - conv.get("contact_at", 0) < CONTACT_AGAIN:
+        return out
+    conv["contact_at"] = now
+    if not told:
+        line = brain.address([brain.CONTACT], st)[0]
+        out["replies"] = out["replies"] + [line]
+        if conv["history"] and conv["history"][-1][0] == "h":  # kept with the answer it went out with, so «his last reply» stays the answer
+            conv["history"][-1] = ("h", conv["history"][-1][1] + "\n" + line)
+    memory.save(channel, sender, conv, now=now)
+    return out
+
+
+def reply(channel, sender, text, *args, now=None, **kw):
+    """One incoming message in, everything Hadi sends out: his answer, and the customer-service numbers when they are due."""
+    import time
+    now = now or time.time()
+    return add_contact(channel, sender, answer(channel, sender, text, *args, now=now, **kw), now=now)
+
+
+def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, lead=None, name=None, check=None, trip_of=None):
     """One incoming message in, Hadi's replies and events out. Saves the conversation."""
     import time
     now = now or time.time()

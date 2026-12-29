@@ -53,6 +53,9 @@ SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش. البحث عن �
 APP_IOS = "https://apps.apple.com/eg/app/id6850695557"
 LIVE = f"التطبيق نزل على الآيفون، حمّله من هنا:\n{APP_IOS}\nولو معاك أندرويد، هينزل قريب جداً وهنبلغك."
 SAY_LAUNCH = LIVE
+# Customer service, owner 29 Dec 2026: everyone who writes to us is told they can reach us at any time. The only two numbers Hadi may write.
+CARE_WA, CARE_CALL = "01278301122", "01215559235"
+CONTACT = f"وتقدر تتواصل معانا في أي وقت. خدمة العملاء:\nواتساب: {CARE_WA}\nاتصال: {CARE_CALL}"
 SAY_INSURANCE = ("التأمين هو التأمين المتعارف عليه على العربية نفسها: التأمين الإجباري، وأي تأمين اختياري "
                  "صاحب العربية عامله مع شركة تأمين.")
 SAY_KIDS = "كل مستخدمي راوندز لازم يكونوا 18 سنة أو أكتر، فمش هينفع لمشاوير الأطفال."
@@ -153,6 +156,11 @@ LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|io|me|ly|co|
 OUR_PAGES = re.compile(r"(?:https?://)?(?:www\.)?(?:facebook\.com/rounds\.egypt|instagram\.com/rounds\.egypt|tiktok\.com/@rounds\.egypt)/?", re.I)
 
 
+def without_care(text):
+    """The text without our own two customer-service numbers: they are neither a price, a date nor someone's phone."""
+    return re.sub(rf"(?<!\d)(?:{CARE_WA}|{CARE_CALL})(?!\d)", " ", str(text or ""))
+
+
 def guard(text):
     """Return the reason a model reply must not be sent, or None if it is fine."""
     t = str(text or "").strip()
@@ -175,7 +183,7 @@ def guard(text):
             continue
         if not re.match(r"^(?:https?://)?(?:www\.)?rounds-eg\.com(?:[/?#]|$)", u, re.I):
             return "foreign link"
-    if re.search(r"01[0125]\d{8}", t):
+    if re.search(r"01[0125]\d{8}", without_care(t)):
         return "phone number"
     return None
 
@@ -232,7 +240,7 @@ def no_repeat(out, st):
 
 def topic_guard(text, approved):
     """The extra rail when the message is about something not announced yet: no number after a price question, no date after a launch one, no word on who is covered or who pays after an insurance one."""
-    f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(str(text or "").replace(APP_IOS, " ")))  # the company papers and the age rule are not prices or dates
+    f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(without_care(text).replace(APP_IOS, " ")))  # the company papers and the age rule are not prices or dates
     if SAY_PRICE in approved and NUMBERS.search(f):
         return "price or number"
     if SAY_LAUNCH in approved and DATES.search(f):
@@ -370,7 +378,7 @@ DONE_REG = rx("~^(?:انا |خلاص |تم )*(?:سجلت|اتسجلت|مسجل|�
 # "Did my registration go through?" (real chat, 2026-12-23: sent to the team, then silence). Hadi cannot look a person up,
 # but the site itself says it: the success screen is titled «تم التسجيل».
 _REG = r"(?:سجلت|اتسجلت|مسجل|مسجله)"
-SAY_HERE = "أنا معاك وهساعدك، قولّي محتاج إيه؟ ولو لسه عايز حد من الفريق، اكتبلي تاني وهوصّلك."
+SAY_HERE = f"أنا معاك وهساعدك، قولّي محتاج إيه؟ وخدمة العملاء موجودة في أي وقت، اتصال {CARE_CALL} أو واتساب {CARE_WA}."
 REG_CHECK = re.compile(rf"\b{_REG}(?: كده)? (?:صح|ولا لا|ولا لسه|ولا ايه)\b|\b(?:كده|هل) (?:انا )?{_REG}\b"
                        rf"|(?:تتاكد|تشوف|تاكد|اتاكد)\w*(?: \S+){{0,3}} (?:{_REG}|تسجيلي)\b|\b(?:التسجيل|تسجيلي) (?:تم|وصل|نجح|اتقبل)\b")
 SAY_REG_CHECK = "لو ظهرتلك شاشة «تم التسجيل» يبقى تسجيلك وصل. " + LIVE

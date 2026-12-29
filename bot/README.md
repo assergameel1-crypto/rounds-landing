@@ -15,7 +15,7 @@ any channel yet.
 
 Before any change goes live:
 
-    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py && python3 bot/test_nudge.py && python3 bot/test_understanding.py
+    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py && python3 bot/test_nudge.py && python3 bot/test_understanding.py && python3 bot/test_contact.py
     python3 bot/eval_runner.py run --mode rules
     python3 bot/eval_runner.py run --mode model --yes     # on the server, where the key is
 
@@ -255,3 +255,13 @@ Someone sent us our own reel on Instagram with nothing written and heard nothing
   answered already, so the server stays silent. Not covered: someone we already know who later shares a post with no words.
 
 Tests: `test_wordless.py`.
+
+## The customer-service numbers (29 Dec 2026)
+
+Owner: everyone who writes is told they can reach us at any time, WhatsApp 01278301122 and calls 01215559235.
+
+- `engine.add_contact()` puts `brain.CONTACT` under Hadi's first answer in every chat, on every channel, and again only in a chat still
+  going a week later (`CONTACT_AGAIN`). It waits while someone is in the middle of the sign-up steps, and never goes under an opt-out or the
+  emergency number.
+- Asked for a number, Hadi writes them himself, and they are not added a second time. `guard()` lets these two through and no other.
+- To change a number: `CARE_WA` / `CARE_CALL` in `brain.py`, and the line in `BUSINESS.md`. Tests: `test_contact.py`.

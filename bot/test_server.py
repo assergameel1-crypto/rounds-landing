@@ -2,7 +2,8 @@
 import json, os, sys, tempfile, threading, urllib.request, urllib.error
 d = tempfile.mkdtemp(); os.environ.update(HADI_DATA_DIR=d, HADI_TOKEN="test-secret", HADI_KEY_FILE=d + "/none", HADI_PORT="0")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import server
+import engine, server
+engine.CONTACT_AGAIN = float("inf")  # these tests read the answer itself; the numbers under it have their own: test_contact.py
 from http.server import ThreadingHTTPServer
 fails = 0
 def ok(name, cond, extra=""):

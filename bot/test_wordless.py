@@ -3,6 +3,7 @@ words is answered by Claude, on every channel, never with a ready-made line. Run
 import json, os, tempfile
 tmp = tempfile.TemporaryDirectory(); os.environ.update(HADI_DATA_DIR=tmp.name, HADI_KEY_FILE=tmp.name + "/none")
 import brain, engine, memory, server
+engine.CONTACT_AGAIN = float("inf")  # these tests read the answer itself; the numbers under it have their own: test_contact.py
 bad = 0
 def ok(name, cond, got=""):
     global bad
