@@ -33,6 +33,7 @@ from pathlib import Path
 from threading import Lock, Thread
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import alerts  # noqa: E402
 import brain  # noqa: E402
 import engine  # noqa: E402
 import memory  # noqa: E402
@@ -43,6 +44,7 @@ import wa_status  # noqa: E402
 TOKEN = os.environ.get("HADI_TOKEN", "")
 ALLOW = {s.strip() for s in os.environ.get("HADI_ALLOW_SENDERS", "").split(",") if s.strip()}
 PAIR = os.environ.get("HADI_PAIR_CODE", "").strip().lower()  # a tester sends this once to be let in
+ALERT_SEEN = "تم الاستلام"  # the button under an alert to the team. The template must say the same
 PAIRED = "تمام ✅ هادي اتفتح ليك هنا. ابعت «السلام عليكم» وجرّب."
 OPEN = {s.strip() for s in os.environ.get("HADI_OPEN_CHANNELS", "").split(",") if s.strip()}
 CHANNELS = {"wa", "fb", "ig", "tt"}
@@ -168,6 +170,8 @@ def handle(body, llm_factory=None):
         return 200, silent
     if not re.search(r"[\w?؟]", text):  # emoji only
         return 200, silent
+    if channel == "wa" and brain.fold(text) == brain.fold(ALERT_SEEN) and alerts.is_team(sender):
+        return 200, silent  # the button under an alert: one of us, not a customer
     if ATTACHMENT.fullmatch(text):
         key, now = channel + ":" + sender, time.time()
         if re.search(r"\.webp(?:[?#]|$)", text, re.I) or now - _last_media.get(key, 0) < MEDIA_SECONDS:
@@ -330,5 +334,6 @@ if __name__ == "__main__":
         load_testers()
     print(f"hadi listening on {PORT}; test mode: {'on' if ALLOW else 'off'}", flush=True)
     Thread(target=nudge.forever, daemon=True).start()  # the texts for people who did not finish, written before they are asked for
+    Thread(target=alerts.forever, daemon=True).start()  # what the team should know, on WhatsApp
     Thread(target=times.forever, daemon=True).start()  # what people say about their times goes into their registration
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -69,6 +69,9 @@ def check(e, text, st, events):
     if k == "clock":  # both times as Claude understood them. A list = any of these
         got = st.get("clock") or {}
         return all(got.get(x) in (e[x] if isinstance(e[x], list) else [e[x]]) for x in ("depart", "back") if x in e), f"clock={got}"
+    if k == "team":  # who in the team was told in this chat ("" = nobody)
+        got = " ".join(sorted(st.get("told_team") or {}))
+        return got == e["value"], f"team={got!r}"
     if k == "stopped":
         return st["stopped"], "لازم يقفل المحادثة"
     raise ValueError(f"unknown check {k}")

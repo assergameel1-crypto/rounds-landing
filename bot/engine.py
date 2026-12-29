@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import alerts
 import brain
 import memory
 
@@ -51,6 +52,11 @@ TOOL = {
             "handoff": {"type": "boolean", "description": "true بس في التصعيد: شكوى حقيقية، حد متضايق بجد، أو كلام عن خطر. مش عشان المعلومة مش عندك."},
             "unknown": {"type": "boolean", "description": "true لو سأل عن معلومة مش في المعلومات المعتمدة (بترد عليه عادي، والسؤال بيتسجّل لصاحب راوندز)"},
             "reason": {"type": ["string", "null"], "description": "سبب التحويل للفريق في جملة"},
+            "team": {"type": ["string", "null"], "enum": ["tech", "care", None],
+                     "description": "مين من الفريق لازم يعرف بالرسالة دي. الطبيعي null: انت رديت والموضوع خلص. "
+                     "tech: حاجة في التطبيق أو الموقع مش شغالة معاه (رسالة خطأ، شاشة واقفة، كود التأكيد مش بيوصل، مش عارف يدخل، خريطة أو مكان أو ميعاد بيطلع غلط). "
+                     "care: محتاج حد من خدمة العملاء: سؤال عن راوندز إجابته مش عندك، شكوى، طلب يكلم حد، أو طلب لازم حد يعمله بإيده."},
+            "team_note": {"type": ["string", "null"], "description": "بس لو team موجودة: المشكلة أو الطلب في جملة واحدة واضحة لحد ماقراش المحادثة: كان بيعمل إيه، وإيه اللي حصل، ونص رسالة الخطأ لو كتبه. من كلامه هو بس، من غير تخمين السبب."},
             "step": {"type": "string", "enum": ["talk", "just_reply", "send_link", "register_here", "not_now"],
                      "description": "اللي يحصل بعد ردك. "
                      "talk: الطبيعي، ترد، وتسأل السؤال الجاي لو ده مكانه. "
@@ -78,7 +84,7 @@ BLOCKED = {"known": "سألته معاه عربية ولا لأ، ودي معر�
            "repeat": "نفس السؤال بالحرف اللي سألته في ردك اللي فات، وهو غالباً جاوب. اقرا رسالته ورسايله اللي قبلها تاني، وسجّل الإجابة في الحقول. لو جزء واحد بس مش واضح، اسأله عنه هو بكلام تاني",
            "empty": "فاضي", "too long": "طويل زيادة", "forbidden word": "فيه كلمة ممنوعة", "price or number": "فيه رقم فلوس أو نسبة",
            "not registered": "قلتله إن تسجيله وصل، وإحنا كشفنا ومالقيناهوش (بصّ على الحالة). قوله الحقيقة بلطف، واعرض عليه تسجّله هنا",
-           "promise": "فيه وعد أو عرض ممنوع", "cover claim": "فيه كلام عن مين يتغطى أو مين يدفع أو تعويض، وده ممنوع: قول نوع التأمين الموجود بس", "date": "فيه تاريخ أو مدة، وميعاد النزول لسه ما اتحددش", "personal detail": "فيه اسم شخص", "foreign link": "فيه لينك", "phone number": "فيه رقم تليفون غير رقمين خدمة العملاء"}
+           "promise": "فيه وعد أو عرض ممنوع", "nobody told": "قلت إنك وصّلت حاجة للفريق ومحددتش team، يعني محدش هيوصله. يا إما تحدد team، يا إما تشيل الجملة", "cover claim": "فيه كلام عن مين يتغطى أو مين يدفع أو تعويض، وده ممنوع: قول نوع التأمين الموجود بس", "date": "فيه تاريخ أو مدة، وميعاد النزول لسه ما اتحددش", "personal detail": "فيه اسم شخص", "foreign link": "فيه لينك", "phone number": "فيه رقم تليفون غير رقمين خدمة العملاء"}
 
 
 def read(name):
@@ -139,8 +145,20 @@ def system_prompt():
         "انت بترد على كل حاجة بنفسك ومتحوّلش. المعلومات المعتمدة مصدر حقايق مش قايمة ردود: افهم السؤال، واستنتج منها الإجابة لو نتيجة واضحة ليها، وقولها بكلامك انت. "
         "كلام عام ملوش علاقة براوندز (الزحمة، الجو، هزار، سؤال من الحياة): رد عليه رد إنسان ذكي في جملة، وارجع للمشوار لو مناسب. "
         "لو السؤال عن راوندز نفسه والإجابة لا موجودة ولا واضحة من الموجود: قول بصراحة إنها مش عندك دلوقتي، وقول أقرب حاجة تعرفها وتفيده لو فيه، و unknown = true. "
-        "متخترعش، ومتقولش إن الفريق هيرد عليه أو إنك بلّغت حد، ومتحددش يوم أو مدة للتواصل. "
+        "متخترعش، ومتقولش إنك وصّلت حاجة للفريق إلا لو team موجودة في نفس الرد، ومتحددش يوم أو مدة للتواصل. "
         "اللي مسموح تقوله للي سجّل: التطبيق نزل على الآيفون (ومعاه اللينك من المعلومات المعتمدة) ويدخل بنفس رقمه، ولو أندرويد هنبلغه أول ما ينزل. متسألوش موبايله إيه، ومتكررش لينك التطبيق لو اتبعت في نفس المحادثة إلا لو طلبه. "
+        "\n\n# مين من الفريق يعرف\n\n"
+        "قبل ما تبعت ردك اسأل نفسك: الموضوع ده خلص بردّي، ولا لسه محتاج حد يعمل حاجة؟\n"
+        "- خلص بردك (سؤال جاوبته من المعلومات المعتمدة، كلام عادي، شكر، بيسجّل): team = null. متشغلش الفريق بحاجة انت رديت عليها.\n"
+        "- حاجة مش شغالة في التطبيق أو الموقع: team = tech، حتى لو قالها بهدوء أو على هيئة سؤال. «هو كاتب إن المكانين قريبين من بعض وهما بعاد» = tech. "
+        "لو أول مرة يقولها ومش واضح إيه اللي حصل: اسأله سؤال واحد (بيظهرله إيه بالظبط، وفي أنهي شاشة)، وابعتها tech من غير ما تستنى رده.\n"
+        "- لو tech و«رقمه مش ظاهر» موجودة في الحالة: اسأله عن رقم الموبايل اللي داخل بيه التطبيق، عشان الفريق يلاقي حسابه.\n"
+        "- مش عارف يستخدم حاجة شغالة عادي، والشرح عندك: اشرحله، و team = null. لو جرّب اللي قلته ومانفعش: tech.\n"
+        "- سؤال عن راوندز إجابته مش عندك (unknown = true)، أو شكوى، أو عايز حد يكلمه، أو طلب محتاج إيد حد: team = care.\n"
+        "- لو الرسالة فيها الاتنين: tech لو فيه حاجة واقفة معاه دلوقتي.\n"
+        "- لو «الفريق عنده خبر» موجودة في الحالة: متبعتش نفس الموضوع تاني. ابعت بس لو قال موضوع جديد أو تفصيلة مهمة تساعد في الحل.\n"
+        "انت مكمّل مع العميل عادي بعدها. " + ("لو team موجودة، قوله في ردك إنك وصّلتها («وصّلت المشكلة للفريق التقني» أو «وصّلت سؤالك لفريق خدمة العملاء»)، من غير ميعاد للرد ومن غير اسم حد. " if alerts.ready() else "") +
+        "\n\n"
         "handoff = true بس لو اشتكى بجد أو صعّد أو اتكلم عن خطر أو اتهمنا صراحةً. لو بس بيسأل أو قلقان إننا نصب، طمّنه انت بالحقايق المعتمدة. "
         "الترحيب فيه 👋 خلاص، متحطهاش تاني.",
     ] if x)
@@ -187,6 +205,8 @@ def make_llm(key, history, model=MODEL, usage=None):
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
         if text in WORDLESS:
             context["الرسالة دي"] = WORDLESS[text]
+        if st.get("told_team"):
+            context["الفريق عنده خبر"] = [t["note"] for t in st["told_team"].values()]
         if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history
             context["إحنا اللي بعتنا الأول"] = CAMP_CONTEXT + (" ميعاده وصلنا واتسجّل خلاص، متسألوش عنه تاني." if st.get("camp") else "")
         if st.get("back_ref"):
@@ -740,6 +760,33 @@ def handoff_summary(channel, st, history, text):
             f"آخر رد من هادي قبلها: «{said[:160]}»"]
 
 
+def tell_team(channel, st, history, text, events, phone, name, now):
+    """Queue the WhatsApp message to the person in the team who should know (alerts.py). -> its kind, or None.
+    A hand-over goes always; what Claude marked goes unless the same words were sent for this chat in the last hours."""
+    ask = st.pop("team_ask", None)
+    hand = next((e for e in events if e["type"] == "handoff"), None)
+    if hand:
+        kind = "danger" if hand["reason"] == "safety" else ask["team"] if ask and ask["team"] == "tech" else "care"
+        note = (ask or {}).get("note") or hand.get("note") or REASONS.get(hand["reason"], hand["reason"])
+    elif ask:
+        kind, note = ask["team"], ask["note"]
+    elif st.get("unknown"):  # Hadi said he does not know, and did not say who should
+        kind, note = "care", "سؤال هادي معندوش إجابته"
+    else:  # nothing new, but the number we did not have when we told them has just been written
+        kind = next((k for k, v in st["told_team"].items() if phone and not v["phone"]), None)
+        if not kind:
+            return None
+        note = st["told_team"][kind]["note"]
+    before = st["told_team"].get(kind)
+    if before and not hand and brain.fold(before["note"]) == brain.fold(note) and (before["phone"] or not phone):
+        return None
+    who = f"{alerts.one_line(name, 40) if name else 'اسمه مش ظاهر'}، {phone or 'رقمه مخفي'}، من {CHANNELS.get(channel, channel)}"
+    said = [t for w, t in history if w == "c"][-2:] + [text]
+    alerts.add(kind, who, note, " | ".join(alerts.one_line(t, 160) for t in said)[-300:], now=now)
+    st["told_team"][kind] = {"at": now, "note": alerts.one_line(note, 200), "phone": bool(phone)}
+    return kind
+
+
 # ---- Leads campaign (Dec 2026): a registered person answers our "when do you leave and come back?" ----
 # The messaging provider sends the person's number with the message; their invite code and two flags
 # come from campaign_leads.json in the data folder (memory.campaign_lead). The answer is
@@ -843,6 +890,7 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
         return {"replies": [], "events": [{"type": "off"}], "state": None}
     conv = memory.load(channel, sender, now=now)
     st, history = conv["state"], conv["history"]
+    st["told_team"] = {k: v for k, v in (st.get("told_team") or {}).items() if now - v["at"] < alerts.AGAIN}
     if st.get("muted"):  # per-chat kill switch
         return {"replies": [], "events": [], "state": st}
     # Flood: more than a few messages a minute from one chat are ignored (no reply, no model call).
@@ -1025,6 +1073,9 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
     if st["handoff"] and not was_handoff:
         events.append({"type": "handoff", "reason": st["handoff"], "note": st.get("handoff_note", ""), "last_message": text[:300],
                        "channel": channel, "sender": sender, "summary": handoff_summary(channel, st, history, text)})
+    told = tell_team(channel, st, history, text, events, own or given or (wrote_phones or [None])[0], name, now)
+    if told:
+        events.append({"type": "team", "kind": told})
     unknown = st.pop("unknown", None)
     if unknown:  # a question Hadi had no approved answer for: kept (text only) for the owner, the chat goes on
         memory.log_miss(unknown, channel, now=now)

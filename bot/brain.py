@@ -196,6 +196,14 @@ ARRIVED = re.compile(r"تسجيلك (?:خلاص |كده |عندنا |بقي |ك�
                      r"|(?<!ما )(?:^|\s)لقيت(?:ه|ها)?(?: تسجيلك|$|\s*:)|متاكدين من تسجيلك")
 
 
+TOLD_TEAM = re.compile(r"(?:^|\s)(?:وصلت|هوصل|بوصل|بعت|هبعت|حولت|هحول)\S*\s(?:\S+\s){0,3}(?:لل?فريق|لفريق|للدعم|لخدمه)")
+
+
+def nobody_told(turn):
+    """He says the team was told, and did not mark it: nobody would hear (alerts.py sends only what is marked)."""
+    return "nobody told" if TOLD_TEAM.search(fold(turn.get("reply"))) and turn.get("team") not in ("tech", "care") else None
+
+
 def false_arrival(text, st):
     """We looked, the registration is not there, and the reply says it is. «If the screen showed it» and a question are fine."""
     if st.get("reg_status") is not False:
@@ -1152,7 +1160,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             if turn:  # what he heard counts even when his wording is refused below: it is never asked for again
                 hear_trip(turn, st, text, had_time)
                 new = new or st["slots"] != before
-            why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved) or false_arrival(turn.get("reply"), st))
+            why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved) or false_arrival(turn.get("reply"), st) or nobody_told(turn))
             if known and not why and st.get("blocked") != "known":  # once: if he insists, his reply goes out as it is
                 why = "known"
             if turn and not why and not new and asks_again(turn, st):  # with something new heard, no second call: no_repeat() rewords the question
@@ -1169,6 +1177,8 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         s = st["slots"]
         if not s.get("time") and st.get("asked") == "time" and st.get("hour_msg") and all(s.get(k) for k in ORDER[:3]) and asks_again(turn, st):
             keep_words(st, st["hour_msg"])
+        if turn.get("team") in ("tech", "care"):
+            st["team_ask"] = {"team": turn["team"], "note": str(turn.get("team_note") or text)[:250]}
         if turn.get("handoff"):
             st["handoff_note"] = str(turn.get("reason") or "")[:200]
             return hand("escalation", "حقك علينا. بلّغت فريق راوندز، وحد منهم هيكلمك هنا.")

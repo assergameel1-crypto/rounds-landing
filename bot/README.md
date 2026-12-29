@@ -15,7 +15,7 @@ any channel yet.
 
 Before any change goes live:
 
-    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py && python3 bot/test_nudge.py && python3 bot/test_understanding.py && python3 bot/test_contact.py
+    python3 bot/test_brain.py && python3 bot/test_engine.py && python3 bot/test_server.py && python3 bot/test_register.py && python3 bot/test_comments.py && python3 bot/test_followup.py && python3 bot/test_nudge.py && python3 bot/test_understanding.py && python3 bot/test_contact.py && python3 bot/test_alerts.py
     python3 bot/eval_runner.py run --mode rules
     python3 bot/eval_runner.py run --mode model --yes     # on the server, where the key is
 
@@ -265,3 +265,18 @@ Owner: everyone who writes is told they can reach us at any time, WhatsApp 01278
   emergency number.
 - Asked for a number, Hadi writes them himself, and they are not added a second time. `guard()` lets these two through and no other.
 - To change a number: `CARE_WA` / `CARE_CALL` in `brain.py`, and the line in `BUSINESS.md`. Tests: `test_contact.py`.
+
+## The team is told on WhatsApp (29 Dec 2026)
+
+Owner: Hadi must tell a technical problem from customer service himself. Technical goes to Essam and Asser, customer service to Younes.
+
+- Claude fills `team` (`tech` / `care` / nothing) and `team_note` in `hadi_reply`. What he answers himself is sent to nobody. A question with no
+  approved answer, a complaint and a request for a person are `care`; danger goes to all three.
+- `engine.tell_team()` puts one line in `alerts.jsonl`; `alerts.py` sends it, tries again when the provider is down, and removes the number once
+  everyone has it. The same matter is not sent twice in six hours. A hidden number that is written later is sent after it.
+- Hadi may say the team was told only when it is (`brain.nobody_told`), and never when they will answer.
+- **Set up once at the provider:** the three people as WhatsApp contacts; four text fields `alert_kind`, `alert_who`, `alert_issue`, `alert_said`; a
+  utility template with those four and a button «تم الاستلام»; an automation that sends it with «Send outside 24-hour window». Then in `hadi.env`:
+  `HADI_TEAM_TECH`, `HADI_TEAM_CARE`, `HADI_ALERT_FLOW`, and the API key in `ai-data/manychat.key`. Until all are there nothing is sent.
+- Check: `docker exec rounds-landing-hadi python /bot/alerts.py status`, then `... alerts.py test tech` and `... alerts.py test care`.
+- Public comments are not part of this. Tests: `test_alerts.py`, eval cases `team_*` (real model only).
