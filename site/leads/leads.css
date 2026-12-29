@@ -212,6 +212,8 @@ small { font-size: 13px; font-weight: 500; color: var(--muted); }
 /* ---- the app ---- */
 .app-read { font-size: 14px; color: var(--on-navy); border-top: 1px solid rgba(255,255,255,.16); padding-top: 12px; }
 .app-say { background: var(--amber-tint); box-shadow: none; display: grid; gap: 8px; font-size: 16px; line-height: 1.6; } .app-say b { font-weight: 800; }
+.app-read.old { color: #FFD48A; font-weight: 700; }
+.app-ph { grid-template-columns: 1fr 1fr; } .app-ph small { display: block; }
 .dt { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; table-layout: fixed; }
 .dt th, .dt td { padding: 10px 2px; text-align: center; font-weight: 500; } .dt th:first-child { text-align: start; width: 25%; }
 .dt thead th { font-size: 13px; font-weight: 700; color: var(--muted); padding-block: 4px 8px; vertical-align: bottom; line-height: 1.25; } .dt tbody tr { border-top: 1px solid var(--line); }

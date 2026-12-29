@@ -1,0 +1,10 @@
+[Unit]
+Description=Rounds registrations page: read the app's counts (read-only, counts only)
+After=docker.service
+ConditionPathExists=/opt/rounds-landing/private/app-snapshot.sh
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rounds-landing/private/app-snapshot.sh
+TimeoutStartSec=90
+Nice=10

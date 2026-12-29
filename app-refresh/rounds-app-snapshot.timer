@@ -1,0 +1,10 @@
+[Unit]
+Description=Rounds registrations page: the app's counts every hour, and at the end of the Cairo day
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+OnCalendar=*-*-* 23:55:00 Africa/Cairo
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
