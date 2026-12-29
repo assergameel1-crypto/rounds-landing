@@ -45,6 +45,14 @@ engine.make_llm("k", [])("تمام", dict(brain.new_state(), told_team={"tech": 
 engine.urllib.request.urlopen = real
 ok("Claude is told what the team knows already", "الفريق عنده خبر" in got["body"]["messages"][0]["content"] and "بيقفل" in got["body"]["messages"][0]["content"])
 
+# ---- his words: only the message the alert is about (owner, 29 Dec 2026) ----
+OLD = [("c", "دينتي"), ("h", "تمام"), ("c", "اي مكان بين الشروق وبدر ومدينتي مفيش مشكلة")]
+W1 = "عربيتي اسبرانزا 620 2007 ومش لاقي اضافة اسبرانزا في الاختيارات"
+ok("a clear message goes alone", engine.his_words(OLD, W1) == f"«{W1}»", engine.his_words(OLD, W1))
+ok("a very short one brings the one before it", engine.his_words([("c", "الكود مش بيوصلني خالص")], "برضه") == "«الكود مش بيوصلني خالص» «برضه»")
+ok("a long one is cut and still closed", engine.his_words([], "ك" * 500).endswith("»") and len(engine.his_words([], "ك" * 500)) <= 200)
+ok("no words at all", engine.his_words([], "") == "")
+
 # ---- photos and voice notes ----
 server.ALLOW.clear(); server.engine.is_registered = lambda c, p: True
 def file(who, url): return server.handle({"channel": "wa", "sender": who, "text": url, "lead": {"wa": "201011112222"}, "name": "يوسف"}, llm_factory=turn("معلش، اكتبلي اللي عايزه."))[1]

@@ -57,7 +57,7 @@ TOOL = {
                      "description": "مين من الفريق لازم يعرف بالرسالة دي. الطبيعي null: انت رديت والموضوع خلص. "
                      "tech: حاجة في التطبيق أو الموقع مش شغالة معاه (رسالة خطأ، شاشة واقفة، كود التأكيد مش بيوصل، مش عارف يدخل، خريطة أو مكان أو ميعاد بيطلع غلط). "
                      "care: محتاج حد من خدمة العملاء: سؤال عن راوندز إجابته مش عندك، شكوى، طلب يكلم حد، أو طلب لازم حد يعمله بإيده."},
-            "team_note": {"type": ["string", "null"], "description": "بس لو team موجودة: المشكلة أو الطلب في جملة واحدة واضحة لحد ماقراش المحادثة: كان بيعمل إيه، وإيه اللي حصل، ونص رسالة الخطأ لو كتبه. من كلامه هو بس، من غير تخمين السبب."},
+            "team_note": {"type": ["string", "null"], "description": "بس لو team موجودة: المشكلة أو الطلب لحد ماقراش المحادثة، في جملة واحدة قصيرة (20 كلمة بالكتير): ابدأ باللي حصل على طول، وبعدها كان بيعمل إيه، ونص رسالة الخطأ كامل لو كتبه حتى لو طوّل. متبدأش بـ«العميل» أو «صاحب عربية مسجّل»، ومتكررش كلامه بالنص. مثال: «مش لاقي ماركة إسبرانزا وهو بيضيف عربيته (620 موديل 2007)». من كلامه هو بس، من غير تخمين السبب."},
             "step": {"type": "string", "enum": ["talk", "just_reply", "send_link", "register_here", "not_now"],
                      "description": "اللي يحصل بعد ردك. "
                      "talk: الطبيعي، ترد، وتسأل السؤال الجاي لو ده مكانه. "
@@ -876,6 +876,16 @@ def photo_read(channel, sender, st, history, turn, url, lead, name, now):
     return PHOTO if seen == "-" else f"[بعت صورة، وفيها: {seen}]"
 
 
+def his_words(history, text):
+    """The message the alert is about, in quotes. An earlier one comes with it only when this one is too short to say anything («تمام», «620»):
+    the two messages before it used to come always, and were about something else (owner, 29 Dec 2026)."""
+    said, before = [text], [t for w, t in history if w == "c" and not t.startswith("[")][-2:]
+    while before and len(" ".join(said)) < 20:
+        said.insert(0, before.pop())
+    said = [w for w in (" ".join(str(t or "").split()) for t in said) if w]
+    return " ".join(f"«{w[:180 // len(said)].strip()}»" for w in said)
+
+
 def tell_team(channel, st, history, text, events, phone, name, now, chat=None):
     """Queue the WhatsApp message to the person in the team who should know (alerts.py). -> its kind, or None.
     A hand-over goes always; what Claude marked goes unless the same words were sent for this chat in the last hours."""
@@ -896,8 +906,7 @@ def tell_team(channel, st, history, text, events, phone, name, now, chat=None):
     before = st["told_team"].get(kind)
     if before and not hand and brain.fold(before["note"]) == brain.fold(note) and (before["phone"] or not phone):
         return None
-    said = [t for w, t in history if w == "c" and not t.startswith("[")][-2:] + [text]
-    alerts.add(kind, who_is(channel, phone, name), note, alerts.with_media(links_for(st, kind, now), " | ".join(alerts.one_line(t, 160) for t in said)[-200:]), now=now, chat=chat)
+    alerts.add(kind, who_is(channel, phone, name), note, alerts.with_media(links_for(st, kind, now), his_words(history, text)), now=now, chat=chat)
     st["told_team"][kind] = {"at": now, "note": alerts.one_line(note, 200), "phone": bool(phone)}
     return kind
 

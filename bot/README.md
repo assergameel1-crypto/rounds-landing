@@ -274,6 +274,8 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
   approved answer, a complaint and a request for a person are `care`; danger goes to all three.
 - `engine.tell_team()` puts one line in `alerts.jsonl`; `alerts.py` sends it, tries again when the provider is down, and removes the number (the name stays) once
   everyone has it. The same matter is not sent twice in six hours. A hidden number that is written later is sent after it.
+- The alert carries the matter in one short line and, in quotes, only the message it is about; the one before it comes too when it is a very short one
+  (`engine.his_words`). The fixed words around them are in WhatsApp's template: changing those needs a new approval, so they were left.
 - Hadi may say the team was told only when it is (`brain.nobody_told`), and never when they will answer.
 - **Turn on:** `bash alerts-setup.sh TECH_IDS CARE_IDS FLOW` on the server; it asks for the key.
 - **Set up once at the provider:** the three people as WhatsApp contacts; four text fields `alert_kind`, `alert_who`, `alert_issue`, `alert_said`; a
