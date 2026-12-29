@@ -52,10 +52,17 @@ Nothing else in the app stack changes.
 - `#app` on the registrations page: downloads, accounts, who got in, and where people stop. Counts only, never a person.
 - Kept by `rounds-landing-ai` in `ai-data/app_stats.json` (server only) and served at `/leads/ai/app`, behind the page's sign-in. Never
   under `site/`, and no real figure goes in this repository.
-- Store figures are typed on the page («سجّل أرقام المتاجر»), each with its own day: neither store sends them here.
-- The app's own counts are posted by a reading run by hand on the server (`private/app-snapshot.sh`, not in git: it names the app's
-  tables). Nothing runs it by itself: this stack has no access to the app's database. To make it automatic, the CTO gives a
-  read-only role that sees the counts alone.
+- Store figures are typed on the page («سجّل أرقام المتجر»), each with its own day: neither store sends them here.
+- The app's own counts: `private/app-snapshot.sh` on the server (not in git: it names the app's tables), counts only, in a read-only
+  transaction. Asked for by the Founder on 29 Dec 2026. `rounds-app-snapshot.timer` runs it at 5 minutes past every hour and at
+  23:55 Cairo; `rounds-app-snapshot.path` runs it when the page is opened (the page asks the worker, which only writes
+  `ai-data/app_request`, at most once a minute). No container here reaches the app's database.
+- A reading that fails leaves the last figures and their time; the page says so when they are more than 3 hours old.
+- Android is a closed test, so the page shows iPhone only. Its figures are still kept: turn on `ANDROID` in `site/leads/app.js` when it is
+  published.
+- iPhone and Android accounts are «at least»: only people who allowed notifications and are signed in can be told apart.
+- Install: `cp app-refresh/* /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now rounds-app-snapshot.timer rounds-app-snapshot.path`.
+  Stop: `systemctl disable --now rounds-app-snapshot.timer rounds-app-snapshot.path`. Look: `journalctl -u rounds-app-snapshot -n 20`.
 
 ## Claude analysis (`ai/worker.py`, container `rounds-landing-ai`)
 

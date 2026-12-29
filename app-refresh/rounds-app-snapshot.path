@@ -1,0 +1,8 @@
+[Unit]
+Description=Rounds registrations page: the app's counts when the page is opened
+
+[Path]
+PathChanged=/opt/rounds-landing/ai-data/app_request
+
+[Install]
+WantedBy=paths.target

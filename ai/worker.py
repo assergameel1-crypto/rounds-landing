@@ -7,8 +7,8 @@ short Arabic report about those numbers. Results go to api.place_ai and api.ai_r
 registrations page reads.
 
 It also keeps the figures of the app section of that page (/app): counts only, in /data/app_stats.json. The
-store figures are typed on the page; the app's own counts are posted from the server by hand (README, «App
-figures»). This worker has no access to the app's database.
+store figures are typed on the page; the app's own counts are posted from the server, every hour and when the
+page is opened (README, «App figures»). This worker has no access to the app's database.
 
 Standard library only. The Anthropic key is pasted by the owner on the page and kept in
 /data/anthropic.key (mode 600); it is never logged and never sent back (only its last 4 characters).
@@ -168,10 +168,15 @@ def write_key(k):
 
 # ---------------- app figures (counts only, never a person) ----------------
 APP_FILE = os.path.join(DATA, "app_stats.json")
-APP_DAY = ("accounts", "in", "rounds", "published", "searched", "found", "requests")
+APP_DAY = ("accounts", "in", "rounds", "published", "searched", "found", "requests", "ios", "android")
 APP_FUNNEL = ("accounts", "idle", "searched", "found", "requested", "started", "asked", "docs", "published", "confirmed")
+APP_PHONES = ("ios_all", "android_all", "ios_new", "android_new")
 APP_STORE = ("ios_downloads", "ios_views", "android_devices")
 APP_MAX_DAYS = 400
+# Opening the page asks for a fresh reading by writing this file; a systemd path unit on the server sees it and reads.
+# At most one a minute, whether the last one worked or not, so reloading does not load the app's database.
+APP_ASK_FILE = os.path.join(DATA, "app_request")
+APP_ASK_EVERY = 60
 _DAY = re.compile(r"20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")
 _STAMP = re.compile(r"20[2-9][0-9]-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(Z|[+-][0-9]{2}:[0-9]{2})")
 app_lock = threading.Lock()
@@ -195,9 +200,31 @@ def _counts(d, names):
     return d
 
 
+def ask_for_reading(now=None):
+    now = now or time.time()
+    try:
+        asked = os.path.getmtime(APP_ASK_FILE)
+    except OSError:
+        asked = 0
+    try:
+        read = datetime.fromisoformat(str(read_app().get("read_at"))).timestamp()
+    except ValueError:
+        read = 0
+    if now - max(asked, read) < APP_ASK_EVERY:
+        return False
+    with open(APP_ASK_FILE, "w", encoding="utf-8") as f:
+        f.write(str(int(now)))
+    return True
+
+
 def merge_app(cur, new):
-    """New figures over the kept ones. «in» only grows: a person seen again later leaves the day they were seen on."""
-    if not isinstance(new, dict) or not new or set(new) - {"read_at", "since", "days", "funnel", "store"}:
+    """New figures over the kept ones.
+
+    The day of the reading is replaced. A day already over can only rise: people sign out, drafts are thrown away and
+    accounts are erased later, and none of that changes what the day was. «in» (who was seen that day) never falls either,
+    and is not taken for a past day that was never read on the day itself: it would count only who did not come back.
+    """
+    if not isinstance(new, dict) or not new or set(new) - {"read_at", "since", "days", "funnel", "funnel_ios", "phones", "store"}:
         raise ValueError("fields")
     out = json.loads(json.dumps(cur))
     for k in ("read_at", "since"):
@@ -205,8 +232,12 @@ def merge_app(cur, new):
             if not isinstance(new[k], str) or not _STAMP.fullmatch(new[k]):
                 raise ValueError(k)
             out[k] = new[k]
-    if "funnel" in new:
-        out["funnel"] = _counts(new["funnel"], APP_FUNNEL)
+    for k in ("funnel", "funnel_ios"):
+        if k in new:
+            out[k] = _counts(new[k], APP_FUNNEL)
+    if "phones" in new:
+        out["phones"] = _counts(new["phones"], APP_PHONES)
+    read_day = str(new.get("read_at", ""))[:10]
     for part, names in (("days", APP_DAY), ("store", APP_STORE)):
         rows = new.get(part, {})
         if not isinstance(rows, dict) or len(rows) > APP_MAX_DAYS:
@@ -216,9 +247,13 @@ def merge_app(cur, new):
             if not _DAY.fullmatch(day):
                 raise ValueError("day")
             old, row = kept.get(day, {}), _counts(d, names)
-            kept[day] = {**old, **row}
-            if "in" in old and "in" in row:
-                kept[day]["in"] = max(old["in"], row["in"])
+            if part == "store":
+                kept[day] = {**old, **row}
+                continue
+            over = day < read_day
+            if over and "in" not in old:
+                row = {k: v for k, v in row.items() if k != "in"}
+            kept[day] = {**old, **{k: max(v, old.get(k, 0)) if over or k == "in" else v for k, v in row.items()}}
         out[part] = dict(sorted(kept.items())[-APP_MAX_DAYS:])
     return out
 
@@ -633,6 +668,10 @@ class H(BaseHTTPRequestHandler):
                 log("key check skipped: " + msg[:120])
             write_key(k)
             return self.send(200, self.status())
+        if path == "/app/refresh":
+            with app_lock:
+                asked = ask_for_reading()
+            return self.send(202 if asked else 200, {"asked": asked})
         if path == "/app":
             try:
                 n = int(self.headers.get("Content-Length") or 0)

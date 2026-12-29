@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>راوندز — التسجيلات</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/leads/leads.css?v=8">
+<link rel="stylesheet" href="/leads/leads.css?v=9">
 <link rel="manifest" href="/leads/manifest.webmanifest?v=2" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="theme-color" content="#132F48">
@@ -52,23 +52,23 @@
   <!-- ============ التطبيق ============ -->
   <section id="v-app" class="view" role="tabpanel" aria-labelledby="t-app" hidden>
     <div class="hero"><div class="hero-in">
-      <div class="hero-n"><b class="num" id="app-total">—</b><span id="app-total-l">حساب جديد</span></div>
+      <div class="hero-n"><b class="num" id="app-total">—</b><span id="app-total-l"></span></div>
       <ul class="pace" id="app-pace"></ul>
-      <p class="app-read" id="app-read"></p>
+      <p class="app-read" id="app-read" aria-live="polite"></p>
     </div></div>
     <div class="wrap grid">
       <section class="card app-say" id="app-say" aria-label="الخلاصة" hidden></section>
       <section class="card" aria-label="أصحاب العربيات"><h2><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-car"/></svg>أصحاب العربيات وصلوا لفين</h2><div id="app-own" class="bars"></div></section>
       <section class="card" aria-label="شركاء المشوار"><h2><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-person"/></svg>شركاء المشوار وصلوا لفين</h2><div id="app-par" class="bars"></div></section>
-      <section class="card" aria-label="جوه التطبيق يوم بيوم"><h2>جوه التطبيق، يوم بيوم</h2><div id="app-days"></div></section>
-      <section class="card" aria-label="التحميلات من المتاجر"><h2><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-down"/></svg>التحميلات من المتاجر</h2><div id="app-store"></div>
-        <p class="hint">أبل وجوجل بينشروا أرقام اليوم بعده بيوم أو أكتر، فطبيعي الحسابات تسبق التحميلات. الأندرويد لسه نسخة تجربة، والرقم هو عدد اللي عندهم التطبيق اليوم ده.</p>
-        <details class="more" id="app-add"><summary>سجّل أرقام المتاجر</summary>
+      <section class="card" aria-label="جوه التطبيق يوم بيوم"><h2>جوه التطبيق، يوم بيوم</h2><div id="app-days"></div><p class="hint">الجدول ده لكل الحسابات، وفيهم اللي بيجربوا الأندرويد وتجاربنا إحنا.</p></section>
+      <section class="card" aria-labelledby="app-ph-t"><h2><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-down"/></svg><span id="app-ph-t">آيفون</span></h2><div class="facts app-ph" id="app-phones"></div><div id="app-store"></div>
+        <p class="hint">«حسابات آيفون» بنعرفها في ساعتها، على الأقل: اللي ما سمحش بالإشعارات أو سجّل خروج مش محسوب. التحميلات بتنشرها أبل بعد اليوم بيوم أو أكتر.</p>
+        <details class="more" id="app-add"><summary>سجّل أرقام المتجر</summary>
           <form class="filters" id="app-form">
             <label class="f"><span>اليوم</span><input id="app-f-day" type="date" required></label>
             <label class="f"><span>تحميلات آيفون</span><input id="app-f-ios" type="number" min="0" step="1" inputmode="numeric"></label>
             <label class="f"><span>فتحوا صفحته</span><input id="app-f-views" type="number" min="0" step="1" inputmode="numeric"></label>
-            <label class="f"><span>مركّبينه أندرويد</span><input id="app-f-and" type="number" min="0" step="1" inputmode="numeric"></label>
+            <label class="f" id="app-l-and" hidden><span>مركّبينه أندرويد</span><input id="app-f-and" type="number" min="0" step="1" inputmode="numeric"></label>
             <button type="submit" class="btn">احفظ</button>
           </form>
         </details>
@@ -148,6 +148,6 @@
 <script src="/leads/places.js?v=4"></script>
 <script src="/leads/leads.js?v=16"></script>
 <script src="/leads/ai.js?v=3"></script>
-<script src="/leads/app.js?v=2"></script>
+<script src="/leads/app.js?v=3"></script>
 </body>
 </html>
