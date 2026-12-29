@@ -275,8 +275,9 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
 - `engine.tell_team()` puts one line in `alerts.jsonl`; `alerts.py` sends it, tries again when the provider is down, and removes the number once
   everyone has it. The same matter is not sent twice in six hours. A hidden number that is written later is sent after it.
 - Hadi may say the team was told only when it is (`brain.nobody_told`), and never when they will answer.
+- **Turn on:** `bash alerts-setup.sh TECH_IDS CARE_IDS FLOW` on the server; it asks for the key.
 - **Set up once at the provider:** the three people as WhatsApp contacts; four text fields `alert_kind`, `alert_who`, `alert_issue`, `alert_said`; a
-  utility template with those four and a button «تم الاستلام»; an automation that sends it with «Send outside 24-hour window». Then in `hadi.env`:
+  utility template with those four; an automation that sends it with «Send outside 24-hour window». Then in `hadi.env`:
   `HADI_TEAM_TECH`, `HADI_TEAM_CARE`, `HADI_ALERT_FLOW`, and the API key in `ai-data/manychat.key`. Until all are there nothing is sent.
 - Check: `docker exec rounds-landing-hadi python /bot/alerts.py status`, then `... alerts.py test tech` and `... alerts.py test care`.
 - Public comments are not part of this. Tests: `test_alerts.py`, eval cases `team_*` (real model only).
