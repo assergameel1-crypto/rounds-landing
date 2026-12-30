@@ -161,6 +161,11 @@
     "foot.tax": "Tax Card",
     "signup.hint": "Tick all three boxes to register.",
     "signup.terms": "I agree to the <a href=\"/privacy/\" target=\"_blank\" rel=\"noopener\">Privacy Policy</a> and the <a href=\"/terms/\" target=\"_blank\" rel=\"noopener\">Terms &amp; Conditions</a>.",
+    "cookie.text": "We use Facebook cookies to see whether our ads reach people.",
+    "cookie.more": "Details",
+    "cookie.yes": "Accept",
+    "cookie.no": "Refuse",
+    "cookie.settings": "Cookie settings",
     "foot.privacy": "Privacy Policy",
     "foot.terms": "Terms & Conditions",
     "foot.refund": "Membership & refunds",
@@ -273,8 +278,6 @@
     populateMonths();
     populateTimes();
     syncGender();
-
-    updateMatch();
   }
 
   languageButton.addEventListener('click', () => {
@@ -400,7 +403,7 @@
   const age = form.querySelector('#lead-age');
   const consent = form.querySelector('#lead-consent');
   const terms = form.querySelector('#lead-terms');
-  const POLICY_VERSION = '2026-12-22';
+  const POLICY_VERSION = '2026-12-30';
   const roles = all('#profile [name="role"]');
   // An ad for one audience opens the form with that choice already made: ?role=partner or ?role=car_owner.
   const askedRole = new URLSearchParams(location.search).get('role');
@@ -786,4 +789,53 @@ leadSource();
       entries.forEach(function (en) { bar.classList.toggle('near-footer', en.isIntersecting); if (en.isIntersecting) setOpen(false); });
     }, { threshold: 0.15 }).observe(foot);
   }
+})();
+
+/* Cookie choice (30 Dec 2026): Meta Pixel loads only after «موافق». A refusal, or no answer, sends Meta nothing.
+   The choice can be changed from the footer; taking it back stops the tool and removes its cookies. */
+(function () {
+  var KEY = 'rounds-cookies';
+  var PIXEL = '1443726937836607';
+  var bar = document.getElementById('cookie-bar');
+  if (!bar) return;
+  function saved() { try { return localStorage.getItem(KEY); } catch (_) { return null; } }
+  function save(answer) { try { localStorage.setItem(KEY, answer); } catch (_) { /* asked again next time */ } }
+  function loadPixel() {
+    if (window.fbq) return;
+    var n = window.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+    window._fbq = n; n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+    var tag = document.createElement('script');
+    tag.async = true;
+    tag.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    document.head.appendChild(tag);
+    window.fbq('init', PIXEL);
+    window.fbq('track', 'PageView');
+  }
+  function forgetPixel() {
+    var host = location.hostname.replace(/^www\./, '');
+    ['_fbp', '_fbc'].forEach(function (name) {
+      ['', '; domain=' + host, '; domain=.' + host].forEach(function (domain) {
+        document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + domain;
+      });
+    });
+  }
+  function show(focus) { bar.hidden = false; if (focus) bar.querySelector('button').focus(); }
+
+  if (saved() === 'yes') loadPixel();
+  else {
+    // Visitors from before this choice existed may still carry the tool's cookies.
+    forgetPixel();
+    if (saved() !== 'no') setTimeout(function () { show(false); }, document.getElementById('intro-splash') ? 2100 : 0);
+  }
+  bar.querySelectorAll('[data-cookies]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var yes = button.dataset.cookies === 'yes';
+      save(yes ? 'yes' : 'no');
+      bar.hidden = true;
+      if (yes) loadPixel();
+      else if (window.fbq) { window.fbq('consent', 'revoke'); forgetPixel(); location.reload(); }
+    });
+  });
+  var settings = document.querySelector('.cookie-settings');
+  if (settings) settings.addEventListener('click', function () { show(true); });
 })();

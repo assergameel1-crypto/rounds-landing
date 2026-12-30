@@ -1454,3 +1454,25 @@ html:has(#signup[open]) .social-float, html.menu-open .social-float { opacity: 0
 .profile-review .profile-done { width: 100%; justify-content: center; }
 @media (max-width: 640px) { #profile .input-wrap select.time-select { height: 44px; } }
 @media (max-height: 740px) and (min-width: 641px) { #profile .input-wrap select.time-select { height: 42px; } }
+
+/* Cookie choice (2026-12-30): one small card; both answers look the same, so neither is pushed. */
+.cookie-bar {
+  position: fixed; z-index: 46; inset-inline-start: 24px; bottom: 24px; width: min(420px, calc(100vw - 28px));
+  padding: 16px; border-radius: 20px; background: #0B3444; color: #fff; box-shadow: 0 14px 40px rgba(15, 44, 71, .28);
+}
+.cookie-bar[hidden] { display: none; }
+.cookie-bar p { margin: 0; font-size: 15px; line-height: 1.7; }
+.cookie-bar a { color: var(--brand-on-dark); font-weight: 700; white-space: nowrap; }
+.cookie-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.cookie-actions button {
+  min-height: 46px; border: 0; border-radius: 14px; background: #fff; color: #0B3444;
+  font: 700 16px/1.4 var(--font); cursor: pointer; transition: background-color .2s var(--ease);
+}
+.cookie-actions button:hover { background: var(--brand-soft); }
+.cookie-actions button:focus-visible, .cookie-bar a:focus-visible { outline: 3px solid var(--brand-on-dark); outline-offset: 2px; }
+.cookie-settings { min-height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; }
+.cookie-settings:hover { color: var(--brand-on-dark); text-decoration: underline; }
+@media (max-width: 1023px) {
+  .cookie-bar { inset-inline: 14px; width: auto; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+}
+html:has(#signup[open]) .cookie-bar { display: none; }
