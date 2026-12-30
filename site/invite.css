@@ -1,0 +1,28 @@
+/* The invitation page (/i/<code>): one card on the brand's dark, on top of styles.css. */
+.invite { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: var(--navy); color: #fff; }
+.invite [hidden] { display: none; }
+.invite-top { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 480px; margin-inline: auto; padding: 14px 20px; }
+.invite-top img { height: 52px; width: auto; }
+.invite-top .switch-language { color: #fff; }
+.invite-top .switch-language:hover { color: var(--brand-on-dark); }
+.invite-main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 24px; width: 100%; max-width: 480px; margin-inline: auto; padding: 8px 20px 20px; }
+.invite-head { text-align: center; }
+.invite-head h1 { color: #fff; font-size: clamp(26px, 7.4vw, 34px); font-weight: 800; text-wrap: balance; }
+.invite-head p { margin-top: 10px; color: var(--on-dark-muted); font-size: 17px; line-height: 1.7; text-wrap: balance; }
+.invite-card { padding: 20px; border-radius: var(--r-sheet); background: var(--surface); color: var(--ink); }
+.invite-card h2 { font-size: 16px; font-weight: 700; text-align: center; color: var(--ink-muted); }
+.code-ticket {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 8px; padding-inline-start: 18px;
+  border: 1.5px dashed var(--brand); border-radius: var(--r-lg); background: var(--brand-soft);
+}
+.code-ticket output { font-size: 25px; font-weight: 800; line-height: 1.3; letter-spacing: .1em; color: var(--brand-deep); user-select: all; -webkit-user-select: all; }
+.code-ticket button { min-width: 84px; min-height: 46px; padding: 0 16px; border: 0; border-radius: var(--r-sm); background: var(--brand-deep); color: #fff; font: 700 16px/1.2 var(--font); cursor: pointer; }
+.code-ticket button:hover { background: var(--navy); }
+.code-note { margin-top: 10px; color: var(--ink-muted); font-size: 15px; line-height: 1.7; text-align: center; text-wrap: balance; }
+.invite-stores { display: grid; gap: 10px; }
+#code-box:not([hidden]) + .invite-stores { margin-top: 18px; }
+.invite-store { width: 100%; min-height: 56px; padding-inline: 12px; border-radius: var(--r-lg); background: var(--navy); color: #fff; font-size: 17px; }
+.invite-store:hover { background: var(--brand-deep); }
+.invite-logo { width: 24px; height: 24px; flex: none; fill: currentColor; }
+#android-soon { color: var(--ink-muted); font-size: 15px; text-align: center; }
+.invite-foot { padding: 0 20px 18px; color: rgba(255, 255, 255, .62); font-size: 13.5px; text-align: center; }

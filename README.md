@@ -32,6 +32,17 @@ cd /opt/rounds-landing && git pull && ./setup.sh
 
 Nothing else in the app stack changes.
 
+## Invitation links (30 Dec 2026)
+
+- `/i/<code>` opens the app where it is installed; otherwise it is the page `site/i/index.html` with `invite.js` and `invite.css`.
+  A code in the wrong form is not shown. A code that is nobody's is taken away after the app's API says so at `/i/<code>/known`
+  (main Nginx, `landing.app.inc` in the app's repository); until that is deployed every well-formed code is shown.
+- `site/.well-known/apple-app-site-association` and `site/.well-known/assetlinks.json` let the link open the app. They must be live
+  **before** the app version that has the links is installed.
+- **Missing:** the SHA-256 of the Android signing key in `assetlinks.json` (Play Console > App integrity > App signing). Until it is
+  there, Android opens the page and not the app.
+- When Android is published: `ANDROID = true` in `site/invite.js`.
+
 ## Registrations
 
 - Three views over one filter (26 Dec 2026): `#sum` (who registered: a gender x role table whose numbers are the filter, ladies-only

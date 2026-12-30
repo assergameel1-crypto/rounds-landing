@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["5UGW5UTW88.com.roundseg.app"],
+        "components": [{ "/": "/i/*", "comment": "Invitation links" }]
+      }
+    ]
+  }
+}
