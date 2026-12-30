@@ -53,6 +53,7 @@ SAY_PRICE = "سعر الاشتراك لسه ما اتعلنش. البحث عن �
 SAY_SEAT = "مبلغ الكرسي في التطبيق صاحب العربية هو اللي بيحدده بنفسه، وهو مساهمة شريك واحد في المشوار الواحد، رايح بس أو راجع بس. ده مش اشتراك راوندز."
 # The iPhone app is out in the Egypt store since 29 Dec 2026; Android is not public yet. When it is: change LIVE, SAY_LAUNCH and BUSINESS.md.
 APP_IOS = "https://apps.apple.com/eg/app/id6850695557"
+APP_ANY = "https://apps.apple.com/app/id6850695557"  # opens the person's own store: for an Apple account outside Egypt (since 30 Dec 2026, not in the EU)
 LIVE = f"التطبيق نزل على الآيفون، حمّله من هنا:\n{APP_IOS}\nولو معاك أندرويد، هينزل قريب جداً وهنبلغك."
 SAY_LAUNCH = LIVE
 # Customer service, owner 29 Dec 2026: everyone who writes to us is told they can reach us at any time. The only two numbers Hadi may write.
@@ -183,7 +184,7 @@ def guard(text):
         return "personal detail"
     for u in LINK.findall(t.replace("info@rounds-eg.com", "")):
         u = u.rstrip(".,،؛!؟?)»\"'")
-        if OUR_PAGES.fullmatch(u) or u.rstrip("/") == APP_IOS:
+        if OUR_PAGES.fullmatch(u) or u.rstrip("/") in (APP_IOS, APP_ANY):
             continue
         if not re.match(r"^(?:https?://)?(?:www\.)?rounds-eg\.com(?:[/?#]|$)", u, re.I):
             return "foreign link"
@@ -257,7 +258,7 @@ def price_line(f):
 
 def topic_guard(text, approved):
     """The extra rail when the message is about something not announced yet: no number after a price question, no date after a launch one, no word on who is covered or who pays after an insurance one."""
-    f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(without_care(text).replace(APP_IOS, " ")))  # the company papers and the age rule are not prices or dates
+    f = re.sub(r"312917|100 938 353|18 سنه|راوند\S*", " ", fold(without_care(text).replace(APP_IOS, " ").replace(APP_ANY, " ")))  # the company papers and the age rule are not prices or dates
     if SAY_PRICE in approved and NUMBERS.search(f):
         return "price or number"
     if SAY_LAUNCH in approved and DATES.search(f):

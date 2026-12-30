@@ -92,6 +92,7 @@ l, s = talk("بدور على مشوار من الشروق للتجمع السا�
 l, s = talk("التسجيل مش راضي يكمل معايا", llm=lambda t, st: {"reply": "معلش، جرّب تفتحه من هنا تاني.", "handoff": False, "step": "send_link"}); ok("a sign-up problem is understood, link comes with the answer", "معلش" in " ".join(l[0][1]) and "signup=1" in l[0][1][-1], l)
 for t in ["بلّغت الفريق وهيردوا عليك", "هنكلمك بكره إن شاء الله", "هنتواصل معاك خلال يومين"]: ok("guard: " + t, guard(t) == "promise", guard(t))
 ok("the app's link passes, another app's does not", guard(LIVE) is None and guard("https://apps.apple.com/eg/app/id1") == "foreign link" and guard(APP_IOS + "/x") == "foreign link")
+ok("the link for a store outside Egypt passes, and its digits are not a date", guard("حمّله من هنا: " + APP_ANY) is None and guard(APP_ANY + "1") == "foreign link" and topic_guard("حمّله من هنا: " + APP_ANY, [SAY_LAUNCH]) is None)
 ok("the link's digits are not a date; a date for Android still is", topic_guard(LIVE, [SAY_LAUNCH]) is None and topic_guard(LIVE + " يوم 5", [SAY_LAUNCH]) == "date" and topic_guard("أندرويد الشهر الجاي", [SAY_LAUNCH]) == "date")
 ok("to a woman the link is untouched", APP_IOS in feminine(LIVE) and "حمّليه" in feminine(LIVE), feminine(LIVE))
 for t in ["أول ما التطبيق ينزل هنتواصل معاك على طول.", SAY_WAITING]: ok("guard lets it: " + t[:30], guard(t) is None, guard(t))
