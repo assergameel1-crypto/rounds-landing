@@ -222,9 +222,9 @@ def chat(who, *msgs, llm=None, lead=ME, saved=None):
 trip = ["بدور على مشوار", "حلوان", "المعادي", "8 الصبح"]
 def says(step, reply="تمام.", **k): return lambda t, s: dict({"reply": reply, "handoff": False, "step": step}, **k)
 chat("st1", *trip); r = chat("st1", "انا مش فاضي للفورم ده، ما تعملها انت", llm=says("register_here"))
-ok("«you do it»: the registration starts here", r["replies"] == [brain.REG_ASK["name"]], r["replies"])
+ok("«you do it»: the registration starts here", r["replies"] == ["اسمك إيه؟"], r["replies"])
 r = chat("st1", "طب ليه محتاجين اسمي", llm=says("talk", "عشان نعرف نكلمك لما التطبيق ينزل."))
-ok("a doubt in the middle is answered, not saved as a name", r["replies"] == ["عشان نعرف نكلمك لما التطبيق ينزل.", brain.REG_ASK["name"]] and r["state"]["reg"]["stage"] == "name", r["replies"])
+ok("a doubt in the middle is answered, not saved as a name", r["replies"] == ["عشان نعرف نكلمك لما التطبيق ينزل.", "اسمك إيه؟"] and r["state"]["reg"]["stage"] == "name", r["replies"])
 r = chat("st1", "معلش كنت مشغولة طيب انا منى سعيد", llm=says("talk", "ولا يهمك.", answer="منى سعيد"))
 ok("the name inside a longer message is taken", r["state"]["reg"].get("name") == "منى سعيد" and r["state"]["reg"]["stage"] == "birth", r["state"])
 saved = []

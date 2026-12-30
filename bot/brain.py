@@ -98,7 +98,7 @@ HUMAN = rx("اكلم حد", "اكلم انسان", "اكلم بني ادم", "ا
 ANGRY = rx(r"~(?:^|\s)(?:نصب|نصاب\w*|زفت)(?:\s|$)", "حراميه", "شكوى", "اشتكي", "وحش جدا", "بتستهبل", "زهقت")
 ACCUSES = rx(r"~(?:^|\s)(?:نصب|نصاب\w*)(?:\s|$)", "حراميه", "شكوى", "شكوي", "اشتكي")
 STOP = rx("متبعتوش", "ماتبعتوش", "مش عايز رسايل", "وقف الرسايل", "~^(stop|وقف|الغاء)$")
-PRICE = rx("السعر", "سعر", "بكام", "كام جنيه", "الاشتراك كام", "تكلفه", "هدفع كام", "رسوم", "how much", "price", "bkam", "be kam")
+PRICE = rx("السعر", "سعر", "اسعار", "بكام", "كام جنيه", "الاشتراك كام", "قيمه الاشتراك", "كام في الشهر", "تكلفه", "تكلفت", "بتاخدوا كام", "هدفع كام", "رسوم", "how much", "price", "bkam", "be kam")
 SEAT = rx("كرسي", "كراسي", "seat")
 SUBSCRIPTION = rx("اشتراك", "اشترك", "عضويه", "subscription")
 PRICE_MORE = rx("كام", "تقريبا", "حدود", "رقم")
@@ -998,6 +998,17 @@ def fill(text, st, is_question=False, loose=True):
     return got
 
 
+OK = "تمام 👌 "
+
+
+def one_ok(out, st):
+    """«تمام 👌» opened three messages in a row (30 Dec 2026). It goes out once, not again in the next reply, and never under an answer of his."""
+    lines = [x[len(OK):] if x.startswith(OK) and (i or st.get("ok_said")) else x for i, x in enumerate(out)]
+    if out:
+        st["ok_said"] = lines[0].startswith("تمام")
+    return lines
+
+
 def handle(text, st, channel="wa", llm=None, register=None, name=None):
     """One customer message -> (replies, state). The wording follows who Hadi is talking to, once known."""
     hear_name(st, name)
@@ -1010,6 +1021,7 @@ def handle(text, st, channel="wa", llm=None, register=None, name=None):
         st["hour_msg"] = re.sub(r"\+?\d[\d\s-]{7,}\d", " ", str(text))[:300].strip()  # their last words with an hour in them
     out, st = _handle(text, st, channel, llm, register)
     out = address(no_repeat(address(out, st), st), st)
+    out = one_ok(out, st)
     if out:
         st["last_q"] = [q for line in out for q in questions(line)]
     if just_offered and st.get("offer") == "first":
@@ -1192,18 +1204,21 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         st["misses"] = 0
         if out == [INTRO] and "هادي" in reply:
             out = []  # the model introduced itself in its own words: one introduction is enough
+        # Owner, 30 Dec 2026: «تمام خليني مع حضرتك بس محتاجة اعرف الأسعار» went straight to «اسمك إيه؟»: with no question mark his
+        # answer about the price was dropped. What he answers goes out before any step of the sign-up.
+        also = bool(approved or turn.get("also") or "؟" in text or "?" in text)
         step = turn.get("step") or "talk"
         stage = (st.get("reg") or {}).get("stage")
         answer = str(turn.get("answer") or "").strip()
         if answer and stage in ("name", "birth", "gender", "phone"):  # their answer was inside a longer message. Consent never comes this way
             got = reg_step(answer, fold(answer), st, channel, register)
             if got is not None:
-                return out + ([no_question(reply)] if "؟" in text or "?" in text else []) + got, st
+                return out + ([no_question(reply)] if also else []) + got, st
         if stage == "consent" and isinstance(turn.get("fix"), dict) and reg_fix(st, turn["fix"]):
             if not is_adult(st["reg"]["birth"]):
                 st["reg"], st["stopped"] = None, True
                 return out + ["شكراً لاهتمامك. راوندز لسن 18 سنة أو أكتر بس."], st
-            return out + ["تمام، صلّحتها 👌", reg_ask(st)], st
+            return out + ([no_question(reply)] if also else []) + ["تمام، صلّحتها 👌", reg_ask(st)], st
         missing = next((k for k in ORDER if not s.get(k)), None)
         again_here = step == "register_here" and st.get("reg_status") is False  # said he had registered, it is not there, and he agrees to do it here
         if (turn.get("says_registered") and not again_here) or st.get("reg_status") is True:
@@ -1222,7 +1237,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         if step == "talk" and here and (new or learned):
             step = "register_here"  # we offered to sign them up here and they answered with their trip
         if step == "register_here" and register and stage in (None, "choice"):
-            told = [no_question(reply)] if "؟" in text or "?" in text else []
+            told = [no_question(reply)] if also else []
             asks = start_here(st)
             if missing and asked_before(ASK[missing], st) and questions(reply):
                 return out + [reply], st  # already asked in these words: his own question says what is not clear
@@ -1237,7 +1252,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         if stage:
             return out + [no_question(reply), reg_question(st)], st
         if not missing:  # the trip is complete. Something they also asked or said is answered first, never dropped
-            told = no_question(reply) if approved or "؟" in text or "?" in text else ""
+            told = no_question(reply) if also else ""
             return out + ([told] if told else []) + finish(st, channel, register), st
         if step == "just_reply":
             return out + [reply], st
@@ -1252,7 +1267,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
         answered = fallback
     if not answered and not learned:
         answered = next((a for r, a in FAQ if r.search(f)), None)
-    if not answered and st.get("registered") and WANT_FORM.search(f):
+    if not answered and st.get("registered") and (WANT_FORM.search(f) or (st.get("reg_status") is True and len(re.sub(r"\D", "", f)) >= 10)):  # or they wrote the number they registered with
         answered = SAY_FOUND if st.get("reg_status") is True else SAY_REG_CHECK
     if not answered and not learned and THANKS.search(f):
         answered = "العفو 🌿"

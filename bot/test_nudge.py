@@ -22,7 +22,7 @@ for i, t in enumerate(["بدور على مشوار", "الشروق", "المعا
 ok("nothing prepared: nothing sent", send("a", 60) == "")
 ok("one message prepared", prep(60)["ready"] == 1)
 ok("sent once", send("a", 61) == TEXT and send("a", 62) == "")
-r = say("a", "اه", 63); ok("yes: straight to the name", r["replies"] == [brain.REG_ASK["name"]], r["replies"])
+r = say("a", "اه", 63); ok("yes: straight to the name", r["replies"] == ["اسمك إيه؟"], r["replies"])
 ok("no second one within the week", prep(120)["ready"] == 0)
 
 say("b", "بدور على مشوار", 0); prep(30); say("b", "الشروق", 31); ok("wrote again after it was prepared: not sent", send("b", 45) == "")

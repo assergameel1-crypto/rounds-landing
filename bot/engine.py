@@ -70,6 +70,8 @@ TOOL = {
             "says_registered": {"type": "boolean", "description": "true لو بيقول بأي صيغة إنه سجّل قبل كده (سجلت، اورليدي مسجل، عملتها من اللينك...)"},
             "change": {"type": ["string", "null"], "description": "بس لو «مسجّل عندنا» أيوه، وقال إن حاجة في تسجيله اتغيّرت أو غلط (السكة، المكان، الميعاد، بقى معاه عربية...): كلامه هو عن التغيير، كامل ومفهوم لوحده. غير كده null"},
             "seen": {"type": ["string", "null"], "description": "بس لو معاك صورة: اللي فيها في جملة واحدة (أنهي شاشة، ونص رسالة الخطأ لو فيه). من غير أسماء ناس ولا أرقام تليفونات ولا أي بيانات من بطاقة أو رخصة. غير كده null"},
+            "also": {"type": "boolean", "description": "true لو رسالته فيها سؤال أو طلب معلومة أو حاجة قالقاه، حتى من غير علامة استفهام وحتى لو جنبها إجابة أو موافقة. "
+                     "«تمام كمّل معايا بس محتاجة اعرف الأسعار» = true، وردك لازم يجاوبه عليها. النظام بيبعت ردك قبل خطوة التسجيل"},
             "answer": {"type": ["string", "null"], "description": "بس لو «واقفين في التسجيل عند» موجودة ورسالته فيها إجابة الخطوة دي وسط كلام تاني: اكتب الإجابة لوحدها "
                        "(الاسم / التاريخ يوم/شهر/سنة / ذكر أو أنثى / الرقم). من كلامه هو بس، من غير تخمين. غير كده null."},
             "fix": {"type": ["object", "null"], "description": "بس في آخر خطوة في التسجيل (مستنيين «موافق»)، لو قال إن حاجة كتبناها غلط: الصح من كلامه هو. "
@@ -207,6 +209,9 @@ def make_llm(key, history, model=MODEL, usage=None):
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
         if text in WORDLESS:
             context["الرسالة دي"] = WORDLESS[text]
+        if st.get("found_now"):  # this message only: the sign-up here stops because the registration was there all along
+            context["لسه لاقيين تسجيله دلوقتي"] = ("كنا بنسجّله هنا خطوة خطوة، " + ("والرقم اللي كتبه في رسالته دي طلع مسجّل عندنا من قبل كده. " if st["found_now"] == "number" else "وطلع مسجّل عندنا خلاص. ") +
+                                                 "قوله إن تسجيله وصل، واعتذر بكلمة إننا سألناه تاني. متسألوش عن الرقم ولا عن التسجيل. ولو كان سأل عن حاجة في رسايله اللي فاتت وماخدش رد عليها، رد عليها دلوقتي.")
         if st.get("told_team"):
             context["الفريق عنده خبر"] = [t["note"] for t in st["told_team"].values()]
         if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history
@@ -1113,6 +1118,7 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
     own = own_phone(lead)
     st.pop("change_said", None)
+    st.pop("found_now", None)
     was_registered = st.get("reg_status") is True and not st.get("reg")  # before this message
     # Owner, 25 Dec 2026: registered people get their first message from the WhatsApp app, which never passes through here.
     # So their «أه» would be the first thing we see. What we wrote goes into the chat first, and the answer is read against it.
@@ -1124,6 +1130,7 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
     # someone registered whom we had just written to (24 Dec). For them the number they write is what we look by.
     st["hidden"] = channel == "wa" and isinstance(lead, dict) and "wa" in lead and not own and not clean_lead(lead)
     open_chat = not st["handoff"] and not st["stopped"]
+    giving = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # this message may be their name, birth date or number
     site = SITE_CODE.search(text) if open_chat and not urgent else None
     trip = (trip_of or lead_trip)(site.group(1).lower()) if site else None
     if trip:  # fresh from the website form: known at once, no sign-up questions and no model call
@@ -1170,8 +1177,10 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
         if found:
             st["registered"] = st["form_sent"] = True
             st["asked"] = None
-            if (st.get("reg") or {}).get("stage") == "choice":
-                st["reg"] = None
+            # Owner, 30 Dec 2026: at the last step she wrote the number she had registered with three minutes earlier. It was found, and
+            # she was still told «صلّحتها» and asked to agree again. Found means done, wherever the sign-up here had reached.
+            if st.get("reg"):
+                st["reg"], st["found_now"] = None, "number" if given else "own"
     lead = clean_lead(lead)
     if st.get("back_ref") and open_chat and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
         # just registered here and now says when he comes back: kept for his registration, no model call
@@ -1230,7 +1239,7 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
     else:
         waiting_for = st.get("back_ref")
         st["own_phone"] = own  # for «نفس الرقم ده» in the registration; never saved
-        private = (st.get("reg") or {}).get("stage") in ("name", "birth", "phone")  # not kept in the saved conversation
+        private = giving  # not kept in the saved conversation
         brain.recall(st, [t for who, t in history if who == "c"])
         replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
         if lead and len(replies) > 1 and replies[0] in (brain.INTRO, brain.address([brain.INTRO], st)[0]):
