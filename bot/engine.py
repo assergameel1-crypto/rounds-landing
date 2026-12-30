@@ -665,6 +665,17 @@ def is_new(channel, sender, now=None):
     return not conv["history"] and not any(conv["state"].get(k) for k in ("greeted", "handoff", "stopped", "muted"))
 
 
+def hello_to_ours(channel, sender, phone=None, now=None):
+    """The only line here is the hello, and it answered our own message from the WhatsApp app: that message reaches us as an empty
+    event too, and WhatsApp drops a hello to someone who has not written. So their real first message is still to come, once.
+    30 Dec 2026: «للاسف انا اندرويد», the first thing a person ever wrote to us, arrived empty after such a hello and got silence."""
+    conv = memory.load(channel, sender, now=now)
+    if len(conv["history"]) != 1 or conv["history"][0][0] != "h" or "أنا هادي" not in conv["history"][0][1] or any(conv["state"].get(k) for k in ("hello_twice", "handoff", "stopped", "muted")):
+        return False
+    wrote = memory.hand_sent_at(channel, sender, phone)  # later than the hello: this event is a new message of ours, not theirs
+    return 0 < wrote <= conv["updated"] and conv["updated"] - wrote < memory.ECHO_OWED
+
+
 def last_said(channel, sender, now=None):
     """The person's own last message in this chat, as kept."""
     return next((t for who, t in reversed(memory.load(channel, sender, now=now)["history"]) if who == "c"), None)
@@ -687,14 +698,15 @@ def same_as_last(channel, sender, text, since):
     return was == mark(text) if was else since < 20  # chats from before 28 Dec 2026 have no mark: the repeat comes within seconds
 
 
-def lost_message(channel, sender, name="", now=None, found=None):
+def lost_message(channel, sender, name="", now=None, found=None, phone=None):
     """The hello for a first message that arrived empty. -> the text, or "" when the chat has started meanwhile."""
-    if memory.switched_off() or not is_new(channel, sender, now=now):
+    again = hello_to_ours(channel, sender, phone, now=now)
+    if memory.switched_off() or not (again or is_new(channel, sender, now=now)):
         return ""
     conv = memory.load(channel, sender, now=now)
     st = conv["state"]
     brain.hear_name(st, name)
-    st["greeted"] = True
+    st["greeted"], st["hello_twice"] = True, again  # never a third time
     if found:  # already registered: no sign-up questions
         st["registered"] = st["form_sent"] = st["reg_status"] = True
     text = brain.address([SITE_HELLO + "\n" + SITE_FULL if found else LOST_HELLO], st)[0]
