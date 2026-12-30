@@ -240,6 +240,8 @@ that line their old last word, which the provider sends again because of our mes
 (100 numbers at most). It writes the lines above with `"echo": 1`: for six hours, the first time a person's old last word comes back it
 is taken for the echo of our message and not answered, once; anything else they write is answered as usual. Add `"sent": true` for a
 batch that has already gone out: Hadi learns what we wrote and waits for no echo.
+Someone whose number is hidden (a WhatsApp username) is known by the number they signed up with in the chat; if there is none, the first
+repeat of their last word while any batch is out is taken for the echo too (30 Dec 2026).
 
 ## A number that is not in the registrations (26 Dec 2026)
 

@@ -165,13 +165,15 @@ ECHO_OWED = 6 * 3600  # seconds a batch written down in advance may take to be s
 
 
 def owed_echo(channel, sender, phone=None, now=None):
-    """The batch line whose echo this chat has not had yet -> its time, or 0. One message of ours brings one echo, so it is spent once."""
+    """The batch line whose echo this chat has not had yet -> its time, or 0. One message of ours brings one echo, so it is spent once.
+    A person with no number at all (a WhatsApp username) cannot be looked up: while a batch is out, they may be anyone in it."""
     now, conv = now or time.time(), load(channel, sender, now=now)
     keys, at = {who(local_phone(phone)), conv["state"].get("who")} - {None}, 0  # a hidden number is known from the one they gave us
+    anyone = not keys
     try:
-        for line in (DATA / "outreach.jsonl").read_text(encoding="utf-8").splitlines() if keys else ():
-            row = json.loads(line) if any(k in line for k in keys) else {}
-            if row.get("echo") and row.get("k") in keys and now - ECHO_OWED < float(row.get("at") or 0) <= now:
+        for line in (DATA / "outreach.jsonl").read_text(encoding="utf-8").splitlines():
+            row = json.loads(line) if anyone or any(k in line for k in keys) else {}
+            if row.get("echo") and (anyone or row.get("k") in keys) and now - ECHO_OWED < float(row.get("at") or 0) <= now:
                 at = max(at, float(row["at"]))
     except (OSError, ValueError, TypeError):
         pass

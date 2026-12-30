@@ -89,5 +89,16 @@ def post(**h):
     try: return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(q).status
     except urllib.error.HTTPError as e: return e.code
 ok("over HTTP: only with the page's header", (post(), post(**{"X-Rounds": "1"})) == (403, 200)); srv.shutdown()
+full = ["معنديش عربية", "من المعادي للشروق", "بخرج 9 الصبح وبرجع 5", "كمل معايا", "أحمد علي", "15/3/1995", "ذكر", P, "موافق"]
+for i, m in enumerate(full): engine.reply("wa", "s1", m, llm_factory=lambda h: None, register_fn=lambda row: "ok", now=now - 9000 + i * 20, check=lambda c, p: False, lead={"phone": "", "wa": ""})
+ok("signed up in the chat: known from then on by the number's fingerprint", memory.load("wa", "s1", now=now)["state"].get("who") == memory.who(P) and P not in memory._conv_file("wa", "s1").read_text(encoding="utf-8"), memory.load("wa", "s1", now=now)["state"])
+# 30 Dec 2026: a person with a username and no number signed up in the chat, and his «موافق» came back under our message
+wa = ""; old("b7", "موافق"); rows.write_text("", encoding="utf-8"); ok("no batch out: a hidden person is answered", again("b7") != [])
+def last(w, text): server._last_text.clear(); return ask(w, text, "")
+old("b8", "موافق"); memory.log_outreach([P], TEXT, now=now - 200)
+ok("a hidden person while a batch is out: their old word is the echo", last("b8", "موافق") == []); ok("once", last("b8", "موافق") != [])
+old("b9", "موافق"); ok("and a new word is answered", last("b9", "عايز اعرف التفاصيل") != [])
+rows.write_text("", encoding="utf-8"); memory.log_outreach(["01077777777"], TEXT, now=now - 200); old("b10", "تمام")
+server._last_text.clear(); ok("someone whose number shows and is not in the batch is answered", ask("b10", "تمام", wa="201055555555") != [])
 ok("bad requests are refused", all(server.handle_sent(b)[0] == 400 for b in ({}, {"phones": [], "text": "x"}, {"phones": ["0"] * 101, "text": "x"}, {"phones": [P], "text": " "}, {"phones": P, "text": "x"})))
 print("FAILS", fails); sys.exit(bool(fails))
