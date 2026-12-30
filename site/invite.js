@@ -4,6 +4,10 @@
   // Android is not public yet (Founder, 29 Dec 2026). When it is: true shows the Google Play button in place of «قريبًا جدًا».
   const ANDROID = false;
 
+  // The one main button is the store of the phone in hand; a computer gets both, quieter (invite.css). An iPad calls itself a Mac.
+  const ua = navigator.userAgent;
+  document.documentElement.dataset.on = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iphone' : /Android/.test(ua) ? 'android' : 'computer';
+
   const root = document.documentElement;
   const $ = id => document.getElementById(id);
   const found = /^\/i\/([A-Za-z0-9]{7})\/?$/.exec(location.pathname);
@@ -16,13 +20,18 @@
   const copied = { ar: 'تم النسخ', en: 'Copied' };
   let back;
 
+  function rest() {
+    clearTimeout(back);
+    $('copy').classList.remove('done');
+    $('said').textContent = '';
+  }
+
   function show(lang) {
     root.lang = lang;
     root.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.title = title[lang];
     home.setAttribute('aria-label', homeLabel[lang]);
-    clearTimeout(back);
-    $('said').textContent = '';
+    rest();
     for (const w of words) w.el.textContent = w[lang];
     $('language').textContent = lang === 'ar' ? 'English' : 'العربية';
     $('language').lang = lang === 'ar' ? 'en' : 'ar';
@@ -45,6 +54,8 @@
   $('play').hidden = !ANDROID;
   $('android-soon').hidden = ANDROID;
   show(saved());
+  const bare = yes => document.body.classList.toggle('no-code', yes);
+  bare(!code);
   if (!code) return;
 
   $('code').textContent = code;
@@ -68,15 +79,19 @@
   }
   $('copy').addEventListener('click', async () => {
     if (!(await copy())) return;
-    const word = words.find(w => w.el === $('copy'));
-    $('copy').textContent = $('said').textContent = copied[root.lang];
-    clearTimeout(back);
-    back = setTimeout(() => { $('copy').textContent = word[root.lang]; $('said').textContent = ''; }, 2500);
+    const word = words.find(w => w.el === $('copy-word'));
+    rest();
+    $('copy').classList.add('done');
+    $('copy-word').textContent = $('said').textContent = copied[root.lang];
+    back = setTimeout(() => {
+      rest();
+      $('copy-word').textContent = word[root.lang];
+    }, 2500);
   });
 
   // A code that is nobody's is taken away. Without a clear «no» (an older server, no network) it stays: the app checks it anyway.
   fetch('/i/' + code + '/known', { headers: { Accept: 'application/json' } })
     .then(answer => (answer.ok ? answer.json() : null))
-    .then(answer => { if (answer && answer.known === false) $('code-box').hidden = true; })
+    .then(answer => { if (answer && answer.known === false) bare($('code-box').hidden = true); })
     .catch(() => {});
 })();

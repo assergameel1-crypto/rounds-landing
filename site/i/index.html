@@ -15,48 +15,77 @@
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="ar_EG">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#132F48">
+  <meta name="theme-color" content="#075553">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="/styles.css?v=rounds-23">
-  <link rel="stylesheet" href="/invite.css?v=1">
-  <script src="/invite.js?v=1" defer></script>
+  <link rel="preload" href="/assets/fonts/Tajawal_800ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/invite.js?v=2" as="script">
+  <link rel="stylesheet" href="/invite.css?v=2">
 </head>
-<body class="invite">
-<header class="invite-top on-dark">
-  <a href="/" aria-label="راوندز — الصفحة الرئيسية" data-en-label="Rounds — home page"><img src="/assets/logo-on-dark.svg" width="254" height="113" alt=""></a>
-  <button class="switch-language" id="language" type="button" lang="en" hidden>English</button>
-</header>
-<main class="invite-main">
-  <div class="invite-head">
-    <h1 data-en="Your friend invites you to Rounds">صديقك يدعوك إلى راوندز</h1>
-    <p data-en="Share your daily commute with people going your way, and split its costs.">شارك مشوارك اليومي مع ناس على طريقك، وتقاسموا مصاريفه.</p>
-  </div>
-  <div class="invite-card">
+<body>
+<div class="page">
+  <!-- The brand's mark lit by its node, as on the app's sign-in page (NightMark.tsx). -->
+  <svg class="mark" viewBox="0 0 75 69" aria-hidden="true">
+    <defs>
+      <g id="mark"><path d="M22.01 32.71C22.01 25.79 27.56 20.05 34.61 19.85L49.92 19.8L49.93 31.44L40.97 31.44C37.25 31.28 34.26 33.95 33.96 37.59L33.99 57.12L34.02 69L18.67 68.97C12.02 68.96 5.47 64.51 2.31 58.82C0.9 56.29 0.01 53.59 0.01 50.65L0 18.84C0 16.09 0.7 13.57 1.93 11.13C4.3 6.45 8.42 2.89 13.42 1.1C15.49 0.36 17.44 0.14 19.66 0.13L57.45 0C61.65 -0.01 65.54 2.03 68.6 4.64C70.72 6.46 72.27 8.6 73.43 11.06C74.56 13.46 74.9 15.92 74.89 18.56L74.86 27.35C74.86 27.5 74.78 27.55 74.7 27.57C74.62 27.6 74.47 27.61 74.36 27.53C71.33 25.43 67.53 24.92 64.08 26.25L62.16 27L62.07 19.49C62.03 15.7 58.78 12.26 54.78 12.26L21.46 12.28C16.7 12.28 12.9 15.79 12.76 20.48L12.81 49.15C12.82 53.96 17.22 57.4 22 56.8L22.01 32.71Z"/><path transform="translate(37.5 45.1)" d="M18.14 23.86L0.01 23.89L0 11.96L15.03 11.86C19.64 11.83 23.45 8.72 24.04 4.18L24.32 0.64C28.36 2.73 32.98 2.49 36.65 0.02C36.81 -0.09 37 0.27 37 0.42L36.97 5.99C36.95 8.76 36 11.35 34.62 13.77C32.1 18.21 27.91 21.53 22.96 23.07C21.37 23.57 19.91 23.86 18.15 23.86Z"/></g>
+      <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1DBBB2"/><stop offset="1" stop-color="#006A65"/></linearGradient>
+      <linearGradient id="fade-fill" gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="74"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="fade" maskUnits="userSpaceOnUse" x="-40" y="-40" width="160" height="160"><rect x="-40" y="-40" width="160" height="160" fill="url(#fade-fill)"/></mask>
+      <radialGradient id="light" gradientUnits="userSpaceOnUse" cx="67.44" cy="36.38" r="74"><stop offset="0" stop-color="#7FE3DC" stop-opacity=".62"/><stop offset=".45" stop-color="#7FE3DC" stop-opacity=".2"/><stop offset="1" stop-color="#7FE3DC" stop-opacity=".03"/></radialGradient>
+      <radialGradient id="halo"><stop offset="0" stop-color="#9FF3EC" stop-opacity=".75"/><stop offset=".3" stop-color="#7FE3DC" stop-opacity=".28"/><stop offset="1" stop-color="#7FE3DC" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g mask="url(#fade)">
+      <circle class="halo" cx="67.44" cy="36.38" r="32" fill="url(#halo)"/>
+      <use class="lines" href="#mark" fill="url(#light)"/>
+    </g>
+    <circle class="node" cx="67.44" cy="36.38" r="7.44" fill="#7FE3DC"/>
+  </svg>
+
+  <header>
+    <a class="home" href="/" aria-label="راوندز، الصفحة الرئيسية" data-en-label="Rounds, home page">
+      <svg class="only-ar" viewBox="0 0 112.62 40" width="96" height="34" aria-hidden="true"><g transform="translate(3.311 27.435) scale(.02854)" fill="#fff"><path d="M61 -380C90 -254 113 -161 113 -88C113 4 77 84 -78 84H-116V225H-53C163 225 224 69 224 -89C224 -189 200 -305 174 -409ZM122 -497 216 -592 122 -686 28 -592Z"/><path d="M385 -253H281C281 -120 319 0 486 0C557 0 616 -21 662 -53L690 -148L694 -137C731 -40 779 0 851 0C880 0 895 -15 895 -44V-159C830 -159 810 -168 787 -231L668 -568L551 -518L677 -183C627 -170 560 -159 506 -159C397 -159 385 -203 385 -253Z"/><path d="M852 0C1017 0 1162 -86 1118 -326L1096 -451L971 -428L1001 -256C1015 -175 985 -159 897 -159C868 -159 852 -144 852 -115ZM1029 -538 1123 -633 1029 -727 935 -633Z"/><path d="M1263 230C1576 230 1640 8 1640 -155C1640 -347 1551 -474 1409 -474C1292 -474 1203 -388 1203 -243C1203 -114 1274 -45 1373 -45C1414 -45 1448 -57 1491 -81L1533 -184C1535 -170 1536 -156 1536 -140C1536 -39 1487 89 1252 89H1213V230ZM1401 -189C1343 -189 1299 -212 1299 -258C1299 -301 1340 -330 1389 -330C1452 -330 1511 -284 1530 -199C1496 -194 1452 -189 1401 -189Z"/><path d="M1863 0V-751H1743V0Z"/><path d="M1985 -380C2014 -254 2037 -161 2037 -88C2037 4 2001 84 1846 84H1808V225H1871C2087 225 2148 69 2148 -89C2148 -189 2124 -305 2098 -409Z"/></g><rect x="72.62" width="40" height="40" rx="9" fill="url(#tile)"/><use href="#mark" transform="translate(81.62 9.9) scale(.2933)" fill="#fff"/><circle cx="101.4" cy="20.57" r="2.16" fill="#7FE3DC"/></svg>
+      <svg class="only-en" viewBox="0 0 142.83 40" width="121" height="34" aria-hidden="true"><rect x="0" width="40" height="40" rx="9" fill="url(#tile)"/><use href="#mark" transform="translate(9 9.9) scale(.2933)" fill="#fff"/><circle cx="28.78" cy="20.57" r="2.16" fill="#7FE3DC"/><g transform="translate(48 9) scale(.86427)" fill="#fff"><path transform="translate(0, 7.27)" d="M4.58 8.9L4.39 17.45L0.02 17.45L0 8.77C-0.01 3.46 4.59 -0.5 9.99 0.05C10.33 0.09 11.27 -0.12 11.38 0.36C11.65 1.57 11.59 2.89 11.36 4.25C8.25 4 5.03 5.57 4.58 8.9Z"/><path transform="translate(13.25, 6.93)" d="M18.77 9.18C18.77 14.25 14.56 18.36 9.38 18.36C4.2 18.36 0 14.25 0 9.18C0 4.11 4.2 0 9.38 0C14.56 0 18.77 4.11 18.77 9.18ZM14.11 9.15C14.11 6.61 12 4.55 9.4 4.55C6.81 4.55 4.7 6.61 4.7 9.15C4.7 11.69 6.81 13.75 9.4 13.75C12 13.75 14.11 11.69 14.11 9.15Z"/><path transform="translate(33.82, 7.55)" d="M13.01 0.01L17.57 0.03L17.5 9.93C17.14 14.57 13.48 17.7 8.85 17.75C4.36 17.81 0.53 14.86 0.13 10.33L0 0.07L4.61 0L4.72 9.22C4.74 11.5 6.55 13.07 8.72 13.1C10.75 13.13 12.86 11.64 12.89 9.44L13.01 0.01Z"/><path transform="translate(53.59, 7.09)" d="M12.4 8.56C12.37 6.36 10.83 4.76 8.86 4.6C6.91 4.44 4.68 5.84 4.63 8L4.44 17.68L0.02 17.68L0 8.44C0 6.76 0.4 5.09 1.37 3.65C3.63 0.27 8.08 -0.82 11.98 0.62C14.83 1.66 16.87 4.39 16.88 7.45L16.92 17.64L12.49 17.68L12.4 8.56Z"/><path transform="translate(72.03, 0)" d="M0.82 20.17C-0.62 17.02 -0.11 13.5 1.88 10.88C4.66 7.21 9.65 6.35 13.48 8.89L13.57 0.01L18.31 0L18.23 17.26C18.21 21.41 14.67 24.62 10.87 25.3C6.71 26.04 2.62 24.1 0.83 20.17ZM13.66 16.45C13.66 13.99 11.62 12 9.11 12C6.6 12 4.56 13.99 4.56 16.45C4.56 18.91 6.6 20.9 9.11 20.9C11.62 20.9 13.66 18.91 13.66 16.45Z"/><path transform="translate(94.4, 7.49)" d="M13.91 8.37C15.49 9.98 15.69 12.31 14.79 14.33C14.03 16.03 11.97 17.52 9.75 17.51L0.17 17.49C-0.06 16.16 -0.06 14.94 0.2 13.62L9.39 13.45C10.19 13.44 10.74 12.74 10.78 12.15C10.82 11.47 10.3 10.74 9.47 10.72L5.33 10.62C2.29 10.54 0.11 8.21 0.12 5.4C0.12 2.54 2.29 0 5.4 0L13.87 0.01C14.3 1.27 14.21 2.61 13.93 3.94L6 4.09C5.3 4.11 4.77 4.63 4.74 5.17C4.68 5.83 5.14 6.56 5.93 6.58L9.21 6.68C10.9 6.73 12.63 7.06 13.91 8.37Z"/></g></svg>
+    </a>
+    <button id="language" type="button" lang="en" hidden>English</button>
+  </header>
+
+  <main>
+    <h1><span data-en="Your friend invites">صديقك يدعوك</span> <span data-en="you to Rounds">إلى راوندز</span></h1>
+    <p class="what" data-en="Your commute, with people going your way">مشوارك اليومي مع ناس على طريقك</p>
+
     <!-- Shown by invite.js, and only with a code that has the right form. -->
-    <section id="code-box" hidden>
-      <h2 id="code-title" data-en="Invitation code">كود الدعوة</h2>
-      <div class="code-ticket">
-        <output id="code" dir="ltr" aria-labelledby="code-title"></output>
-        <button id="copy" type="button" data-en="Copy">نسخ</button>
+    <section id="code-box" aria-labelledby="code-title" hidden>
+      <div class="ticket">
+        <div class="ticket-code">
+          <h2 id="code-title" data-en="Invitation code">كود الدعوة</h2>
+          <output id="code" dir="ltr"></output>
+        </div>
+        <button id="copy" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><g class="copy-it"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3h7a2 2 0 0 1 2 2"/></g><path class="copied-it" d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span id="copy-word" data-en="Copy">نسخ</span>
+        </button>
       </div>
-      <p class="code-note" data-en="Keep the code, and type it under “Discount code” when you first pay for a Membership.">احتفظ بالكود، واكتبه في خانة «كود خصم» عند أول اشتراك لك.</p>
-      <p class="visually-hidden" id="said" role="status"></p>
+      <p class="where">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".8"/></svg>
+        <span data-en="Type it in “Discount code” at first payment">اكتبه في «كود خصم» عند أول دفع</span>
+      </p>
+      <p class="unseen" id="said" role="status"></p>
     </section>
-    <div class="invite-stores">
-      <a class="btn invite-store" href="https://apps.apple.com/app/id6850695557" rel="noopener">
-        <svg class="invite-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.2.9-1.3 1.3-2.5 1.3-2.6 0 0-2.5-1-2.5-3.9zM14.1 5.9c.6-.8 1.1-1.9 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>
-        <span data-en="Download on the App Store">نزّل التطبيق من App Store</span>
+
+    <div class="stores">
+      <a class="store" id="apple" href="https://apps.apple.com/app/id6850695557" rel="noopener">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.2.9-1.3 1.3-2.5 1.3-2.6 0 0-2.5-1-2.5-3.9zM14.1 5.9c.6-.8 1.1-1.9 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>
+        <span><span class="get" data-en="Download on the">نزّل التطبيق من</span> <bdi>App Store</bdi></span>
       </a>
-      <a class="btn invite-store" id="play" href="https://play.google.com/store/apps/details?id=com.roundseg.app" rel="noopener" hidden>
-        <svg class="invite-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.3v17.4c0 .7.8 1.1 1.4.7l14-8.7c.5-.3.5-1.1 0-1.4l-14-8.7C5.8 2.2 5 2.6 5 3.3z"/></svg>
-        <span data-en="Get it on Google Play">نزّل التطبيق من Google Play</span>
+      <a class="store" id="play" href="https://play.google.com/store/apps/details?id=com.roundseg.app" rel="noopener" hidden>
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.3v17.4c0 .7.8 1.1 1.4.7l14-8.7c.5-.3.5-1.1 0-1.4l-14-8.7C5.8 2.2 5 2.6 5 3.3z"/></svg>
+        <span><span class="get" data-en="Get it on">نزّل التطبيق من</span> <bdi>Google Play</bdi></span>
       </a>
-      <p id="android-soon" data-en="Coming to Android very soon.">على أندرويد قريبًا جدًا.</p>
+      <p class="soon" id="android-soon" data-en="Very soon on Android">قريبًا جدًا على أندرويد</p>
     </div>
-  </div>
-</main>
-<footer class="invite-foot" data-en="Rounds is a product of Jabria Technologies">راوندز منتج من شركة جبريا للتكنولوجيا</footer>
+  </main>
+</div>
+<script src="/invite.js?v=2"></script>
 </body>
 </html>

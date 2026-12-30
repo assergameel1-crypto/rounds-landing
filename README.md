@@ -35,6 +35,8 @@ Nothing else in the app stack changes.
 ## Invitation links (30 Dec 2026)
 
 - `/i/<code>` opens the app where it is installed; otherwise it is the page `site/i/index.html` with `invite.js` and `invite.css`.
+  It has the look of the app's sign-in pages at night (30 Dec 2026) and does not load `styles.css`. The main button is the store of the
+  phone in hand; a computer gets both.
   A code in the wrong form is not shown. A code that is nobody's is taken away after the app's API says so at `/i/<code>/known`
   (main Nginx, `landing.app.inc` in the app's repository); until that is deployed every well-formed code is shown.
 - `site/.well-known/apple-app-site-association` and `site/.well-known/assetlinks.json` let the link open the app. They must be live

@@ -1,28 +1,146 @@
-/* The invitation page (/i/<code>): one card on the brand's dark, on top of styles.css. */
-.invite { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: var(--navy); color: #fff; }
-.invite [hidden] { display: none; }
-.invite-top { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 480px; margin-inline: auto; padding: 14px 20px; }
-.invite-top img { height: 52px; width: auto; }
-.invite-top .switch-language { color: #fff; }
-.invite-top .switch-language:hover { color: var(--brand-on-dark); }
-.invite-main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 24px; width: 100%; max-width: 480px; margin-inline: auto; padding: 8px 20px 20px; }
-.invite-head { text-align: center; }
-.invite-head h1 { color: #fff; font-size: clamp(26px, 7.4vw, 34px); font-weight: 800; text-wrap: balance; }
-.invite-head p { margin-top: 10px; color: var(--on-dark-muted); font-size: 17px; line-height: 1.7; text-wrap: balance; }
-.invite-card { padding: 20px; border-radius: var(--r-sheet); background: var(--surface); color: var(--ink); }
-.invite-card h2 { font-size: 16px; font-weight: 700; text-align: center; color: var(--ink-muted); }
-.code-ticket {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 8px; padding-inline-start: 18px;
-  border: 1.5px dashed var(--brand); border-radius: var(--r-lg); background: var(--brand-soft);
+/* The invitation page (/i/<code>), in the look of the app's sign-in pages at night (nightColors in the app's tokens.ts).
+   On its own: it does not load styles.css. */
+@font-face { font-family: "Tajawal"; src: url("/assets/fonts/Tajawal_500Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Tajawal"; src: url("/assets/fonts/Tajawal_700Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Tajawal"; src: url("/assets/fonts/Tajawal_800ExtraBold.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
+:root {
+  --top: #075553; --middle: #063746; --foot: #04182A; --glow: #0E7F7B;
+  --mint: #7FE3DC; --halo: #9FF3EC; --on-mint: #062A35; --words: #CBE9E6;
+  --field: rgba(3, 24, 38, .42); --line: rgba(160, 225, 222, .34); --glass: rgba(255, 255, 255, .1);
+  --font: "Thmanyah Sans", "Tajawal", sans-serif;
+  --across: min(100vw, 460px);
+  --mark: min(calc(var(--across) * .9615), 46vh);
+  --mark: min(calc(var(--across) * .9615), 46svh);
+  --glow-at: 82% 22%;
 }
-.code-ticket output { font-size: 25px; font-weight: 800; line-height: 1.3; letter-spacing: .1em; color: var(--brand-deep); user-select: all; -webkit-user-select: all; }
-.code-ticket button { min-width: 84px; min-height: 46px; padding: 0 16px; border: 0; border-radius: var(--r-sm); background: var(--brand-deep); color: #fff; font: 700 16px/1.2 var(--font); cursor: pointer; }
-.code-ticket button:hover { background: var(--navy); }
-.code-note { margin-top: 10px; color: var(--ink-muted); font-size: 15px; line-height: 1.7; text-align: center; text-wrap: balance; }
-.invite-stores { display: grid; gap: 10px; }
-#code-box:not([hidden]) + .invite-stores { margin-top: 18px; }
-.invite-store { width: 100%; min-height: 56px; padding-inline: 12px; border-radius: var(--r-lg); background: var(--navy); color: #fff; font-size: 17px; }
-.invite-store:hover { background: var(--brand-deep); }
-.invite-logo { width: 24px; height: 24px; flex: none; fill: currentColor; }
-#android-soon { color: var(--ink-muted); font-size: 15px; text-align: center; }
-.invite-foot { padding: 0 20px 18px; color: rgba(255, 255, 255, .62); font-size: 13.5px; text-align: center; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { overflow-x: hidden; background: var(--foot); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; overflow-x: clip; font: 500 16px/1.6 var(--font); color: #fff; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: radial-gradient(62% 40% at var(--glow-at), var(--glow), rgba(14, 127, 123, 0)), linear-gradient(171deg, var(--top), var(--middle) 46%, var(--foot));
+}
+[lang="ar"] .only-en, [lang="en"] .only-ar { display: none; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 3px solid var(--halo); outline-offset: 3px; }
+
+/* ---------- The page: the mark behind, the words at the foot ---------- */
+.page { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 460px; min-height: 100vh; min-height: 100svh; margin-inline: auto; padding: 12px 24px 24px; }
+.mark { position: absolute; z-index: -1; top: 40px; left: calc(var(--across) * .9285 - var(--mark)); width: var(--mark); height: auto; aspect-ratio: 75 / 69; overflow: visible; }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.home { display: flex; align-items: center; min-height: 48px; border-radius: 12px; }
+.home svg { height: 34px; }
+#language { min-height: 44px; padding: 2px 18px 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, .12); color: #fff; font: 700 15px/1.3 var(--font); cursor: pointer; }
+main { margin-top: auto; }
+h1 { font-size: 42px; font-weight: 800; line-height: 1.28; }
+h1 span { display: block; }
+[lang="en"] h1 { font-size: 36px; line-height: 1.2; letter-spacing: -.015em; }
+.what { text-wrap: balance; margin-top: 6px; color: var(--words); font-size: 17px; }
+
+/* ---------- The ticket ---------- */
+.ticket { --stub: 98px; --cut: calc(100% - var(--stub)); position: relative; display: flex; min-height: 96px; margin-top: 20px; }
+[dir="rtl"] .ticket { --cut: var(--stub); }
+.ticket::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--line); border-radius: 24px; background: var(--field); }
+/* A bite at each end of the fold, with the same fine line round it. */
+@supports (mask-composite: intersect) {
+  .ticket::before {
+    mask: radial-gradient(circle at var(--cut) 0, transparent 9.5px, #000 10px), radial-gradient(circle at var(--cut) 100%, transparent 9.5px, #000 10px);
+    mask-composite: intersect;
+  }
+  .ticket::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(circle at var(--cut) 0, transparent 9px, var(--line) 9.5px 10.5px, transparent 11px),
+      radial-gradient(circle at var(--cut) 100%, transparent 9px, var(--line) 9.5px 10.5px, transparent 11px);
+  }
+}
+.ticket-code { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 14px 20px 4px; }
+.ticket h2 { color: var(--words); font-size: 14px; font-weight: 500; line-height: 1.5; }
+#code { font-size: 33px; font-weight: 800; line-height: 1.25; letter-spacing: .05em; white-space: nowrap; user-select: all; -webkit-user-select: all; }
+#copy {
+  position: relative; flex: none; width: var(--stub); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  padding: 4px; border: 0; border-radius: 22px; background: none; color: var(--mint); font: 700 15px/1.3 var(--font); cursor: pointer; transition: color .2s;
+}
+#copy::before { content: ""; position: absolute; inset-block: 18px; inset-inline-start: 0; border-inline-start: 1.5px dashed var(--line); }
+#copy .icon { width: 23px; height: 23px; }
+#copy:hover, #copy.done { color: #fff; }
+#copy:active { opacity: .7; }
+.copied-it, .done .copy-it { display: none; }
+.done .copied-it { display: inline; color: var(--mint); stroke: var(--mint); stroke-width: 2.6; }
+.where span { padding-top: 2px; text-wrap: balance; }
+.where { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-inline: 4px; color: var(--words); font-size: 15px; line-height: 1.5; }
+.where .icon { width: 18px; height: 18px; color: var(--mint); }
+
+/* ---------- The store ---------- */
+.stores { display: flex; gap: 12px; margin-top: 20px; }
+.store, .soon { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 4px 16px; border-radius: 24px; font-size: 18px; font-weight: 700; line-height: 1.4; text-align: center; text-decoration: none; }
+.store { background: linear-gradient(#A0F2EB, #62D5CC); color: var(--on-mint); box-shadow: 0 8px 24px rgba(98, 213, 204, .3); transition: filter .2s, transform .2s; }
+.store:hover { filter: brightness(1.06); }
+.store:active { transform: scale(.98); }
+.store > span, .soon { padding-top: 7px; }
+.logo { flex: none; width: 25px; height: 25px; fill: currentColor; }
+.soon { background: var(--glass); color: var(--words); }
+[data-on="iphone"] #play, [data-on="iphone"] #android-soon, [data-on="android"] #apple { display: none; }
+
+/* Without a code there is more night to fill: the mark comes down to the words, and they are larger. */
+.no-code .mark { top: calc(56px + 5svh); }
+.no-code h1 { font-size: 48px; }
+[lang="en"] .no-code h1 { font-size: 38px; }
+.no-code .what { font-size: 18px; }
+.no-code .stores { margin-top: 28px; }
+
+@media (max-width: 374px), (max-height: 700px) {
+  h1 { font-size: 35px; }
+  [lang="en"] h1 { font-size: 31px; }
+  .what { margin-top: 2px; font-size: 16px; }
+  .ticket { --stub: 88px; min-height: 86px; margin-top: 14px; }
+  .ticket-code { padding-inline: 18px 8px; }
+  #code { font-size: 28px; }
+  .where { margin-top: 8px; font-size: 14px; }
+  .stores { margin-top: 14px; }
+  .page { padding-bottom: 18px; }
+  .no-code h1 { font-size: 40px; }
+  [lang="en"] .no-code h1 { font-size: 34px; }
+}
+
+@media (max-width: 340px) { .store, .soon { font-size: 16px; } }
+/* A tablet held upright: the words do not stand at the far foot. */
+@media (min-width: 600px) and (max-width: 859px) and (min-height: 800px) { main { margin-bottom: 16vh; } }
+/* A phone on its side has no room for the mark beside the words. */
+@media (max-width: 859px) and (max-height: 480px) { .mark { visibility: hidden; } .page { padding-top: 6px; padding-bottom: 12px; } }
+
+/* A computer: both stores are the quieter way on. */
+html:not([data-on]) .store, [data-on="computer"] .store { min-height: 56px; background: none; border: 1.5px solid var(--line); box-shadow: none; color: #fff; }
+html:not([data-on]) .store:hover, [data-on="computer"] .store:hover { filter: none; border-color: var(--mint); background: var(--glass); }
+html:not([data-on]) .get, [data-on="computer"] .get { display: none; }
+html:not([data-on]) .soon, [data-on="computer"] .soon { min-height: 56px; background: none; flex: none; padding-inline: 10px; font-size: 16px; font-weight: 500; }
+
+/* The words on the side the language starts from, the mark whole on the other. */
+@media (min-width: 860px) {
+  :root { --mark: min(43vw, 64vh, 560px); --glow-at: 46% 40%; }
+  [dir="ltr"] { --glow-at: 88% 40%; }
+  .page { max-width: 1160px; padding: 28px 40px 40px; }
+  .mark, .no-code .mark { top: 50%; left: auto; inset-inline-end: 32px; transform: translateY(-48%); }
+  main, .no-code main { width: 440px; margin-block: auto; padding-bottom: 24px; }
+  h1, .no-code h1 { font-size: 60px; line-height: 1.2; }
+  [lang="en"] h1, [lang="en"] .no-code h1 { font-size: 48px; }
+  .what, .no-code .what { margin-top: 12px; font-size: 20px; }
+  .ticket { --stub: 116px; min-height: 112px; margin-top: 32px; }
+  .ticket-code { padding-inline: 26px 12px; }
+  #code { font-size: 42px; }
+  #copy { font-size: 16px; }
+  .where { margin-top: 14px; font-size: 16px; }
+  .stores { margin-top: 28px; }
+}
+
+/* The node lights, then the mark comes out of its light. 0.8 of a second in all. */
+@media (prefers-reduced-motion: no-preference) {
+  .node { transform-origin: 67.44px 36.38px; animation: light .4s cubic-bezier(.2, .7, .2, 1) backwards; }
+  .halo, .lines { animation: appear .55s .25s ease-out backwards; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+@keyframes light { from { opacity: 0; transform: scale(.3); } }
+@keyframes appear { from { opacity: 0; } }
