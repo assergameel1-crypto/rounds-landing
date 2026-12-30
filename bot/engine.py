@@ -1241,7 +1241,16 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
         st["own_phone"] = own  # for «نفس الرقم ده» in the registration; never saved
         private = giving  # not kept in the saved conversation
         brain.recall(st, [t for who, t in history if who == "c"])
-        replies, st = brain.handle(text, st, channel, llm, register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), name=name)
+        save, signed = register_fn or (register if os.environ.get("HADI_LEADS_URL") else None), []
+
+        def keep(row):  # whose registration this chat made: a hidden number is known by it from now on (memory.owed_echo)
+            result = save(row)
+            if result in ("ok", "dup"):
+                signed.append(memory.who(memory.local_phone(row.get("phone"))))
+            return result
+        replies, st = brain.handle(text, st, channel, llm, keep if save else None, name=name)
+        if signed and signed[-1]:
+            st["who"] = signed[-1]
         if lead and len(replies) > 1 and replies[0] in (brain.INTRO, brain.address([brain.INTRO], st)[0]):
             replies = replies[1:]  # our message already said «معاك هادي من راوندز»
     # A registered person sends another number to be reached on: it goes onto the registration with this message, because the saved
