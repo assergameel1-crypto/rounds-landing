@@ -304,3 +304,11 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
   customers' chats, and he answers as a colleague, or not at all when no answer is needed. It is kept apart from the customer chat and tells nobody. If they
   are trying him as a customer, they are treated as one. He cannot write to the customer or close anything, and says so. «تم الاستلام» stays silent.
 - Public comments are not part of this. Tests: `test_alerts.py`, eval cases `team_*` (real model only).
+
+## 30 Dec 2026: what is asked beside an answer, and a registration found half way
+
+- A question or a worry beside an answer («تمام خليني معاك بس محتاجة اعرف الأسعار») is answered before the next sign-up step. Claude marks it with `also`;
+  a price, safety or launch word the rules know counts too. Before, only a question mark did, and the plural «الأسعار» was not known as a price word.
+- Every message is looked up in the registrations. Once one is found (their own number, or one they write), the sign-up in the chat stops at any step.
+- «تمام 👌» does not open two messages in a row, and is not put under an answer.
+- Tests: `test_also.py`; on the real model `live_also_check.py`.

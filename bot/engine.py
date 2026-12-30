@@ -209,6 +209,9 @@ def make_llm(key, history, model=MODEL, usage=None):
             context["الرسالة دي"] = "جاهزة من زرار الإعلان، هو داس عليه بس وماكتبهاش بنفسه"
         if text in WORDLESS:
             context["الرسالة دي"] = WORDLESS[text]
+        if st.get("found_now"):  # this message only: the sign-up here stops because the registration was there all along
+            context["لسه لاقيين تسجيله دلوقتي"] = ("كنا بنسجّله هنا خطوة خطوة، " + ("والرقم اللي كتبه في رسالته دي طلع مسجّل عندنا من قبل كده. " if st["found_now"] == "number" else "وطلع مسجّل عندنا خلاص. ") +
+                                                 "قوله إن تسجيله وصل، واعتذر بكلمة إننا سألناه تاني. متسألوش عن الرقم ولا عن التسجيل. ولو كان سأل عن حاجة في رسايله اللي فاتت وماخدش رد عليها، رد عليها دلوقتي.")
         if st.get("told_team"):
             context["الفريق عنده خبر"] = [t["note"] for t in st["told_team"].values()]
         if st.get("camp_lead"):  # the campaign message goes out from the provider, so it is not in our history
@@ -1115,6 +1118,7 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
     urgent = any(rx.search(f) for rx in (brain.DANGER, brain.HUMAN, brain.STOP, brain.ANGRY))
     own = own_phone(lead)
     st.pop("change_said", None)
+    st.pop("found_now", None)
     was_registered = st.get("reg_status") is True and not st.get("reg")  # before this message
     # Owner, 25 Dec 2026: registered people get their first message from the WhatsApp app, which never passes through here.
     # So their «أه» would be the first thing we see. What we wrote goes into the chat first, and the answer is read against it.
@@ -1175,7 +1179,8 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
             st["asked"] = None
             # Owner, 30 Dec 2026: at the last step she wrote the number she had registered with three minutes earlier. It was found, and
             # she was still told «صلّحتها» and asked to agree again. Found means done, wherever the sign-up here had reached.
-            st["reg"] = None
+            if st.get("reg"):
+                st["reg"], st["found_now"] = None, "number" if given else "own"
     lead = clean_lead(lead)
     if st.get("back_ref") and open_chat and not urgent and "?" not in text and "؟" not in text and CAMP_TIME.search(f):
         # just registered here and now says when he comes back: kept for his registration, no model call

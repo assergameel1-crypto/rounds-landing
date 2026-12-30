@@ -19,7 +19,7 @@ CASES = [  # what they write, which of their messages is looked at, what its ans
     ("a worry with no question mark", [HERE + " بس انا قلقانة من الناس اللي هروح معاهم"], has("بيراجع", "مراجع", "السيدات"), has("تمام 👌")),
     ("only chosen: no filler", ["كمل معايا هنا"], has("اسمك"), has("ما اتعلن", "بيراجع")),
     ("her name, and the price", [HERE, "منى حسن بس عايزة اعرف الاشتراك هيبقى كام"], has("ما اتعلن"), has("ذكر ولا")),
-    ("the number she had registered with", [HERE, NAME, BIRTH, OTHER], has("وصل", "مسجّل", "مسجل"), has("صلّحتها", "اكتبي «موافقة»")),
+    ("the number she had registered with", [HERE, NAME, BIRTH, OTHER], has("وصل", "مسجّل", "مسجل"), has("صلّحتها", "اكتبي «موافقة»", "؟")),
     ("asked the price before, then found", [HERE + " بس محتاجة اعرف الأسعار", NAME, BIRTH, OTHER, "معنى كده ان الخدمة لم تبدأ"], has("آيفون", "الأيفون", "الايفون"), has("موافقة")),
 ]
 bad = 0
