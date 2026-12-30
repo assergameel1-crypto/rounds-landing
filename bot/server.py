@@ -67,6 +67,7 @@ MEDIA_SECONDS = 600
 PHOTOS_TOGETHER = 30  # photos sent within these seconds get one answer
 _last_media = {}  # chat -> when a message without words was last answered (memory only)
 LOST_WAIT = 6  # seconds
+OURS_SECONDS = 20  # an empty event this soon after a hello belongs to the same message, not to an answer
 
 
 def allow_file():
@@ -114,17 +115,19 @@ def lost(channel, sender, body):
     The text usually follows within seconds (the app's own greeting fires first), so we wait a little before speaking;
     the provider gives up after 10 seconds. When we wrote first to someone who has not written to us, WhatsApp itself
     refuses the free message, so this hello reaches only people who did write."""
-    if channel != "wa" or (ALLOW and channel not in OPEN and sender not in ALLOW) or memory.switched_off() or not engine.is_new(channel, sender):
+    if channel != "wa" or (ALLOW and channel not in OPEN and sender not in ALLOW) or memory.switched_off():
         return None
-    key, now = "lost:" + sender, time.time()
-    if now - _last_media.get(key, 0) < MEDIA_SECONDS:  # one wait per chat, not one per event
+    key, now, phone = "lost:" + sender, time.time(), engine.own_phone(body.get("lead"))
+    again = engine.hello_to_ours(channel, sender, phone)  # the hello before this one answered our own message, so they never got it
+    if not again and not engine.is_new(channel, sender):
+        return None
+    if now - _last_media.get(key, 0) < (OURS_SECONDS if again else MEDIA_SECONDS):  # one wait per chat, not one per event
         return None
     _last_media[key] = now
-    phone = engine.own_phone(body.get("lead"))
     found = engine.is_registered(None, phone) if phone else None
     time.sleep(max(0, LOST_WAIT - (time.time() - now)))
     with chat_lock(channel + ":" + sender):
-        text = engine.lost_message(channel, sender, name=str(body.get("name") or "")[:60], found=found)
+        text = engine.lost_message(channel, sender, name=str(body.get("name") or "")[:60], found=found, phone=phone)
     if not text:
         return None
     print("hadi: a first message arrived empty, answered", flush=True)

@@ -74,6 +74,9 @@ in a chat where nothing was ever said, the server waits 6 seconds for the real t
 chat is still our own message and stays silent. If the team writes first to someone new, WhatsApp refuses a free message to a
 person who has not written, so the hello does not reach them.
 
+30 Dec 2026: that dropped hello used up the only one, so when the person's own first message also arrived empty Hadi said nothing. Now a
+hello that came after a message we wrote down (`/leads/hadi/sent`) may be said once more (`engine.hello_to_ours`), and never a third time.
+
 After a restart, a long text repeated by a message we sent from the app is recognised from the saved chat (no double answer).
 
 ## The reminder after the form link (2026-12-23)

@@ -101,4 +101,16 @@ old("b9", "موافق"); ok("and a new word is answered", last("b9", "عايز �
 rows.write_text("", encoding="utf-8"); memory.log_outreach(["01077777777"], TEXT, now=now - 200); old("b10", "تمام")
 server._last_text.clear(); ok("someone whose number shows and is not in the batch is answered", ask("b10", "تمام", wa="201055555555") != [])
 ok("bad requests are refused", all(server.handle_sent(b)[0] == 400 for b in ({}, {"phones": [], "text": "x"}, {"phones": ["0"] * 101, "text": "x"}, {"phones": [P], "text": " "}, {"phones": P, "text": "x"})))
+# 30 Dec 2026: someone who had never written gets the batch message; its empty event took the one hello, and their first real answer arrived empty and got silence
+engine.is_registered, server.LOST_WAIT, server.OURS_SECONDS = (lambda c, p: True), 0, 0
+def empty(who, wa="201066660001"): return ask(who, "", wa=wa)
+rows.write_text("", encoding="utf-8"); memory.log_outreach(["01066660001", "01066660002", "01066660003"], TEXT, now=time.time() - 60)
+ok("our message to someone new: the hello is made (WhatsApp drops it)", empty("n1") != [])
+ok("their first answer arrives empty: they get it now", empty("n1") != [])
+ok("never a third time", empty("n1") == [])
+server.OURS_SECONDS = 20; empty("n2", "201066660002"); ok("two events of the same message: one hello", empty("n2", "201066660002") == [])
+server.OURS_SECONDS = 0; memory.log_outreach(["01066660002"], TEXT, now=time.time() + 1); ok("another message of ours after the hello: silence", empty("n2", "201066660002") == [])
+empty("n3", "201066660003"); ok("their answer came with its words: answered as always", ask("n3", "للاسف انا اندرويد", "201066660003") != [])
+ok("and an empty event after it stays silent", empty("n3", "201066660003") == [])
+empty("n4", "201055550004"); ok("nobody wrote to them: one hello, as before", empty("n4", "201055550004") == [])
 print("FAILS", fails); sys.exit(bool(fails))
