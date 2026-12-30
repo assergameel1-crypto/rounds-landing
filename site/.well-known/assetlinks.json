@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.roundseg.app",
-      "sha256_cert_fingerprints": ["MISSING: SHA-256 of the app signing key, from Play Console > App integrity > App signing"]
+      "sha256_cert_fingerprints": ["0C:87:3B:91:A2:3C:E2:28:F9:43:C1:72:78:B3:1C:1F:AB:6F:1C:90:3F:C0:F2:89:CA:98:F7:13:02:11:7B:C2"]
     }
   }
 ]
