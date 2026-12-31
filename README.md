@@ -41,8 +41,8 @@ Nothing else in the app stack changes.
   (main Nginx, `landing.app.inc` in the app's repository); until that is deployed every well-formed code is shown.
 - `site/.well-known/apple-app-site-association` and `site/.well-known/assetlinks.json` let the link open the app. They must be live
   **before** the app version that has the links is installed.
-- **Missing:** the SHA-256 of the Android signing key in `assetlinks.json` (Play Console > App integrity > App signing). Until it is
-  there, Android opens the page and not the app.
+- The fingerprint in `assetlinks.json` is the one of Play's app signing key (Play Console > App integrity). A build signed with another key, such as one
+  made on a developer's machine, opens the page and not the app.
 - When Android is published: `ANDROID = true` in `site/invite.js`.
 
 ## Registrations
