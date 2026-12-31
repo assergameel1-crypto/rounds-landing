@@ -41,4 +41,18 @@ for t in ("كلمه على 01012345678", f"{brain.CARE_CALL} أو 01112345678", 
 seen = []
 engine.reply("wa", "quote", f"كلمت {brain.CARE_WA} ومحدش رد", llm_factory=say("حقك علينا."), now=T, check=lambda c, p: seen.append(p) or False)
 ok("our own number in their message is not looked up as theirs", brain.CARE_WA not in seen, seen)
+# 30 Dec 2026: a message we sent by hand from the app ended with the two numbers, and Hadi's first answer under it gave them again
+import hashlib, json
+def wrote(phone, text):
+    with (memory.DATA / "outreach.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"k": hashlib.sha256(phone.encode()).hexdigest(), "at": T, "text": text}, ensure_ascii=False) + "\n")
+wrote("01099999999", "معاك هادي من راوندز.\n\nالتطبيق نزل على الآيفون.\n" + brain.CONTACT); wrote("01088888888", "تسجيلك في راوندز وصل.")
+for who, wa in (("b1", "201099999999"), ("b2", "201088888888")):
+    lead = {"phone": "", "wa": wa}
+    r = send(who, "انا اندرويد", T + 60, found=True, lead=lead)
+    if who == "b2": ok("our message had no numbers: they go under the answer", has(r) == 1, r["replies"]); continue
+    ok("our own message just gave the numbers: not again under the answer", has(r) == 0 and r["replies"] == ["تحت أمرك."], r["replies"])
+    r = send(who, "تمام", T + 120, found=True, lead=lead); ok("nor under the next one", has(r) == 0 and r["replies"], r["replies"])
+    r = send(who, "صباح الخير", T + 60 + 8 * DAY, found=True, lead=lead); ok("a week later they come as usual", has(r) == 1, r["replies"])
+r = send("b3", "ازيك", T, ch="ig", lead={"phone": "", "wa": "201099999999"}); ok("another channel is not the chat we wrote in", has(r) == 1, r["replies"])
 print("FAILS", fails); sys.exit(bool(fails))

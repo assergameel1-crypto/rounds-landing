@@ -1138,6 +1138,8 @@ def answer(channel, sender, text, llm_factory=None, now=None, register_fn=None, 
     if wrote and ("h", wrote) not in history:
         history.append(("h", wrote))
         st["greeted"] = True
+        if brain.CARE_WA in wrote and brain.CARE_CALL in wrote:  # 30 Dec 2026: our message ended with the two numbers, and the
+            conv["contact_at"] = now  # first answer under it gave them again. They were just told: add_contact waits its week
     # Since WhatsApp usernames, some people write to us with no number at all: a new chat to the provider, even for
     # someone registered whom we had just written to (24 Dec). For them the number they write is what we look by.
     st["hidden"] = channel == "wa" and isinstance(lead, dict) and "wa" in lead and not own and not clean_lead(lead)
