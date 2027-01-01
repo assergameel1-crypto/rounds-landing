@@ -216,6 +216,19 @@ def false_arrival(text, st):
     return None
 
 
+# 1 Jan 2027, a real chat: «التطبيق نازل قريب جداً» to someone who only wanted to follow the idea. It has been out on the iPhone since
+# 29 Dec (BUSINESS.md); only Android is still to come. A reply that says the app is coming and names neither phone is refused.
+APP_SOON = re.compile(r"(?:التطبيق|الابلكيشن|البرنامج)\s(?:\S+\s){0,2}?(?:نازل|هينزل|هيتنزل)\s(?:\S+\s){0,2}?قريب"
+                      r"|(?:التطبيق|الابلكيشن|البرنامج)\s(?:\S+\s){0,2}?قريب\S*\s(?:\S+\s){0,2}?(?:نازل|هينزل|هيتنزل)")
+WHICH_PHONE = re.compile(r"اندر|andro|ايفون|iphone|ios")
+
+
+def app_soon(text, said=""):
+    """He says the app is still to come and names neither phone, to someone who did not say which phone they have."""
+    f = fold(text)
+    return "app soon" if APP_SOON.search(f) and not WHICH_PHONE.search(f) and not WHICH_PHONE.search(fold(said)) else None
+
+
 def slot_value(v, limit):
     """What Claude heard about the trip, in the person's words. Never sent to anyone as a reply, so guard() is not the test: a long
     or oddly worded answer is shortened, not dropped (25 Dec 2026: the two times written in words were over the old limit of 25
@@ -324,7 +337,7 @@ FEMININE = [(re.compile(a), b) for a, b in [
     (r"بتتحرك(?!ي)", "بتتحركي"), (r"بتخرج(?!ي) الساعة", "بتخرجي الساعة"), (r"بترجع(?!ي) الساعة", "بترجعي الساعة"), (r"تحب تكمّل", "تحبي تكمّلي"), (r"تحب نكمّل", "تحبي نكمّل"), (r"قولّي", "قوليلي"), (r"تسجّل بنفسك", "تسجّلي بنفسك"), (r"سجّل (من هنا|بياناتك)", r"سجّلي \1"),
     (r"اكتبلي", "اكتبيلي"), (r"اكتبه", "اكتبيه"), (r"اكتب(?= )", "اكتبي"), (r"اتفضل، اسأل", "اتفضلي، اسألي"),
     (r"تابعنا وشارك(?= )", "تابعينا وشاركي"), (r"استنانا وتابعنا", "استنينا وتابعينا"), (r"تابعنا هناك", "تابعينا هناك"),
-    (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"متقلقش", "متقلقيش"), (r"تقدر(?= )", "تقدري"),
+    (r"لو حابب تكلم", "لو حابة تكلمي"), (r"موافق(?![ةهت])", "موافقة"), (r"غيّرت رأيك", "غيّرتي رأيك"), (r"متقلقش", "متقلقيش"), (r"تقدر تتواصل(?!ي)", "تقدري تتواصلي"), (r"تقدر(?= )", "تقدري"),
     (r"معاك(?![ي\w])", "معاكي"), (r"(?<![\w])إنت(?= )", "إنتي"), (r"ليك(?= )", "ليكي"), (r"هتبقى من أول", "هتبقي من أول"),
     (r"ابعتله", "ابعتيله"), (r"عشان تعرف أول واحد(?!ة)", "عشان تعرفي أول واحدة"), (r"خمّن(?= )", "خمّني"), (r"هتلاقيهم", "هتلاقيهم"), (r"قبل ما تنضم(?!ي)", "قبل ما تنضمي"), (r"لو ضفتها", "لو ضفتيها"),
     (r"خد بالك", "خدي بالك"), (r"لو سجّلت(?!ي)", "لو سجّلتي"), (r"تعمل حاجة", "تعملي حاجة"), (r"محتاج(?![\w])", "محتاجة"), (r"لسه عايز (?=حد)", "لسه عايزة "),
@@ -1173,7 +1186,7 @@ def _handle(text, st, channel="wa", llm=None, register=None):
             if turn:  # what he heard counts even when his wording is refused below: it is never asked for again
                 hear_trip(turn, st, text, had_time)
                 new = new or st["slots"] != before
-            why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved) or false_arrival(turn.get("reply"), st) or nobody_told(turn))
+            why = turn and not turn.get("handoff") and (guard(turn.get("reply")) or topic_guard(turn.get("reply"), approved) or false_arrival(turn.get("reply"), st) or app_soon(turn.get("reply"), text) or nobody_told(turn))
             if known and not why and st.get("blocked") != "known":  # once: if he insists, his reply goes out as it is
                 why = "known"
             if turn and not why and not new and asks_again(turn, st):  # with something new heard, no second call: no_repeat() rewords the question
@@ -1348,7 +1361,7 @@ def comment_guard(reply, topics=()):
         return "too long or a self-introduction"
     if WE_WRITE.search(fold(reply)):
         return "promises a private message"
-    return guard(reply) or topic_guard(reply, topics)
+    return guard(reply) or topic_guard(reply, topics) or app_soon(reply)
 
 
 def comment(text, llm=None):

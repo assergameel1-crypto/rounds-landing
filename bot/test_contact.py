@@ -27,6 +27,9 @@ r = send("ask", "ممكن رقم خدمة عملاء اتصل بيه", T, llm=f"
 r = send("ask", "شكرا", T + 60); ok("and they are not added after that", has(r) == 0, r["replies"])
 r = send("price", "بكام الاشتراك", T, llm=f"سعر الاشتراك لسه ما اتعلنش. ولو عايز تكلمنا: {brain.CARE_CALL}."); ok("our number in a price answer is not taken for a price", any("ما اتعلنش" in x and brain.CARE_CALL in x for x in r["replies"]), r["replies"])
 r = send("woman", "انا عايزه اعرف", T, llm="اتفضلي."); ok("a woman is addressed as one", "تقدري" in r["replies"][-1] and has(r) == 1, r["replies"])
+for ch in ("wa", "fb", "ig"):  # real chats, 1 Jan 2027: «وتقدري تتواصل معانا»: half of the line was still said to a man
+    r = send("woman2", "انا عايزه اعرف", T, llm="اتفضلي.", ch=ch); ok(ch + ": the whole line is said to a woman", "تقدري تتواصلي معانا" in r["replies"][-1], r["replies"])
+r = send("man", "انا عايز اعرف", T, llm="اتفضل."); ok("and to a man it stays as it was", r["replies"][-1] == brain.CONTACT and "تقدر تتواصل معانا" in brain.CONTACT, r["replies"])
 
 r = send("stop", "وقف الرسايل", T); ok("not after an opt-out", has(r) == 0 and r["replies"], r["replies"])
 r = send("danger", "الحقوني انا في خطر", T); ok("not under the emergency number", has(r) == 0 and "122" in str(r["replies"]), r["replies"])
