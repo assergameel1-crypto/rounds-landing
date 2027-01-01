@@ -1,5 +1,5 @@
 """Chat registration: the person chooses the chat or the form; nothing is saved before «موافق»."""
-import sys, os, tempfile
+import sys, os, re, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["HADI_DATA_DIR"] = tempfile.mkdtemp()
 import brain
@@ -23,7 +23,9 @@ saved, st, log = run(trip + ["هسجل بنفسي"])
 ok("chooses the form: link + follow, nothing saved", "signup=1&src=hadi_wa" in log[-1][0] and log[-1][-1] == brain.FOLLOW and not saved and st["form_sent"], log[-1])
 full = trip + ["كمل معايا", "نور علي", "15/3/1995", "ذكر", "01012345678"]  # «نور» is a man or a woman: asked
 saved, st, log = run(full)
-ok("asks name, birth, gender, phone, consent in order", [l[-1] for l in log[3:]] == [brain.REG_ASK[k] for k in brain.REG_ORDER], [l[-1] for l in log[3:]])
+# since 30 Dec 2026 «تمام 👌» does not open two messages in a row (brain.one_ok): the choice before it opened with it, so the name question comes bare
+steps = [brain.REG_ASK[k] for k in brain.REG_ORDER]; steps[0] = steps[0][len(brain.OK):]
+ok("asks name, birth, gender, phone, consent in order", [l[-1] for l in log[3:]] == steps and steps[0] == "اسمك إيه؟", [l[-1] for l in log[3:]])
 ok("nothing saved before consent", not saved)
 saved, st, log = run(full + ["موافق"])
 p = saved[0] if saved else {}
@@ -40,7 +42,7 @@ ok("under 18: stops, nothing saved", not saved and st["stopped"] and "18" in log
 saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "966579542930", "12345"])
 ok("non-Egyptian number twice: falls back to the form", "signup=1" in log[-1][0] and not saved, log[-1])
 saved, st, log = run(trip + ["كمل معايا", "الاشتراك بكام؟"])
-ok("question mid-way: answered, then the same step again", log[-1][0] == brain.SAY_PRICE and log[-1][-1] == brain.REG_ASK["name"], log[-1])
+ok("question mid-way: answered, then the same step again (no «تمام 👌» under an answer, 30 Dec)", log[-1] == [brain.SAY_PRICE, brain.REG_ASK["name"][len(brain.OK):]], log[-1])
 saved, st, log = run(trip + ["كمل معايا", "أحمد علي", "15/3/1995", "+20 101 234 5678"])
 ok("phone with country code accepted", st["reg"]["stage"] == "consent" and brain.CONSENT_SHOWN in log[-1][-1], log[-1])
 ok("times", [brain.depart_hour(x) for x in ["9 الصبح", "9 ونص الصبح", "5 العصر", "8", "12 الضهر", "17"]] == ["09:00", "09:00", "17:00", None, "12:00", "17:00"], [brain.depart_hour(x) for x in ["9 الصبح", "9 ونص الصبح", "5 العصر", "8", "12 الضهر", "17"]])
@@ -246,9 +248,12 @@ ok("a leave time alone: the way back is still asked", not brain.no_fixed_times("
 site = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 if os.path.isdir(site):
     MONTHS = "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split()
-    y, mo, dd = brain.POLICY_VERSION.split("-"); shown = f"آخر تحديث: {int(dd)} {MONTHS[int(mo) - 1]} {y}"
+    # Each page carries its own «آخر تحديث» (30 Dec 2026: the privacy page changed and the terms did not). The version kept with a consent
+    # is the newer of the two dates, and the same one the website form keeps (site/main.js).
     pages = [open(os.path.join(site, x, "index.html"), encoding="utf-8").read() for x in ("privacy", "terms")]
-    ok("the policy version kept with a consent is the published one", all(shown in x for x in pages) and f"POLICY_VERSION = '{brain.POLICY_VERSION}'" in open(os.path.join(site, "main.js"), encoding="utf-8").read(), shown)
+    dates = [re.search(r"آخر تحديث: (\d{1,2}) (\S+) (\d{4})", x) for x in pages]
+    shown = [f"{m.group(3)}-{MONTHS.index(m.group(2)) + 1:02d}-{int(m.group(1)):02d}" for m in dates if m and m.group(2) in MONTHS]
+    ok("the policy version kept with a consent is the published one", len(shown) == 2 and brain.POLICY_VERSION == max(shown) and f"POLICY_VERSION = '{brain.POLICY_VERSION}'" in open(os.path.join(site, "main.js"), encoding="utf-8").read(), (brain.POLICY_VERSION, shown))
 # 27 Dec 2026, the same real chat: the WhatsApp name was a woman's and the name typed a man's. Hadi wrote «ذكر» on his own.
 def from_profile(profile, msgs):
     st, log, saved = brain.new_state(), [], []

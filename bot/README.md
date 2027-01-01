@@ -317,3 +317,14 @@ Owner: Hadi must tell a technical problem from customer service himself. Technic
 - Every message is looked up in the registrations. Once one is found (their own number, or one they write), the sign-up in the chat stops at any step.
 - «تمام 👌» does not open two messages in a row, and is not put under an answer.
 - Tests: `test_also.py`; on the real model `live_also_check.py`.
+
+## 1 Jan 2027: the app is out, so it is not «coming soon»; and the gate is green again
+
+- Someone who only wanted to follow the idea was told «التطبيق نازل قريب جداً». `brain.app_soon()` refuses a reply that says the app is still to come
+  and names neither phone, and Claude writes it again with the reason. Not when the person's own message says which phone they have. Chats, messages
+  with no words, public comments. Tests: `test_app_out.py`.
+- The customer-service line to a woman is «وتقدري تتواصلي معانا» (was «تتواصل»).
+- The consent kept with a sign-up in the chat now names the policy of 30 Dec 2026, as the website form does (`POLICY_VERSION`): the privacy page
+  changed that day and the terms did not, so the version is the newer of the two dates shown on the pages. `test_register.py` checks exactly that.
+- Checks that still expected wording from before 29 and 30 Dec were brought up to date: the name question without a second «تمام 👌»
+  (`test_register.py`), and the eval cases `price_never_a_number` and `registered_and_nobody_called` (the iPhone app is out).
