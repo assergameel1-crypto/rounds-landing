@@ -88,7 +88,8 @@ BLOCKED = {"known": "سألته معاه عربية ولا لأ، ودي معر�
            "repeat": "نفس السؤال بالحرف اللي سألته في ردك اللي فات، وهو غالباً جاوب. اقرا رسالته ورسايله اللي قبلها تاني، وسجّل الإجابة في الحقول. لو جزء واحد بس مش واضح، اسأله عنه هو بكلام تاني",
            "empty": "فاضي", "too long": "طويل زيادة", "forbidden word": "فيه كلمة ممنوعة", "price or number": "فيه رقم فلوس أو نسبة",
            "not registered": "قلتله إن تسجيله وصل، وإحنا كشفنا ومالقيناهوش (بصّ على الحالة). قوله الحقيقة بلطف، واعرض عليه تسجّله هنا",
-           "promise": "فيه وعد أو عرض ممنوع", "nobody told": "قلت إنك وصّلت حاجة للفريق ومحددتش team، يعني محدش هيوصله. يا إما تحدد team، يا إما تشيل الجملة", "cover claim": "فيه كلام عن مين يتغطى أو مين يدفع أو تعويض، وده ممنوع: قول نوع التأمين الموجود بس", "date": "فيه تاريخ أو مدة، وميعاد النزول لسه ما اتحددش", "personal detail": "فيه اسم شخص", "foreign link": "فيه لينك", "phone number": "فيه رقم تليفون غير رقمين خدمة العملاء"}
+           "promise": "فيه وعد أو عرض ممنوع", "nobody told": "قلت إنك وصّلت حاجة للفريق ومحددتش team، يعني محدش هيوصله. يا إما تحدد team، يا إما تشيل الجملة", "cover claim": "فيه كلام عن مين يتغطى أو مين يدفع أو تعويض، وده ممنوع: قول نوع التأمين الموجود بس", "date": "فيه تاريخ أو مدة، وميعاد النزول لسه ما اتحددش",
+           "app soon": "قلت إن التطبيق لسه هينزل، وهو نزل على الآيفون خلاص (بصّ على «الحالة دلوقتي»). اللي لسه قريب هو الأندرويد بس: قول الاتنين", "personal detail": "فيه اسم شخص", "foreign link": "فيه لينك", "phone number": "فيه رقم تليفون غير رقمين خدمة العملاء"}
 
 
 def read(name):
@@ -753,7 +754,7 @@ def wordless(channel, sender, kind, llm_factory=None, name="", now=None, found=N
         except Exception:  # the model being down must never leave a person without an answer
             break
         text = str((turn or {}).get("reply") or "").strip()
-        why = brain.guard(text) or brain.topic_guard(text, []) or brain.false_arrival(text, st) or (brain.nobody_told(turn or {}) if look else None)
+        why = brain.guard(text) or brain.topic_guard(text, []) or brain.false_arrival(text, st) or brain.app_soon(text) or (brain.nobody_told(turn or {}) if look else None)
         if not why:
             said = text
             break
